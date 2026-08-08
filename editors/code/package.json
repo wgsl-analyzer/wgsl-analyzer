@@ -472,26 +472,6 @@
 			{
 				"title": "Diagnostics",
 				"properties": {
-					"wgsl-analyzer.diagnostics.external.naga.version": {
-						"markdownDescription": "Naga version used for validation.",
-						"default": "0.31",
-						"type": "string",
-						"enum": [
-							"0.29",
-							"0.30",
-							"0.31"
-						],
-						"enumDescriptions": [
-							"Naga version 29",
-							"Naga version 30",
-							"Naga version 31"
-						]
-					}
-				}
-			},
-			{
-				"title": "Diagnostics",
-				"properties": {
 					"wgsl-analyzer.diagnostics.external.tintErrors": {
 						"markdownDescription": "Whether to show Tint shader compiler's messages.",
 						"default": false,

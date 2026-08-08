@@ -20,9 +20,7 @@ hir-ty.workspace = true
 ide-db.workspace = true
 itertools.workspace = true
 line-index.workspace = true
-naga29 = { package = "naga", version = "29.0.4", features = ["wgsl-in"] }
-naga30 = { package = "naga", version = "30.0.2", features = ["wgsl-in"] }
-naga31 = { package = "naga", version = "31.0.1", features = ["wgsl-in"] }
+naga = { package = "naga", version = "31.0.1", features = ["wgsl-in"] }
 paths.workspace = true
 rowan.workspace = true
 serde.workspace = true

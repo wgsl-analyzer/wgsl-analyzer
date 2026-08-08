@@ -1,25 +1,56 @@
-mod naga29;
-mod naga30;
-mod naga31;
-
-use std::{error, ops::Deref, range::Range};
+use std::{error, range::Range};
 
 use base_db::{EditionedFileId, FileRange};
 use hir::{HirDatabase, diagnostics::AnyDiagnostic};
-pub(crate) use naga29::Naga29;
-pub(crate) use naga30::Naga30;
-pub(crate) use naga31::Naga31;
 use rowan::{TextRange, TextSize};
+use serde::de::value;
 
 use crate::DiagnosticsConfig;
 
-pub(crate) trait Naga {
-    type Module;
-    type ParseError: NagaError;
-    type ValidationError: NagaError;
+type Module = naga::Module;
+type ParseError = naga::front::wgsl::ParseError;
+type ValidationError = naga::WithSpan<naga::valid::ValidationError>;
 
-    fn parse(source: &str) -> Result<Self::Module, Self::ParseError>;
-    fn validate(module: &Self::Module) -> Result<(), Box<Self::ValidationError>>;
+fn parse(source: &str) -> Result<Module, ParseError> {
+    naga::front::wgsl::parse_str(source)
+}
+
+fn validate(module: &Module) -> Result<(), Box<ValidationError>> {
+    let flags = naga::valid::ValidationFlags::all();
+    let capabilities = naga::valid::Capabilities::all();
+    let mut validator = naga::valid::Validator::new(flags, capabilities);
+    validator.validate(module).map(drop)
+}
+
+impl NagaError for naga::front::wgsl::ParseError {
+    fn spans(&self) -> Box<dyn Iterator<Item = (Option<Range<usize>>, String)> + '_> {
+        Box::new(
+            self.labels()
+                .map(|(span, label)| (to_range(span), label.to_owned())),
+        )
+    }
+
+    fn location(&self) -> Option<Range<usize>> {
+        let (span, _) = self.labels().next()?;
+        to_range(span)
+    }
+}
+
+impl NagaError for naga::WithSpan<naga::valid::ValidationError> {
+    fn spans(&self) -> Box<dyn Iterator<Item = (Option<Range<usize>>, String)> + '_> {
+        Box::new(
+            self.spans()
+                .map(move |(span, label)| (to_range(*span), label.clone())),
+        )
+    }
+
+    fn location(&self) -> Option<Range<usize>> {
+        self.spans().next().and_then(|(span, _)| to_range(*span))
+    }
+}
+
+fn to_range(span: naga::Span) -> Option<Range<usize>> {
+    span.to_range().map(Range::from)
 }
 
 pub(crate) trait NagaError: error::Error {
@@ -70,23 +101,21 @@ fn emit<Error>(
     });
 }
 
-pub(crate) fn naga_diagnostics<Naga>(
+pub(crate) fn naga_diagnostics(
     db: &dyn HirDatabase,
     file_id: EditionedFileId,
     config: &DiagnosticsConfig,
     accumulator: &mut Vec<AnyDiagnostic>,
-) where
-    Naga: self::Naga,
-{
+) {
     let source: &str = db.file_text(file_id.file_id(db)).text(db);
     let full_range = TextRange::up_to(TextSize::of(source));
 
-    match Naga::parse(source) {
+    match parse(source) {
         Ok(module) => {
             if !config.naga_validation_enabled {
                 return;
             }
-            if let Err(error) = Naga::validate(&module) {
+            if let Err(error) = validate(&module) {
                 emit(db, &*error, file_id, full_range, accumulator);
             }
         },
