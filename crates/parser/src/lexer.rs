@@ -7,11 +7,10 @@ use crate::{SyntaxKind, parser::to_range};
 
 pub(crate) type Token = SyntaxKind;
 
-#[derive(Default, Clone)]
+#[derive(Clone)]
 pub struct LexerExtras {
     pub after_at: bool,
     pub edition: edition::Edition,
-    pub extensions: edition::ExtensionsConfig,
 }
 
 /// A line-ending comment is a kind of comment consisting of the two code points `//` (U+002F followed by U+002F)
@@ -284,7 +283,13 @@ pub fn lex(
     edition: Edition,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> (Vec<Token>, Vec<Range<usize>>) {
-    let inner = <Token as logos::Logos>::lexer(source);
+    let inner = <Token as logos::Logos>::lexer_with_extras(
+        source,
+        LexerExtras {
+            after_at: false,
+            edition,
+        },
+    );
     collect_with_templates(WgslLexer {
         inner,
         edition,
@@ -403,16 +408,14 @@ impl Iterator for WgslLexer<'_, '_> {
 
         // For everything else, just ask Logos
         self.inner.next().map(|token| {
-            let span = self.inner.span();
-
             if let Ok(token) = token {
-                (token, span)
+                (token, self.inner.span())
             } else {
                 self.diagnostics.push(Diagnostic {
                     message: "unexpected tokens".to_owned(),
-                    range: to_range(span.clone()),
+                    range: to_range(self.inner.span()),
                 });
-                (Token::Error, span)
+                (Token::Error, self.inner.span())
             }
         })
     }
