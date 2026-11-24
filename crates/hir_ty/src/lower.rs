@@ -15,6 +15,7 @@ use hir_def::{
     signature::StructSignature,
     type_specifier::TypeSpecifierId,
 };
+use syntax::{EnableExtension, ExtensionsConfig};
 use wgsl_types::{Instance, syntax::Enumerant};
 
 pub use crate::lower::generics::{TemplateParameter, TemplateParameters};
@@ -39,6 +40,7 @@ pub struct TypeLoweringContext<'db> {
     resolver: &'db Resolver<'db>,
     store: &'db ExpressionStore,
     types: DefaultTypes,
+    extensions: &'db ExtensionsConfig,
 
     pub(crate) diagnostics: Vec<TypeLoweringError>,
 }
@@ -216,6 +218,7 @@ pub enum TypeLoweringErrorKind {
     UnexpectedModule(Path),
     MissingTemplateArgument(String),
     MissingTemplate,
+    MissingEnableExtension(EnableExtension),
     WrongNumberOfTemplateArguments {
         expected: std::ops::RangeInclusive<usize>,
         actual: usize,
@@ -289,6 +292,9 @@ impl TypeLoweringErrorKind {
                 format!("missing template argument, expected {expected}")
             },
             Self::MissingTemplate => "missing template arguments".to_owned(),
+            Self::MissingEnableExtension(extension) => {
+                format!("missing enable extension {extension}")
+            },
             Self::WrongNumberOfTemplateArguments { expected, actual }
                 if expected.start() == expected.end() =>
             {
@@ -406,6 +412,7 @@ impl<'db> TypeLoweringContext<'db> {
     pub fn new(
         db: &'db dyn HirDatabase,
         resolver: &'db Resolver<'db>,
+        extensions: &'db ExtensionsConfig,
         store: &'db ExpressionStore,
     ) -> Self {
         Self {
@@ -413,6 +420,7 @@ impl<'db> TypeLoweringContext<'db> {
             resolver,
             store,
             types: DefaultTypes::new(db),
+            extensions,
             diagnostics: Vec::new(),
         }
     }
@@ -649,6 +657,7 @@ impl<'db> WgslTypeConverter<'db> {
             TypeKind::Scalar(ScalarType::Bool) => wgsl_types::Type::Bool,
             TypeKind::Scalar(ScalarType::F16) => wgsl_types::Type::F16,
             TypeKind::Scalar(ScalarType::F32) => wgsl_types::Type::F32,
+            TypeKind::Scalar(ScalarType::F64) => wgsl_types::Type::F64,
             TypeKind::Scalar(ScalarType::I32) => wgsl_types::Type::I32,
             TypeKind::Scalar(ScalarType::U32) => wgsl_types::Type::U32,
             TypeKind::Scalar(ScalarType::I64) => wgsl_types::Type::I64,
@@ -807,10 +816,6 @@ impl<'db> WgslTypeConverter<'db> {
         &self,
         r#type: wgsl_types::Type,
     ) -> Type {
-        #[expect(
-            clippy::todo,
-            reason = "See https://github.com/wgsl-analyzer/wgsl-analyzer/issues/442"
-        )]
         match r#type {
             wgsl_types::Type::Bool => TypeKind::Scalar(ScalarType::Bool).intern(self.db),
             wgsl_types::Type::AbstractInt => {
@@ -825,7 +830,7 @@ impl<'db> WgslTypeConverter<'db> {
             wgsl_types::Type::U64 => TypeKind::Scalar(ScalarType::U64).intern(self.db),
             wgsl_types::Type::F16 => TypeKind::Scalar(ScalarType::F16).intern(self.db),
             wgsl_types::Type::F32 => TypeKind::Scalar(ScalarType::F32).intern(self.db),
-            wgsl_types::Type::F64 => todo!("naga extension"),
+            wgsl_types::Type::F64 => TypeKind::Scalar(ScalarType::F64).intern(self.db),
             wgsl_types::Type::Struct(struct_type) => {
                 if let Some(struct_id) = self.get_interned_struct(&struct_type.name) {
                     TypeKind::Struct(struct_id).intern(self.db)

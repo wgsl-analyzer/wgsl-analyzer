@@ -138,7 +138,7 @@ impl<'db> InferPrinter<'db> {
     ) {
         let (_, signature_map) = ExpressionStore::with_source_map(
             self.db,
-            ExpressionStoreOwnerId::Signature(definition),
+            ExpressionStoreOwnerId::Signature(definition.into()),
         );
         let (_, body_source_map) = Body::with_source_map(self.db, definition);
         let inference_result = InferenceResult::of(self.db, definition);

@@ -80,8 +80,9 @@ fn field_types(
 
     let file_id = r#struct.lookup(db).file_id;
     let resolver = Resolver::new(db, file_id);
+    let extensions = file_id.extensions(db);
 
-    let mut type_context = TypeLoweringContext::new(db, &resolver, &data.store);
+    let mut type_context = TypeLoweringContext::new(db, &resolver, extensions, &data.store);
 
     let mut diagnostics = vec![];
     let mut map = ArenaMap::default();
@@ -112,8 +113,9 @@ fn type_alias_type(
 
     let file_id = type_alias.lookup(db).file_id;
     let resolver = Resolver::new(db, file_id);
+    let extensions = file_id.extensions(db);
 
-    let mut type_context = TypeLoweringContext::new(db, &resolver, &data.store);
+    let mut type_context = TypeLoweringContext::new(db, &resolver, extensions, &data.store);
     let result = type_context.lower_type(data.r#type);
     let diagnostics = type_context
         .diagnostics
@@ -136,9 +138,9 @@ fn function_type(
 
     let file_id = function.lookup(db).file_id;
     let resolver = Resolver::new(db, file_id);
+    let extensions = file_id.extensions(db);
 
-    let mut type_context = TypeLoweringContext::new(db, &resolver, &data.store);
-
+    let mut type_context = TypeLoweringContext::new(db, &resolver, extensions, &data.store);
     let return_type = data
         .return_type
         .map(|type_reference| type_context.lower_type(type_reference));

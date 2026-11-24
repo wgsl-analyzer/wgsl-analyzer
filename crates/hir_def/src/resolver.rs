@@ -169,6 +169,11 @@ impl<'db> Resolver<'db> {
         })
     }
 
+    #[must_use]
+    pub const fn file_id(&self) -> EditionedFileId {
+        self.file_id
+    }
+
     /// Calls the passed closure `callback` on all names in scope.
     pub fn process_all_names<Callback>(
         &self,
