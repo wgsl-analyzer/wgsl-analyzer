@@ -351,20 +351,27 @@ pub fn semantic_diagnostics(
                     error,
                 } => {
                     let source = type_specifier.value.to_node(&root);
-                    let frange =
-                        original_file_range(db, type_specifier.file_id, source.syntax());
-                    Diagnostic::new(DiagnosticCode("13"), format!("{}", error.display(db)), frange.range)
+                    let frange = original_file_range(db, type_specifier.file_id, source.syntax());
+                    Diagnostic::new(
+                        DiagnosticCode("13"),
+                        format!("{}", error.display(db)),
+                        frange.range,
+                    )
                 },
                 AnyDiagnostic::InvalidIdentExpression { expression, error } => {
                     let source = expression.value.to_node(&root);
                     let frange = original_file_range(db, expression.file_id, source.syntax());
-                    Diagnostic::new(DiagnosticCode("14"), format!("{}", error.display(db)), frange.range)
+                    Diagnostic::new(
+                        DiagnosticCode("14"),
+                        format!("{}", error.display(db)),
+                        frange.range,
+                    )
                 },
                 AnyDiagnostic::NagaValidationError {
                     message,
                     range,
                     related,
-                    file_id: _
+                    file_id: _,
                 } => {
                     let mut message = Diagnostic::new(DiagnosticCode("15"), message, range);
                     message.related = related;
@@ -382,9 +389,11 @@ pub fn semantic_diagnostics(
                     message.source = DiagnosticSource::Tint;
                     message
                 },
-                AnyDiagnostic::ParseError { message, range, file_id: _ } => {
-                    Diagnostic::new(DiagnosticCode("16"), message, range)
-                },
+                AnyDiagnostic::ParseError {
+                    message,
+                    range,
+                    file_id: _,
+                } => Diagnostic::new(DiagnosticCode("16"), message, range),
                 AnyDiagnostic::NoConstructor {
                     expression,
                     r#type,
@@ -407,7 +416,11 @@ pub fn semantic_diagnostics(
                         format!(
                             "no overload of constructor `{}` found for arguments of type ({})",
                             pretty_type(db, r#type),
-                            if parameters.is_empty() { "<none>" } else { &parameters }
+                            if parameters.is_empty() {
+                                "<none>"
+                            } else {
+                                &parameters
+                            }
                         ),
                         frange.range,
                     )
@@ -429,44 +442,50 @@ pub fn semantic_diagnostics(
                             frange.range,
                         )
                     } else {
-                    let parameters = parameters
-                        .iter()
-                        .map(|r#type| {
-                            debug_assert!(!r#type.is_err(db));
-                            ty::pretty::pretty_type(db, *r#type)
-                        })
-                        .join(", ");
+                        let parameters = parameters
+                            .iter()
+                            .map(|r#type| {
+                                debug_assert!(!r#type.is_err(db));
+                                ty::pretty::pretty_type(db, *r#type)
+                            })
+                            .join(", ");
 
-                    Diagnostic::new(
-                        DiagnosticCode("18"),
-                        format!(
-                            "no overload of constructor `{}` found for arguments of type ({})",
-                            name.as_str(),
-                            if parameters.is_empty() { "<none>" } else { &parameters }
-                        ),
-                        frange.range,
-                    )}
+                        Diagnostic::new(
+                            DiagnosticCode("18"),
+                            format!(
+                                "no overload of constructor `{}` found for arguments of type ({})",
+                                name.as_str(),
+                                if parameters.is_empty() {
+                                    "<none>"
+                                } else {
+                                    &parameters
+                                }
+                            ),
+                            frange.range,
+                        )
+                    }
                 },
                 AnyDiagnostic::PrecedenceParensRequired {
                     expression,
-                    operation,
-                    sequence_permitted,
+                    operation_a,
+                    operation_b,
                 } => {
                     let source = expression.value.to_node(&root);
                     let frange = original_file_range(db, file_id, source.syntax());
-                    let symbol = operation.symbol();
-                    let message = if sequence_permitted {
-                        format!(
-                            "{symbol} sequences may only have unary operands. More complex operands must be this with parenthesized `()`",
-                        )
-                    } else {
-                        format!(
-                            "{symbol} expressions may only have unary operands. More complex operands must be this with parenthesized `()`"
-                        )
-                    };
-                    Diagnostic::new(DiagnosticCode("19"), message, frange.range)
+                    let symbol_a = operation_a.symbol();
+                    let symbol_b = operation_b.symbol();
+
+                    Diagnostic::new(
+                        DiagnosticCode("19"),
+                        format!("mixing '{symbol_a}' and '{symbol_b}' requires parenthesis `()`",),
+                        frange.range,
+                    )
                 },
-                AnyDiagnostic::CyclicType { name, range, file_id: _ } => Diagnostic::new(
+                AnyDiagnostic::CyclicType {
+                    name,
+                    range,
+                    file_id: _,
+                } => Diagnostic::new(
                     DiagnosticCode("20"),
                     format!("cyclic type {}", name.as_str()),
                     range,
@@ -504,7 +523,11 @@ pub fn semantic_diagnostics(
                         frange.range,
                     )
                 },
-                AnyDiagnostic::InvalidIdentifier { name, range, file_id: _ } => Diagnostic::new(
+                AnyDiagnostic::InvalidIdentifier {
+                    name,
+                    range,
+                    file_id: _,
+                } => Diagnostic::new(
                     DiagnosticCode("24"),
                     format!("`{}` is not a valid name for an identifier", name.as_str()),
                     range,
@@ -584,7 +607,10 @@ pub fn semantic_diagnostics(
                     let frange = original_file_range(db, expression.file_id, source.syntax());
                     Diagnostic::new(
                         DiagnosticCode("33"),
-                        format!("unexpected return value of type `{type}` in function with no return type"),
+                        format!(
+                            "unexpected return value of type `{}` in function with no return type",
+                            r#type
+                        ),
                         frange.range,
                     )
                 },

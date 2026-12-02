@@ -1,7 +1,7 @@
 use base_db::{EditionedFileId, SourceDatabase};
 use la_arena::Arena;
 use syntax::{
-    ExtensionsConfig, HasName as _, HasTemplateParameters as _, ast, pointer::AstPointer,
+    AstNode, ExtensionsConfig, HasName as _, HasTemplateParameters as _, ast, pointer::AstPointer,
 };
 use triomphe::Arc;
 
@@ -11,6 +11,7 @@ use crate::{
     expression_store::{
         ExpressionSourceMap, ExpressionStoreBuilder, ExpressionStoreDiagnostic,
         ExpressionStoreSource, SyntheticSyntax, literal, path::Path,
+        precedence::associates_with_parent,
     },
     item_tree::Name,
     mod_path::ModPath,
@@ -57,6 +58,21 @@ impl ExprCollector<'_> {
                 let left_side = self.collect_expression_opt(expression.left_side());
                 let right_side = self.collect_expression_opt(expression.right_side());
 
+                if let Some(self_operator) = expression.operator_kind()
+                    && let Some(parent_operator) = expression
+                        .syntax()
+                        .parent()
+                        .and_then(ast::InfixExpression::cast)
+                        .and_then(|parent| parent.operator_kind())
+                    && !associates_with_parent(self_operator, parent_operator)
+                {
+                    self.push_diagnostic(ExpressionStoreDiagnostic::PrecedenceParensRequired {
+                        expression: InFile::new(self.file, syntax_pointer.clone()),
+                        operation_a: self_operator,
+                        operation_b: parent_operator,
+                    });
+                }
+
                 expression
                     .operator_kind()
                     .map_or(Expression::Missing, |operator| {
@@ -84,7 +100,6 @@ impl ExprCollector<'_> {
                 let inner = self.collect_expression_opt(expression.inner());
                 // make the paren expression point to the inner expression as well
                 self.store.expression_map.insert(syntax_pointer, inner);
-                self.store.parenthesis_expressions.insert(inner);
                 return inner;
             },
             ast::Expression::FieldExpression(field) => {
