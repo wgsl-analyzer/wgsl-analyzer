@@ -164,6 +164,9 @@ pub struct ExtensionsConfig {
     /// Enables `i16`/`u16` 16-bit integer support in WGSL, native only.
     pub wgpu_int16: bool,
 
+    /// Enables `f64` 64-bit float support in WGSL, native only.
+    pub wgpu_f64: bool,
+
     // TODO: actually implement https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1409
     /// Enables the `draw_index` builtin. Not currently part of the WGSL spec but probably will be at some point.
     pub draw_index: bool,

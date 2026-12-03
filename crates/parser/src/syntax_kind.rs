@@ -201,23 +201,25 @@ pub enum SyntaxKind {
     BlockComment,
 
     Identifier,
-    #[regex(r"0[fh]")]
-    #[regex(r"[1-9][0-9]*[fh]")]
+    #[regex(r"0(f|h|lf)")]
+    #[regex(r"[1-9][0-9]*(f|h|lf)")]
     // We need priorities because some cases (for example, 1.2) would match both
-    #[regex(r"[0-9]*\.[0-9]+([eE][+-]?[0-9]+)?[fh]?", priority = 5)]
-    #[regex(r"[0-9]+\.[0-9]*([eE][+-]?[0-9]+)?[fh]?")]
-    #[regex(r"[0-9]+[eE][+-]?[0-9]+[fh]?")]
+    #[regex(r"[0-9]*\.[0-9]+([eE][+-]?[0-9]+)?(f|h|lf)?", priority = 5)]
+    #[regex(r"[0-9]+\.[0-9]*([eE][+-]?[0-9]+)?(f|h|lf)?")]
+    #[regex(r"[0-9]+[eE][+-]?[0-9]+(f|h|lf)?")]
+    FloatLiteral,
     #[regex(
-        r"0[xX][0-9a-fA-F]*\.[0-9a-fA-F]+([pP][+-]?[0-9]+[fh]?)?",
+        r"0[xX][0-9a-fA-F]*\.[0-9a-fA-F]+([pP][+-]?[0-9]+(f|h|lf)?)?",
         priority = 9
     )]
-    #[regex(r"0[xX][0-9a-fA-F]+\.[0-9a-fA-F]*([pP][+-]?[0-9]+[fh]?)?")]
-    #[regex(r"0[xX][0-9a-fA-F]+[pP][+-]?[0-9]+[fh]?")]
-    FloatLiteral,
+    #[regex(r"0[xX][0-9a-fA-F]+\.[0-9a-fA-F]*([pP][+-]?[0-9]+(f|h|lf)?)?")]
+    #[regex(r"0[xX][0-9a-fA-F]+[pP][+-]?[0-9]+(f|h|lf)?")]
+    HexFloatLiteral,
     #[regex(r"0(i|u|li|lu)?")]
     #[regex(r"[1-9][0-9]*(i|u|li|lu)?")]
-    #[regex(r"0[xX][0-9a-fA-F]+(i|u|li|lu)?")]
     IntLiteral,
+    #[regex(r"0[xX][0-9a-fA-F]+(i|u|li|lu)?")]
+    HexIntLiteral,
     StringLiteral,
     Alias,
     Break,

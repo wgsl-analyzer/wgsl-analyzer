@@ -8,9 +8,9 @@ use std::{marker::PhantomData, ops::Deref};
 
 use either::Either;
 pub use parser::{
-    Capabilities, Diagnostic, Edition, ExtensionsConfig, ParseEntryPoint, SyntaxElement,
-    SyntaxElementChildren, SyntaxKind, SyntaxNode, SyntaxNodeChildren, SyntaxToken, WeslLanguage,
-    is_ident,
+    Capabilities, Diagnostic, Edition, ExtensionsConfig, FloatLiteralText, IntLiteralText,
+    ParseEntryPoint, SyntaxElement, SyntaxElementChildren, SyntaxKind, SyntaxNode,
+    SyntaxNodeChildren, SyntaxToken, WeslLanguage, is_ident,
 };
 pub use rowan::{Direction, TextRange, TextSize};
 use smol_str::SmolStr;
@@ -21,6 +21,7 @@ use crate::ast::{Attribute, AttributeList};
 #[derive(Clone, Debug)]
 pub struct Parse {
     green_node: rowan::GreenNode,
+    extensions: ExtensionsConfig,
     errors: Arc<[Diagnostic]>,
 }
 
@@ -39,6 +40,11 @@ impl Parse {
     #[must_use]
     pub fn syntax(&self) -> SyntaxNode {
         SyntaxNode::new_root(self.green_node.clone())
+    }
+
+    #[must_use]
+    pub fn extensions(&self) -> &ExtensionsConfig {
+        &self.extensions
     }
 
     #[must_use]
@@ -69,15 +75,19 @@ pub fn parse(
     input: &str,
     edition: Edition,
 ) -> Parse {
-    let (green_node, errors) = parser::parse_entrypoint_with_capabilities(
+    let parser::Parse {
+        green_node,
+        extensions,
+        errors,
+    } = parser::parse_entrypoint_with_capabilities(
         input,
         ParseEntryPoint::File,
         edition,
         Capabilities::default(),
-    )
-    .into_parts();
+    );
     Parse {
         green_node,
+        extensions,
         errors: Arc::from(errors),
     }
 }
@@ -89,15 +99,19 @@ pub fn parse_entrypoint(
     edition: Edition,
     entrypoint: ParseEntryPoint,
 ) -> Parse {
-    let (green_node, errors) = parser::parse_entrypoint_with_capabilities(
+    let parser::Parse {
+        green_node,
+        extensions,
+        errors,
+    } = parser::parse_entrypoint_with_capabilities(
         input,
         entrypoint,
         edition,
         Capabilities::default(),
-    )
-    .into_parts();
+    );
     Parse {
         green_node,
+        extensions,
         errors: Arc::from(errors),
     }
 }

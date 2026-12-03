@@ -661,6 +661,8 @@ pub enum ScalarType {
     // SHADER_INT64
     I64,
     U64,
+    // wgpu_f64
+    F64,
 }
 
 impl ScalarType {
@@ -674,6 +676,7 @@ impl ScalarType {
             Self::U32 => "u32",
             Self::F32 => "f32",
             Self::F16 => "f16",
+            Self::F64 => "f64",
             Self::I64 => "i64",
             Self::U64 => "u64",
         }

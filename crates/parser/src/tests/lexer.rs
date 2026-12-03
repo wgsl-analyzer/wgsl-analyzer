@@ -62,10 +62,10 @@ fn lex_decimal_float() {
 
 #[test]
 fn lex_hex_float() {
-    check_lex("0x0.0", expect![["[FloatLiteral]"]]);
-    check_lex("0X1p9", expect![["[FloatLiteral]"]]);
-    check_lex("-0x0.0", expect![["[Minus, FloatLiteral]"]]);
-    check_lex("0xff.13p13", expect![["[FloatLiteral]"]]);
+    check_lex("0x0.0", expect![["[HexFloatLiteral]"]]);
+    check_lex("0X1p9", expect![["[HexFloatLiteral]"]]);
+    check_lex("-0x0.0", expect![["[Minus, HexFloatLiteral]"]]);
+    check_lex("0xff.13p13", expect![["[HexFloatLiteral]"]]);
 }
 
 #[test]
