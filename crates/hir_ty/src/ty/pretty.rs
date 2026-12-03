@@ -192,6 +192,7 @@ fn write_type(
         TypeKind::Scalar(ScalarType::U64) => write!(formatter, "u64"),
         TypeKind::Scalar(ScalarType::F32) => write!(formatter, "f32"),
         TypeKind::Scalar(ScalarType::F16) => write!(formatter, "f16"),
+        TypeKind::Scalar(ScalarType::F64) => write!(formatter, "f64"),
         TypeKind::Atomic(atomic) => {
             write!(formatter, "atomic<")?;
             write_type(db, atomic.inner, formatter, verbosity)?;
