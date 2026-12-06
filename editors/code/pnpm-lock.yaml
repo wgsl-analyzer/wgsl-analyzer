@@ -213,7 +213,7 @@ importers:
         specifier: ^2.0.9
         version: 2.0.9
       '@types/node':
-        specifier: ^24.19.2
+        specifier: ^24.19.4
         version: 24.19.4
       '@types/vscode':
         specifier: ^1.134.0
