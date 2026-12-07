@@ -14,14 +14,14 @@
 		"@codemirror/autocomplete": "^6.20.4",
 		"@codemirror/lint": "^6.9.8",
 		"@codemirror/state": "^6.7.6",
-		"@codemirror/view": "^6.43.15",
-		"@marimo-team/codemirror-languageserver": "^2.0.1",
+		"@codemirror/view": "^6.44.2",
+		"@marimo-team/codemirror-languageserver": "^2.0.2",
 		"codemirror": "^6.0.2",
 		"wgsl-analyzer-web": "workspace:*"
 	},
 	"devDependencies": {
 		"@tsconfig/strictest": "^2.0.9",
 		"typescript": "^7.0.2",
-		"vite": "^8.3.8"
+		"vite": "^8.4.0"
 	}
 }
