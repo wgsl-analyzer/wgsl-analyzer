@@ -1,14 +1,17 @@
-use base_db::SourceDatabase;
+use base_db::{EditionedFileId, SourceDatabase};
 use la_arena::Arena;
-use syntax::{HasName as _, HasTemplateParameters as _, ast, pointer::AstPointer};
+use syntax::{
+    AstNode, ExtensionsConfig, HasName as _, HasTemplateParameters as _, ast, pointer::AstPointer,
+};
 use triomphe::Arc;
 
 use crate::{
     InFile,
-    expression::{Expression, ExpressionId, parse_literal},
+    expression::{Expression, ExpressionId, Literal},
     expression_store::{
-        ExpressionSourceMap, ExpressionStoreBuilder, ExpressionStoreSource, SyntheticSyntax,
-        path::Path,
+        ExpressionSourceMap, ExpressionStoreBuilder, ExpressionStoreDiagnostic,
+        ExpressionStoreSource, SyntheticSyntax, literal, path::Path,
+        precedence::associates_with_parent,
     },
     item_tree::Name,
     mod_path::ModPath,
@@ -21,16 +24,23 @@ use crate::{
 
 pub struct ExprCollector<'db> {
     db: &'db dyn SourceDatabase,
+    file: EditionedFileId,
+    extensions: &'db ExtensionsConfig,
     store: ExpressionStoreBuilder,
 }
 
 impl ExprCollector<'_> {
     pub fn new(
         db: &dyn SourceDatabase,
+        file: EditionedFileId,
         store_source: ExpressionStoreSource,
     ) -> ExprCollector<'_> {
+        let extensions = file.extensions(db);
+
         ExprCollector {
             db,
+            file,
+            extensions,
             store: ExpressionStoreBuilder {
                 store_source,
                 ..Default::default()
@@ -47,6 +57,21 @@ impl ExprCollector<'_> {
             ast::Expression::InfixExpression(expression) => {
                 let left_side = self.collect_expression_opt(expression.left_side());
                 let right_side = self.collect_expression_opt(expression.right_side());
+
+                if let Some(self_operator) = expression.operator_kind()
+                    && let Some(parent_operator) = expression
+                        .syntax()
+                        .parent()
+                        .and_then(ast::InfixExpression::cast)
+                        .and_then(|parent| parent.operator_kind())
+                    && !associates_with_parent(self_operator, parent_operator)
+                {
+                    self.push_diagnostic(ExpressionStoreDiagnostic::PrecedenceParensRequired {
+                        expression: InFile::new(self.file, syntax_pointer.clone()),
+                        operation_a: self_operator,
+                        operation_b: parent_operator,
+                    });
+                }
 
                 expression
                     .operator_kind()
@@ -67,15 +92,14 @@ impl ExprCollector<'_> {
                         operator,
                     })
             },
-            ast::Expression::Literal(literal) => {
-                let literal = literal.kind();
-                Expression::Literal(parse_literal(literal))
+            ast::Expression::Literal(literal_node) => {
+                let literal = self.collect_literal(&literal_node);
+                Expression::Literal(literal)
             },
             ast::Expression::ParenthesisExpression(expression) => {
                 let inner = self.collect_expression_opt(expression.inner());
                 // make the paren expression point to the inner expression as well
                 self.store.expression_map.insert(syntax_pointer, inner);
-                self.store.parenthesis_expressions.insert(inner);
                 return inner;
             },
             ast::Expression::FieldExpression(field) => {
@@ -131,6 +155,60 @@ impl ExprCollector<'_> {
         };
 
         self.alloc_expression(expression, syntax_pointer)
+    }
+
+    pub fn collect_literal(
+        &mut self,
+        literal_node: &ast::Literal,
+    ) -> Literal {
+        let (literal, error) = match literal_node.kind() {
+            ast::LiteralToken::IntLiteral(literal) => literal::parse_int(literal.text()),
+            ast::LiteralToken::HexIntLiteral(literal) => literal::parse_hex_int(literal.text()),
+            ast::LiteralToken::FloatLiteral(literal) => literal::parse_float(literal.text()),
+            ast::LiteralToken::HexFloatLiteral(literal) => literal::parse_hex_float(literal.text()),
+            ast::LiteralToken::True(_) => {
+                (Literal(wgsl_types::inst::LiteralInstance::Bool(true)), None)
+            },
+            ast::LiteralToken::False(_) => (
+                Literal(wgsl_types::inst::LiteralInstance::Bool(false)),
+                None,
+            ),
+        };
+        if let Some(error) = error {
+            self.push_diagnostic(ExpressionStoreDiagnostic::from_parse_literal_error(
+                error,
+                InFile::new(self.file, AstPointer::new(literal_node)),
+            ));
+        }
+
+        match literal.0 {
+            wgsl_types::inst::LiteralInstance::F16(f16) => {
+                if !self.extensions.f16 {
+                    self.push_diagnostic(ExpressionStoreDiagnostic::MissingF16Extension {
+                        node: InFile::new(self.file, AstPointer::new(literal_node)),
+                    });
+                }
+            },
+            wgsl_types::inst::LiteralInstance::I64(_)
+            | wgsl_types::inst::LiteralInstance::U64(_) => {
+                // TODO: Implement int64 https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1570
+            },
+            wgsl_types::inst::LiteralInstance::F64(_) => {
+                if !self.extensions.wgpu_f64 {
+                    self.push_diagnostic(ExpressionStoreDiagnostic::MissingF64Extension {
+                        node: InFile::new(self.file, AstPointer::new(literal_node)),
+                    });
+                }
+            },
+            wgsl_types::inst::LiteralInstance::Bool(_)
+            | wgsl_types::inst::LiteralInstance::AbstractInt(_)
+            | wgsl_types::inst::LiteralInstance::AbstractFloat(_)
+            | wgsl_types::inst::LiteralInstance::I32(_)
+            | wgsl_types::inst::LiteralInstance::U32(_)
+            | wgsl_types::inst::LiteralInstance::F32(_) => (),
+        }
+
+        literal
     }
 
     pub fn collect_type_specifier(
@@ -226,6 +304,13 @@ impl ExprCollector<'_> {
         )
     }
 
+    fn push_diagnostic(
+        &mut self,
+        diagnostic: ExpressionStoreDiagnostic,
+    ) {
+        self.store.diagnostics.push(diagnostic);
+    }
+
     pub fn collect_expression_opt(
         &mut self,
         expression: Option<ast::Expression>,
@@ -258,7 +343,7 @@ pub(crate) fn lower_function(
 ) -> (FunctionSignature, ExpressionSourceMap) {
     let name = as_name_opt(function.value.name());
 
-    let mut collector = ExprCollector::new(db, ExpressionStoreSource::Signature);
+    let mut collector = ExprCollector::new(db, function.file_id, ExpressionStoreSource::Signature);
     let parameters = function
         .value
         .parameter_list()
@@ -287,7 +372,11 @@ pub(crate) fn lower_struct(
 ) -> (StructSignature, ExpressionSourceMap) {
     let name = as_name_opt(struct_declaration.value.name());
 
-    let mut collector = ExprCollector::new(db, ExpressionStoreSource::Signature);
+    let mut collector = ExprCollector::new(
+        db,
+        struct_declaration.file_id,
+        ExpressionStoreSource::Signature,
+    );
     let mut fields = Arena::new();
     if let Some(body) = struct_declaration.value.body() {
         fields.alloc_many(body.fields().map(|field| FieldData {
@@ -311,7 +400,8 @@ pub(crate) fn lower_type_alias(
 ) -> (TypeAliasSignature, ExpressionSourceMap) {
     let name = as_name_opt(type_alias.value.name());
 
-    let mut collector = ExprCollector::new(db, ExpressionStoreSource::Signature);
+    let mut collector =
+        ExprCollector::new(db, type_alias.file_id, ExpressionStoreSource::Signature);
     let r#type = collector.collect_type_specifier_opt(type_alias.value.type_declaration());
 
     let (store, source_map) = collector.finish();
@@ -329,7 +419,11 @@ pub(crate) fn lower_variable(
 ) -> (VariableSignature, ExpressionSourceMap) {
     let name = as_name_opt(global_variable.value.name());
 
-    let mut collector = ExprCollector::new(db, ExpressionStoreSource::Signature);
+    let mut collector = ExprCollector::new(
+        db,
+        global_variable.file_id,
+        ExpressionStoreSource::Signature,
+    );
     let r#type = global_variable
         .value
         .r#type()
@@ -361,7 +455,11 @@ pub(crate) fn lower_constant(
 ) -> (ConstantSignature, ExpressionSourceMap) {
     let name = as_name_opt(global_constant.value.name());
 
-    let mut collector = ExprCollector::new(db, ExpressionStoreSource::Signature);
+    let mut collector = ExprCollector::new(
+        db,
+        global_constant.file_id,
+        ExpressionStoreSource::Signature,
+    );
     let r#type = global_constant
         .value
         .r#type()
@@ -378,9 +476,13 @@ pub(crate) fn lower_constant(
 
 pub(crate) fn lower_global_assert_statement(
     db: &dyn SourceDatabase,
-    _global_assert_statement: &InFile<ast::AssertStatement>,
+    global_assert_statement: &InFile<ast::AssertStatement>,
 ) -> (AssertStatementSignature, ExpressionSourceMap) {
-    let collector = ExprCollector::new(db, ExpressionStoreSource::Signature);
+    let collector = ExprCollector::new(
+        db,
+        global_assert_statement.file_id,
+        ExpressionStoreSource::Signature,
+    );
 
     let (store, source_map) = collector.finish();
     let specifier = AssertStatementSignature {
@@ -395,7 +497,11 @@ pub(crate) fn lower_override(
 ) -> (OverrideSignature, ExpressionSourceMap) {
     let name = as_name_opt(global_override.value.name());
 
-    let mut collector = ExprCollector::new(db, ExpressionStoreSource::Signature);
+    let mut collector = ExprCollector::new(
+        db,
+        global_override.file_id,
+        ExpressionStoreSource::Signature,
+    );
     let r#type = global_override
         .value
         .r#type()

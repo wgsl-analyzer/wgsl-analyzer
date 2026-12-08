@@ -1,5 +1,4 @@
 pub mod global_variable;
-pub mod precedence;
 
 use base_db::{EditionedFileId, FileRange, TextRange};
 use hir_def::{
@@ -19,7 +18,7 @@ use hir_ty::{
 };
 use syntax::{ast, pointer::AstPointer};
 
-use self::{global_variable::GlobalVariableDiagnostic, precedence::PrecedenceDiagnostic};
+use self::global_variable::GlobalVariableDiagnostic;
 
 pub enum AnyDiagnostic {
     ParseError {
@@ -103,8 +102,8 @@ pub enum AnyDiagnostic {
     },
     PrecedenceParensRequired {
         expression: InFile<AstPointer<ast::Expression>>,
-        operation: BinaryOperation,
-        sequence_permitted: bool,
+        operation_a: BinaryOperation,
+        operation_b: BinaryOperation,
     },
     NagaValidationError {
         file_id: EditionedFileId,
@@ -188,7 +187,7 @@ impl AnyDiagnostic {
             | Self::StoreTypeMustBeStorable { expression, actual: _  }
             | Self::NoConstructor { expression, r#type: _, parameters: _  }
             | Self::NoOverload { expression, name: _, parameters: _ }
-            | Self::PrecedenceParensRequired { expression, operation: _, sequence_permitted: _ }
+            | Self::PrecedenceParensRequired { expression, operation_a: _, operation_b: _ }
             | Self::UnexpectedTemplateArgument { expression }
             | Self::WgslError { expression, message: _ }
             | Self::InvalidIdentExpression { expression, error: _ }
@@ -459,33 +458,6 @@ pub(crate) fn any_diag_from_global_var(
         },
         GlobalVariableDiagnostic::AddressSpaceError(error) => {
             AnyDiagnostic::InvalidAddressSpace { variable, error }
-        },
-    }
-}
-
-pub(crate) fn any_diag_from_shift(
-    error: &PrecedenceDiagnostic,
-    source_map: &ExpressionSourceMap,
-    file_id: EditionedFileId,
-) -> Option<AnyDiagnostic> {
-    match *error {
-        PrecedenceDiagnostic::NeverNested(expression, operation) => {
-            let pointer = source_map.expression_to_source(expression).ok()?.clone();
-            let source = InFile::new(file_id, pointer);
-            Some(AnyDiagnostic::PrecedenceParensRequired {
-                expression: source,
-                operation,
-                sequence_permitted: false,
-            })
-        },
-        PrecedenceDiagnostic::SequencesAllowed(expression, operation) => {
-            let pointer = source_map.expression_to_source(expression).ok()?.clone();
-            let source = InFile::new(file_id, pointer);
-            Some(AnyDiagnostic::PrecedenceParensRequired {
-                expression: source,
-                operation,
-                sequence_permitted: true,
-            })
         },
     }
 }

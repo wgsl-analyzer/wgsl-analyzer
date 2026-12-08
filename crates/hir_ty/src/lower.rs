@@ -649,6 +649,7 @@ impl<'db> WgslTypeConverter<'db> {
             TypeKind::Scalar(ScalarType::Bool) => wgsl_types::Type::Bool,
             TypeKind::Scalar(ScalarType::F16) => wgsl_types::Type::F16,
             TypeKind::Scalar(ScalarType::F32) => wgsl_types::Type::F32,
+            TypeKind::Scalar(ScalarType::F64) => wgsl_types::Type::F64,
             TypeKind::Scalar(ScalarType::I32) => wgsl_types::Type::I32,
             TypeKind::Scalar(ScalarType::U32) => wgsl_types::Type::U32,
             TypeKind::Scalar(ScalarType::I64) => wgsl_types::Type::I64,
@@ -807,10 +808,6 @@ impl<'db> WgslTypeConverter<'db> {
         &self,
         r#type: wgsl_types::Type,
     ) -> Type {
-        #[expect(
-            clippy::todo,
-            reason = "See https://github.com/wgsl-analyzer/wgsl-analyzer/issues/442"
-        )]
         match r#type {
             wgsl_types::Type::Bool => TypeKind::Scalar(ScalarType::Bool).intern(self.db),
             wgsl_types::Type::AbstractInt => {
@@ -825,7 +822,7 @@ impl<'db> WgslTypeConverter<'db> {
             wgsl_types::Type::U64 => TypeKind::Scalar(ScalarType::U64).intern(self.db),
             wgsl_types::Type::F16 => TypeKind::Scalar(ScalarType::F16).intern(self.db),
             wgsl_types::Type::F32 => TypeKind::Scalar(ScalarType::F32).intern(self.db),
-            wgsl_types::Type::F64 => todo!("naga extension"),
+            wgsl_types::Type::F64 => TypeKind::Scalar(ScalarType::F64).intern(self.db),
             wgsl_types::Type::Struct(struct_type) => {
                 if let Some(struct_id) = self.get_interned_struct(&struct_type.name) {
                     TypeKind::Struct(struct_id).intern(self.db)

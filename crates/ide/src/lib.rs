@@ -30,7 +30,7 @@ use ide_diagnostics::{Diagnostic, DiagnosticsConfig};
 pub use line_index::{LineCol, LineIndex};
 use rustc_hash::FxHashMap;
 use salsa::{Cancelled, Database as _};
-use syntax::{Capabilities, ExtensionsConfig, Parse, SyntaxNode};
+use syntax::{Capabilities, Parse, SyntaxNode};
 use triomphe::Arc;
 use vfs::{FileId, VfsPath};
 use wgsl_formatter::FormattingOptions;

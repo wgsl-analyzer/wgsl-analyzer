@@ -26,11 +26,10 @@ enum TranslationUnitState {
     Declarations,
 }
 
-#[derive(Default)]
-pub struct ParserContext {
+pub struct ParserContext<'source> {
     edition: Edition,
     translation_unit_state: TranslationUnitState,
-    extensions: ExtensionsConfig,
+    extensions: &'source mut ExtensionsConfig,
     capabilities: Capabilities,
 
     /// The most recently completed `attribute_list`.
@@ -74,13 +73,14 @@ pub fn parse_entrypoint_with_capabilities(
     capabilities: Capabilities,
 ) -> Parse {
     let mut diagnostics = Vec::new();
+    let mut extensions = ExtensionsConfig::default();
     let parser = Parser::new_with_context(
         input,
         &mut diagnostics,
         ParserContext {
             edition,
             translation_unit_state: TranslationUnitState::default(),
-            extensions: ExtensionsConfig::default(),
+            extensions: &mut extensions,
             capabilities,
             last_attribute_list: None,
         },
@@ -100,6 +100,7 @@ pub fn parse_entrypoint_with_capabilities(
     .build();
     Parse {
         green_node,
+        extensions,
         errors: diagnostics,
     }
 }
@@ -201,7 +202,7 @@ impl Parser<'_> {
 }
 
 impl<'source> ParserCallbacks<'source> for Parser<'source> {
-    type Context = ParserContext;
+    type Context = ParserContext<'source>;
     type Diagnostic = Diagnostic;
 
     fn create_tokens(
@@ -360,6 +361,7 @@ impl<'source> ParserCallbacks<'source> for Parser<'source> {
             },
             "wgpu_ray_tracing_pipeline" => self.context.extensions.wgpu_ray_tracing_pipeline = true,
             "wgpu_int16" => self.context.extensions.wgpu_int16 = true,
+            "wgpu_f64" => self.context.extensions.wgpu_f64 = true,
             "wgpu_cooperative_matrix" => self.context.extensions.wgpu_cooperative_matrix = true,
             "per_vertex" => self.context.extensions.per_vertex = true,
             "draw_index" => self.context.extensions.draw_index = true,

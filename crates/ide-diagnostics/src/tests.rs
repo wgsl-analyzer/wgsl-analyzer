@@ -3,7 +3,6 @@ use std::fmt::Write as _;
 use expect_test::{Expect, expect};
 use ide_db::RootDatabase;
 use itertools::Itertools;
-use syntax::ExtensionsConfig;
 use test_fixture::WithFixture as _;
 
 use crate::{Diagnostic, DiagnosticsConfig, Severity};

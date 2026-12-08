@@ -61,6 +61,11 @@ impl TypeLoweringContext<'_> {
                 self.expect_no_template(template_parameters);
                 TypeKind::Scalar(ScalarType::F16)
             },
+            "f64" => {
+                // TODO: check the extension
+                self.expect_no_template(template_parameters);
+                TypeKind::Scalar(ScalarType::F64)
+            },
             "texture_depth_multisampled_2d" => {
                 self.expect_no_template(template_parameters);
                 TypeKind::Texture(TextureType {
