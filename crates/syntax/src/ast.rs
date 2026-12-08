@@ -753,7 +753,9 @@ impl Literal {
 ast_token_enum! {
     enum LiteralToken {
         IntLiteral,
+        HexIntLiteral,
         FloatLiteral,
+        HexFloatLiteral,
         True,
         False,
     }
