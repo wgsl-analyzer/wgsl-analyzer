@@ -82,7 +82,7 @@ dependencies = [
  "edition",
  "expect-test",
  "rowan",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "salsa",
  "salsa-macros",
  "syntax",
@@ -468,7 +468,7 @@ dependencies = [
  "bumpalo",
  "hashbrown 0.15.5",
  "indexmap",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "serde",
  "serde_json",
  "thiserror",
@@ -792,7 +792,7 @@ dependencies = [
  "la-arena",
  "paths",
  "rowan",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "salsa",
  "salsa-macros",
  "smallvec",
@@ -813,7 +813,7 @@ dependencies = [
  "hir-def",
  "itertools 0.15.0",
  "la-arena",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "salsa",
  "salsa-macros",
  "smallvec",
@@ -857,7 +857,7 @@ dependencies = [
  "itertools 0.15.0",
  "line-index",
  "rowan",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "salsa",
  "smallvec",
  "smol_str",
@@ -882,7 +882,7 @@ dependencies = [
  "hir-ty",
  "ide-db",
  "itertools 0.15.0",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "smallvec",
  "smol_str",
  "stdx",
@@ -900,7 +900,7 @@ dependencies = [
  "itertools 0.15.0",
  "line-index",
  "rowan",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "salsa",
  "salsa-macros",
  "tracing",
@@ -1044,7 +1044,7 @@ checksum = "02f137b31922f1bbf9be8f857ef72dad2fe7b69fec11de207a0ae64a936ceec9"
 dependencies = [
  "codespan-reporting 0.13.1",
  "logos",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
 ]
 
 [[package]]
@@ -1509,7 +1509,7 @@ dependencies = [
  "edition",
  "indexmap",
  "paths",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "serde",
  "serde_json",
  "toml",
@@ -1617,9 +1617,9 @@ checksum = "08d43f7aa6b08d49f382cde6a7982047c3426db949b1424bc4b7ec9ae12c6ce2"
 
 [[package]]
 name = "rustc-hash"
-version = "2.1.3"
+version = "2.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b1e7f9a428571be2dc5bc0505c13fb6bf936822b894ec87abf8a08a4e51742d"
+checksum = "ca420ddf5554e546a707e0ecb8bd311d505ee00b40982a7064b8bdc48aa59336"
 
 [[package]]
 name = "rustversion"
@@ -1644,7 +1644,7 @@ dependencies = [
  "parking_lot",
  "portable-atomic",
  "rayon",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "salsa-macro-rules",
  "salsa-macros",
  "smallvec",
@@ -1751,9 +1751,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.1"
+version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47d7069beb7d6ac7b9acd1039986e73443f24234f41074da099d6f994ac9ad19"
+checksum = "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
 dependencies = [
  "cfg-if",
  "cpufeatures",
@@ -1890,7 +1890,7 @@ dependencies = [
  "base-db",
  "edition",
  "indexmap",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "stdx",
  "test-utils",
  "wgsl-std",
@@ -1903,7 +1903,7 @@ dependencies = [
  "dissimilar",
  "paths",
  "profile",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "stdx",
  "text-size",
 ]
@@ -2225,7 +2225,7 @@ dependencies = [
  "indexmap",
  "nohash-hasher",
  "paths",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "stdx",
  "tracing",
 ]
@@ -2237,7 +2237,7 @@ dependencies = [
  "crossbeam-channel",
  "paths",
  "rayon",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "stdx",
  "tracing",
  "vfs",
@@ -2371,7 +2371,7 @@ dependencies = [
  "percent-encoding",
  "project-model",
  "rayon",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "salsa",
  "semver",
  "serde",

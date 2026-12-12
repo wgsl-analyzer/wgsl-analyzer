@@ -22,6 +22,6 @@
 	"devDependencies": {
 		"@tsconfig/strictest": "^2.0.9",
 		"typescript": "^7.0.2",
-		"vite": "^8.4.0"
+		"vite": "^8.4.1"
 	}
 }
