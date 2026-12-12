@@ -79,7 +79,7 @@ parking_lot = { version = "0.13.0", default-features = false }
 percent-encoding = { version = "2.3.2", default-features = false }
 rayon = { version = "1.12.0", default-features = false }
 rowan = { version = "0.16.1", default-features = false }
-rustc-hash = { version = "2.1.3", default-features = false }
+rustc-hash = { version = "2.1.4", default-features = false }
 # Ideally we'd not enable the macros feature but unfortunately the `tracked` attribute does not work
 # on impls without it
 salsa = { version = "0.28.7", default-features = false, features = ["inventory", "macros", "rayon", "salsa_unstable", "triomphe"] }
@@ -87,7 +87,7 @@ salsa-macros = { version = "0.28.7", default-features = false }
 semver = { version = "1.0.28", default-features = false }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
-sha2 = { version = "0.11.1", default-features = false }
+sha2 = { version = "0.11.3", default-features = false }
 smallvec = { version = "1.16.6", default-features = false, features = ["const_generics", "const_new", "union"] }
 smol_str = { version = "0.3.7", default-features = false }
 text-size = { version = "1.1.1", default-features = false }
