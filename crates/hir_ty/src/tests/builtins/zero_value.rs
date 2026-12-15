@@ -99,18 +99,18 @@ fn foo() {
 }
 ",
         expect![[r#"
-            19..36 'signed...ger_64': i64
-            39..44 'i64()': i64
-            54..73 'unsign...ger_64': u64
-            76..81 'u64()': u64
-            92..116 'signed...vector': vec2<i64>
-            119..130 'vec2<i64>()': vec2<i64>
-            140..166 'unsign...vector': vec2<u64>
-            169..180 'vec2<u64>()': vec2<u64>
-            191..214 'signed..._array': array<i64, 1>
-            217..232 'array<i64, 1>()': array<i64, 1>
-            242..267 'unsign..._array': array<u64, 1>
-            270..285 'array<u64, 1>()': array<u64, 1>
+            38..55 'signed...ger_64': i64
+            58..63 'i64()': i64
+            73..92 'unsign...ger_64': u64
+            95..100 'u64()': u64
+            111..135 'signed...vector': vec2<i64>
+            138..149 'vec2<i64>()': vec2<i64>
+            159..185 'unsign...vector': vec2<u64>
+            188..199 'vec2<u64>()': vec2<u64>
+            210..233 'signed..._array': array<i64, 1>
+            236..251 'array<i64, 1>()': array<i64, 1>
+            261..286 'unsign..._array': array<u64, 1>
+            289..304 'array<u64, 1>()': array<u64, 1>
         "#]],
     );
 }
