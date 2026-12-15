@@ -474,7 +474,7 @@
 				"properties": {
 					"wgsl-analyzer.diagnostics.external.naga.version": {
 						"markdownDescription": "Naga version used for validation.",
-						"default": "0.29",
+						"default": "0.31",
 						"type": "string",
 						"enum": [
 							"0.28",
