@@ -57,7 +57,6 @@ struct Collector<'db> {
     db: &'db dyn SourceDatabase,
     body: Body,
     source_map: BodySourceMap,
-    file_id: EditionedFileId,
 }
 
 impl Collector<'_> {
@@ -66,11 +65,10 @@ impl Collector<'_> {
         file_id: EditionedFileId,
     ) -> Collector<'_> {
         Collector {
-            expressions: ExprCollector::new(db, ExpressionStoreSource::Body),
+            expressions: ExprCollector::new(db, file_id, ExpressionStoreSource::Body),
             db,
             body: Body::default(),
             source_map: BodySourceMap::default(),
-            file_id,
         }
     }
 

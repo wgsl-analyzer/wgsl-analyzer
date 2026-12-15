@@ -3,6 +3,7 @@ use std::{num::NonZeroU32, str::FromStr};
 use base_db::{CapabilitiesInput, Intern as _};
 use either::Either;
 use hir_def::{item_tree::Name, resolver::ResolutionDiagnostic};
+use syntax::EnableExtension;
 use wgsl_types::{
     Instance,
     inst::LiteralInstance,
@@ -58,8 +59,26 @@ impl TypeLoweringContext<'_> {
                 TypeKind::Scalar(ScalarType::F32)
             },
             "f16" => {
+                if !self.extensions.f16 {
+                    self.diagnostics.push(TypeLoweringError {
+                        container: type_container,
+                        kind: TypeLoweringErrorKind::MissingEnableExtension(EnableExtension::F16),
+                    });
+                }
                 self.expect_no_template(template_parameters);
                 TypeKind::Scalar(ScalarType::F16)
+            },
+            "f64" => {
+                if !self.extensions.wgpu_f64 {
+                    self.diagnostics.push(TypeLoweringError {
+                        container: type_container,
+                        kind: TypeLoweringErrorKind::MissingEnableExtension(
+                            EnableExtension::WgpuF64,
+                        ),
+                    });
+                }
+                self.expect_no_template(template_parameters);
+                TypeKind::Scalar(ScalarType::F64)
             },
             "texture_depth_multisampled_2d" => {
                 self.expect_no_template(template_parameters);

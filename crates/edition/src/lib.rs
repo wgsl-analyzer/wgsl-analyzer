@@ -1,6 +1,9 @@
 //! The edition of the shader language.
 
-use std::{error, fmt, str};
+use std::{
+    error, fmt,
+    str::{self, FromStr},
+};
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(u8)]
@@ -164,6 +167,9 @@ pub struct ExtensionsConfig {
     /// Enables `i16`/`u16` 16-bit integer support in WGSL, native only.
     pub wgpu_int16: bool,
 
+    /// Enables `f64` 64-bit float support in WGSL, native only.
+    pub wgpu_f64: bool,
+
     // TODO: actually implement https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1409
     /// Enables the `draw_index` builtin. Not currently part of the WGSL spec but probably will be at some point.
     pub draw_index: bool,
@@ -235,6 +241,148 @@ pub struct ExtensionsConfig {
     /// If `pointer_composite_access` is also supported, then this also works on pointers.
     /// If `p` is a pointer to a vector of at least 3 elements, then `p.xz = vec2(1,2);` is shorthand for `(*p).x = 1; (*p).z = 2;`.
     pub swizzle_assignment: bool,
+}
+
+macro_rules! wgsl_extensions {
+    ($kind:ident, $($name:ident => $value:ident),* $(,)?) => {
+        #[derive(PartialEq, Eq, Debug, Clone, Copy)]
+        pub enum $kind {
+            $(
+                $name,
+            )*
+        }
+
+        impl FromStr for $kind {
+            type Err = ();
+
+            fn from_str(value: &str) -> Result<Self, Self::Err> {
+                match value {
+                    $(
+                        stringify!($value) => Ok($kind::$name),
+                    )*
+                    _ => Err(()),
+                }
+            }
+        }
+
+        impl std::fmt::Display for $kind {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                match self {
+                    $(
+                        $kind::$name => write!(f, stringify!($value)),
+                    )*
+                }
+            }
+        }
+    };
+}
+
+wgsl_extensions!(EnableExtension,
+    F16 => f16,
+    ClipDistances => clip_distances,
+    DualSourceBlending => dual_source_blending,
+    Subgroups => subgroups,
+    PrimitiveIndex => primitive_index,
+    SubgroupSizeControl => subgroup_size_control,
+
+    WgpuMeshShader => wgpu_mesh_shader,
+    WgpuRayQuery => wgpu_ray_query,
+    WgpuRayQueryVertexReturn => wgpu_ray_query_vertex_return,
+    WgpuRayTracingPipeline => wgpu_ray_tracing_pipeline,
+    WgpuCooperativeMatrix => wgpu_cooperative_matrix,
+    WgpuBindingArray => wgpu_binding_array,
+    PerVertex => per_vertex,
+    WgpuInt16 => wgpu_int16,
+    WgpuF64 => wgpu_f64,
+    DrawIndex => draw_index,
+);
+
+wgsl_extensions!(LanguageExtension,
+    ReadonlyAndReadwriteStorageTextures => readonly_and_readwrite_storage_textures,
+    Packed4x8IntegerDotProduct => packed_4x8_integer_dot_product,
+    UnrestrictedPointerParameters => unrestricted_pointer_parameters,
+    PointerCompositeAccess => pointer_composite_access,
+    UniformBufferStandardLayout => uniform_buffer_standard_layout,
+    SubgroupId => subgroup_id,
+    SubgroupUniformity => subgroup_uniformity,
+    TextureAndSamplerLet => texture_and_sampler_let,
+    TextureFormatsTier1 => texture_formats_tier1,
+    LinearIndexing => linear_indexing,
+    ImmediateAddressSpace => immediate_address_space,
+    BufferView => buffer_view,
+    SwizzleAssignment => swizzle_assignment,
+);
+
+impl ExtensionsConfig {
+    pub const fn push_enable_extension(
+        &mut self,
+        extension: EnableExtension,
+    ) {
+        match extension {
+            EnableExtension::F16 => self.f16 = true,
+            EnableExtension::ClipDistances => self.clip_distances = true,
+            EnableExtension::DualSourceBlending => self.dual_source_blending = true,
+            EnableExtension::Subgroups => self.subgroups = true,
+            EnableExtension::PrimitiveIndex => self.primitive_index = true,
+            EnableExtension::SubgroupSizeControl => self.subgroup_size_control = true,
+            EnableExtension::WgpuMeshShader => self.wgpu_mesh_shader = true,
+            EnableExtension::WgpuRayQuery => self.wgpu_ray_query = true,
+            EnableExtension::WgpuRayQueryVertexReturn => self.wgpu_ray_query_vertex_return = true,
+            EnableExtension::WgpuRayTracingPipeline => self.wgpu_ray_tracing_pipeline = true,
+            EnableExtension::WgpuCooperativeMatrix => self.wgpu_cooperative_matrix = true,
+            EnableExtension::WgpuBindingArray => self.wgpu_binding_array = true,
+            EnableExtension::PerVertex => self.per_vertex = true,
+            EnableExtension::WgpuInt16 => self.wgpu_int16 = true,
+            EnableExtension::WgpuF64 => self.wgpu_f64 = true,
+            EnableExtension::DrawIndex => self.draw_index = true,
+        }
+    }
+    pub const fn push_language_extension(
+        &mut self,
+        extension: LanguageExtension,
+    ) {
+        match extension {
+            LanguageExtension::ReadonlyAndReadwriteStorageTextures => {
+                self.readonly_and_readwrite_storage_textures = true;
+            },
+            LanguageExtension::Packed4x8IntegerDotProduct => {
+                self.packed_4x8_integer_dot_product = true;
+            },
+            LanguageExtension::UnrestrictedPointerParameters => {
+                self.unrestricted_pointer_parameters = true;
+            },
+            LanguageExtension::PointerCompositeAccess => {
+                self.pointer_composite_access = true;
+            },
+            LanguageExtension::UniformBufferStandardLayout => {
+                self.uniform_buffer_standard_layout = true;
+            },
+            LanguageExtension::SubgroupId => {
+                self.subgroup_id = true;
+            },
+            LanguageExtension::SubgroupUniformity => {
+                self.subgroup_uniformity = true;
+            },
+            LanguageExtension::TextureAndSamplerLet => {
+                self.texture_and_sampler_let = true;
+            },
+            LanguageExtension::TextureFormatsTier1 => {
+                self.texture_formats_tier1 = true;
+            },
+            LanguageExtension::LinearIndexing => {
+                self.linear_indexing = true;
+            },
+            LanguageExtension::ImmediateAddressSpace => {
+                self.immediate_address_space = true;
+            },
+            LanguageExtension::BufferView => {
+                self.buffer_view = true;
+            },
+            LanguageExtension::SwizzleAssignment => {
+                self.swizzle_assignment = true;
+            },
+        }
+    }
 }
 
 // TODO: implement this in the frontend and add more https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1421

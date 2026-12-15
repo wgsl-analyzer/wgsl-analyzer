@@ -19,7 +19,7 @@ Whether to show diagnostics from naga about validation.
 
 ## wgsl-analyzer.diagnostics.external.naga.version
 
-Default: `"0.29"`
+Default: `"0.31"`
 
 Naga version used for validation.
 
