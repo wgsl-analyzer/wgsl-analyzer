@@ -22,7 +22,9 @@ use hir_def::{
 use itertools::Itertools as _;
 use la_arena::ArenaMap;
 use rustc_hash::FxHashMap;
+use syntax::ExtensionsConfig;
 use wgsl_types::{
+    inst::LiteralInstance,
     syntax::{AccessMode, AddressSpace, Enumerant},
     tplt::TpltParam,
     ty::Ty as _,
@@ -242,6 +244,7 @@ pub struct InferenceContext<'db> {
     owner: ModuleDefinitionId,
     /// Root resolver for the entire module.
     resolver: Resolver<'db>,
+    extensions: ExtensionsConfig,
     result: InferenceResult, // set in collect_* calls
     return_type: Type,
     converter: WgslTypeConverter<'db>,
@@ -254,10 +257,12 @@ impl<'db> InferenceContext<'db> {
         resolver: Resolver<'db>,
     ) -> Self {
         let types = DefaultTypes::new(db);
+        let extensions = *owner.file_id(db).extensions(db);
         Self {
             db,
             owner,
             resolver,
+            extensions,
             result: InferenceResult::new(types.error),
             return_type: types.error,
             converter: WgslTypeConverter::new(db),
@@ -400,7 +405,8 @@ impl<'db> InferenceContext<'db> {
         template: &[ExpressionId],
         store: &ExpressionStore,
     ) -> (AddressSpace, AccessMode) {
-        let mut context = TypeLoweringContext::new(self.db, &self.resolver, store);
+        let mut context =
+            TypeLoweringContext::new(self.db, &self.resolver, &self.extensions, store);
         let template_args: Vec<_> = template
             .iter()
             .map(|argument| context.evaluate_template_argument(*argument))
@@ -1217,21 +1223,19 @@ impl<'db> InferenceContext<'db> {
                 }
             },
             Expression::Literal(literal) => {
-                use hir_def::expression::{BuiltinFloat, BuiltinInt, Literal};
-                let type_kind = match literal {
-                    Literal::Int(_, BuiltinInt::I32) => TypeKind::Scalar(ScalarType::I32),
-                    Literal::Int(_, BuiltinInt::U32) => TypeKind::Scalar(ScalarType::U32),
-                    Literal::Int(_, BuiltinInt::I64) => TypeKind::Scalar(ScalarType::I64),
-                    Literal::Int(_, BuiltinInt::U64) => TypeKind::Scalar(ScalarType::U64),
-                    Literal::Int(_, BuiltinInt::Abstract) => {
-                        TypeKind::Scalar(ScalarType::AbstractInt)
-                    },
-                    Literal::Float(_, BuiltinFloat::F16) => TypeKind::Scalar(ScalarType::F16),
-                    Literal::Float(_, BuiltinFloat::F32) => TypeKind::Scalar(ScalarType::F32),
-                    Literal::Float(_, BuiltinFloat::Abstract) => {
+                let type_kind = match literal.0 {
+                    LiteralInstance::I32(_) => TypeKind::Scalar(ScalarType::I32),
+                    LiteralInstance::U32(_) => TypeKind::Scalar(ScalarType::U32),
+                    LiteralInstance::I64(_) => TypeKind::Scalar(ScalarType::I64),
+                    LiteralInstance::U64(_) => TypeKind::Scalar(ScalarType::U64),
+                    LiteralInstance::AbstractInt(_) => TypeKind::Scalar(ScalarType::AbstractInt),
+                    LiteralInstance::F16(_) => TypeKind::Scalar(ScalarType::F16),
+                    LiteralInstance::F32(_) => TypeKind::Scalar(ScalarType::F32),
+                    LiteralInstance::F64(_) => TypeKind::Scalar(ScalarType::F64),
+                    LiteralInstance::AbstractFloat(_) => {
                         TypeKind::Scalar(ScalarType::AbstractFloat)
                     },
-                    Literal::Bool(_) => TypeKind::Scalar(ScalarType::Bool),
+                    LiteralInstance::Bool(_) => TypeKind::Scalar(ScalarType::Bool),
                 };
                 type_kind.intern(self.db)
             },
@@ -1468,8 +1472,12 @@ impl<'db> InferenceContext<'db> {
         store: &ExpressionStore,
     ) -> Type {
         let resolver = self.resolver_for_expression(expression);
-        let mut context =
-            TypeLoweringContext::new(self.db, resolver.as_ref().unwrap_or(&self.resolver), store);
+        let mut context = TypeLoweringContext::new(
+            self.db,
+            resolver.as_ref().unwrap_or(&self.resolver),
+            &self.extensions,
+            store,
+        );
         let lowered = match context.lower_expression(
             TypeContainer::Expression(expression),
             &ident_expression.path,
@@ -1699,7 +1707,7 @@ impl<'db> InferenceContext<'db> {
         let resolver = self
             .resolver_for_expression(function_call_expression)
             .unwrap_or_else(|| self.resolver.clone());
-        let mut context = TypeLoweringContext::new(self.db, &resolver, store);
+        let mut context = TypeLoweringContext::new(self.db, &resolver, &self.extensions, store);
         let lowered = match context.lower_expression(
             TypeContainer::Expression(function_call_expression),
             &callee.path,
@@ -2335,7 +2343,7 @@ impl<'db> InferenceContext<'db> {
         resolver: &Resolver<'db>,
         store: &ExpressionStore,
     ) -> Type {
-        let mut context = TypeLoweringContext::new(self.db, resolver, store);
+        let mut context = TypeLoweringContext::new(self.db, resolver, &self.extensions, store);
         let r#type = context.lower_type(type_ref);
         self.push_lowering_diagnostics(context.diagnostics, store);
         r#type

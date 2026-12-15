@@ -6,14 +6,19 @@
     clippy::nursery,
     reason = "Lelwel generated code"
 )]
-use std::fmt;
+use std::{fmt, str::FromStr};
 
-use edition::{Capabilities, Edition, ExtensionsConfig};
+use edition::{Capabilities, Edition, EnableExtension, ExtensionsConfig, LanguageExtension};
 use logos::Logos as _;
 use rowan::GreenNodeBuilder;
 
 use super::lexer::Token;
-use crate::{Parse, ParseEntryPoint, SyntaxKind, cst_builder::CstBuilder, lexer::lex};
+use crate::{
+    Parse, ParseEntryPoint,
+    SyntaxKind::{self, EnableExtensionName},
+    cst_builder::CstBuilder,
+    lexer::lex,
+};
 
 // cannot be in a submodule due to visibility of fields
 include!(concat!(env!("OUT_DIR"), "/generated.rs"));
@@ -26,11 +31,10 @@ enum TranslationUnitState {
     Declarations,
 }
 
-#[derive(Default)]
-pub struct ParserContext {
+pub struct ParserContext<'source> {
     edition: Edition,
     translation_unit_state: TranslationUnitState,
-    extensions: ExtensionsConfig,
+    extensions: &'source mut ExtensionsConfig,
     capabilities: Capabilities,
 
     /// The most recently completed `attribute_list`.
@@ -74,13 +78,14 @@ pub fn parse_entrypoint_with_capabilities(
     capabilities: Capabilities,
 ) -> Parse {
     let mut diagnostics = Vec::new();
+    let mut extensions = ExtensionsConfig::default();
     let parser = Parser::new_with_context(
         input,
         &mut diagnostics,
         ParserContext {
             edition,
             translation_unit_state: TranslationUnitState::default(),
-            extensions: ExtensionsConfig::default(),
+            extensions: &mut extensions,
             capabilities,
             last_attribute_list: None,
         },
@@ -100,6 +105,7 @@ pub fn parse_entrypoint_with_capabilities(
     .build();
     Parse {
         green_node,
+        extensions,
         errors: diagnostics,
     }
 }
@@ -201,7 +207,7 @@ impl Parser<'_> {
 }
 
 impl<'source> ParserCallbacks<'source> for Parser<'source> {
-    type Context = ParserContext;
+    type Context = ParserContext<'source>;
     type Diagnostic = Diagnostic;
 
     fn create_tokens(
@@ -345,31 +351,13 @@ impl<'source> ParserCallbacks<'source> for Parser<'source> {
         diagnostics: &mut Vec<Self::Diagnostic>,
     ) {
         let text = &self.cst.source()[self.cst.span(node_ref)];
-        match text {
-            "f16" => self.context.extensions.f16 = true,
-            "clip_distances" => self.context.extensions.clip_distances = true,
-            "dual_source_blending" => self.context.extensions.dual_source_blending = true,
-            "subgroups" => self.context.extensions.subgroups = true,
-            "primitive_index" => self.context.extensions.primitive_index = true,
-            "subgroup_size_control" => self.context.extensions.subgroup_size_control = true,
-
-            "wgpu_mesh_shader" => self.context.extensions.wgpu_mesh_shader = true,
-            "wgpu_ray_query" => self.context.extensions.wgpu_ray_query = true,
-            "wgpu_ray_query_vertex_return" => {
-                self.context.extensions.wgpu_ray_query_vertex_return = true
-            },
-            "wgpu_ray_tracing_pipeline" => self.context.extensions.wgpu_ray_tracing_pipeline = true,
-            "wgpu_int16" => self.context.extensions.wgpu_int16 = true,
-            "wgpu_cooperative_matrix" => self.context.extensions.wgpu_cooperative_matrix = true,
-            "per_vertex" => self.context.extensions.per_vertex = true,
-            "draw_index" => self.context.extensions.draw_index = true,
-            "wgpu_binding_array" => self.context.extensions.wgpu_binding_array = true,
-            _ => {
-                diagnostics.push(self.create_diagnostic(
-                    self.cst.span(node_ref),
-                    format!("unknown extension: `{text}`"),
-                ));
-            },
+        if let Ok(extension) = EnableExtension::from_str(text) {
+            self.context.extensions.push_enable_extension(extension);
+        } else {
+            diagnostics.push(self.create_diagnostic(
+                self.cst.span(node_ref),
+                format!("unknown extension: `{text}`"),
+            ));
         }
     }
 
@@ -379,36 +367,13 @@ impl<'source> ParserCallbacks<'source> for Parser<'source> {
         diagnostics: &mut Vec<Self::Diagnostic>,
     ) {
         let text = &self.cst.source()[self.cst.span(node_ref)];
-        match text {
-            "readonly_and_readwrite_storage_textures" => {
-                self.context
-                    .extensions
-                    .readonly_and_readwrite_storage_textures = true
-            },
-            "packed_4x8_integer_dot_product" => {
-                self.context.extensions.packed_4x8_integer_dot_product = true
-            },
-            "unrestricted_pointer_parameters" => {
-                self.context.extensions.unrestricted_pointer_parameters = true
-            },
-            "pointer_composite_access" => self.context.extensions.pointer_composite_access = true,
-            "uniform_buffer_standard_layout" => {
-                self.context.extensions.uniform_buffer_standard_layout = true
-            },
-            "subgroup_id" => self.context.extensions.subgroup_id = true,
-            "subgroup_uniformity" => self.context.extensions.subgroup_uniformity = true,
-            "texture_and_sampler_let" => self.context.extensions.texture_and_sampler_let = true,
-            "texture_formats_tier1" => self.context.extensions.texture_formats_tier1 = true,
-            "linear_indexing" => self.context.extensions.linear_indexing = true,
-            "immediate_address_space" => self.context.extensions.immediate_address_space = true,
-            "buffer_view" => self.context.extensions.buffer_view = true,
-            "swizzle_assignment" => self.context.extensions.swizzle_assignment = true,
-            _ => {
-                diagnostics.push(self.create_diagnostic(
-                    self.cst.span(node_ref),
-                    format!("unknown extension: `{text}`"),
-                ));
-            },
+        if let Ok(extension) = LanguageExtension::from_str(text) {
+            self.context.extensions.push_language_extension(extension);
+        } else {
+            diagnostics.push(self.create_diagnostic(
+                self.cst.span(node_ref),
+                format!("unknown extension: `{text}`"),
+            ));
         }
     }
 

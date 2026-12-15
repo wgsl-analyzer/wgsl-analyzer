@@ -3,7 +3,7 @@
 
 use salsa::Database;
 pub use syntax::{Capabilities, Edition};
-use syntax::{Diagnostic, ast};
+use syntax::{Diagnostic, ExtensionsConfig, ast};
 use vfs::FileId;
 
 use crate::{SourceDatabase, SourceRoot, file_package};
@@ -34,6 +34,16 @@ impl EditionedFileId {
         let RawEditionedFileId { file_id, edition } = self.unpack(db);
         let text = db.file_text(file_id).text(db);
         syntax::parse(text, edition)
+    }
+
+    // firewall query
+    #[salsa::tracked(returns(ref))]
+    pub fn extensions(
+        self,
+        db: &dyn SourceDatabase,
+    ) -> ExtensionsConfig {
+        let parse = self.parse(db);
+        *parse.extensions()
     }
 
     // firewall query

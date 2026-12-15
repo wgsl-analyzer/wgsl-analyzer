@@ -9,7 +9,7 @@ use syntax::{
 use triomphe::Arc;
 
 use crate::{
-    HasSource as _,
+    HasSource as _, InFile,
     db::{FunctionId, GlobalVariableId, StructId},
     expression::ExpressionId,
     expression_store::{
@@ -47,12 +47,13 @@ impl AttributeList {
 }
 
 impl AttributeList {
-    pub fn from_src(
+    pub fn from_src<T: HasAttributes>(
         db: &dyn SourceDatabase,
-        source: &dyn HasAttributes,
+        source: &InFile<T>,
     ) -> (Self, ExpressionSourceMap) {
-        let mut collector = ExprCollector::new(db, ExpressionStoreSource::Signature);
-        let attributes = if let Some(attributes) = source.attributes() {
+        let mut collector =
+            ExprCollector::new(db, source.file_id, ExpressionStoreSource::Signature);
+        let attributes = if let Some(attributes) = source.value.attributes() {
             attributes
                 .map(|attribute| Attribute {
                     name: attribute
@@ -151,14 +152,10 @@ impl AttributesWithOwner {
         definition: AttributeDefId,
     ) -> (Arc<Self>, Arc<ExpressionSourceMap>) {
         let (attributes, source_map) = match definition {
-            AttributeDefId::Struct(id) => {
-                AttributeList::from_src(db, &id.lookup(db).source(db).value)
-            },
-            AttributeDefId::Function(id) => {
-                AttributeList::from_src(db, &id.lookup(db).source(db).value)
-            },
+            AttributeDefId::Struct(id) => AttributeList::from_src(db, &id.lookup(db).source(db)),
+            AttributeDefId::Function(id) => AttributeList::from_src(db, &id.lookup(db).source(db)),
             AttributeDefId::GlobalVariable(id) => {
-                AttributeList::from_src(db, &id.lookup(db).source(db).value)
+                AttributeList::from_src(db, &id.lookup(db).source(db))
             },
         };
 
