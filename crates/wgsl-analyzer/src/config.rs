@@ -114,13 +114,13 @@ config_data! {
     Clone, Copy, Debug, Serialize, Deserialize, Default, Hash, PartialEq, Eq, PartialOrd, Ord,
 )]
 pub enum NagaVersionConfig {
-    #[serde(rename = "0.28")]
-    Naga28,
-    #[default]
     #[serde(rename = "0.29")]
     Naga29,
     #[serde(rename = "0.30")]
     Naga30,
+    #[default]
+    #[serde(rename = "0.31")]
+    Naga31,
 }
 
 #[derive(
@@ -584,9 +584,9 @@ impl Config {
             naga_parsing_enabled: *self.diagnostics_external_naga_parsing(),
             naga_validation_enabled: *self.diagnostics_external_naga_validation_errors(),
             naga_version: match self.diagnostics_external_naga_version() {
-                NagaVersionConfig::Naga28 => NagaVersion::Naga28,
                 NagaVersionConfig::Naga29 => NagaVersion::Naga29,
                 NagaVersionConfig::Naga30 => NagaVersion::Naga30,
+                NagaVersionConfig::Naga31 => NagaVersion::Naga31,
             },
             tint_enabled: *self.diagnostics_external_tintErrors(),
             tint_path: Some(tint_path.to_owned()),
@@ -935,11 +935,11 @@ fn field_props(
         },
         "NagaVersionConfig" => set! {
             "type": "string",
-            "enum": ["0.28", "0.29", "0.30"],
+            "enum": ["0.29", "0.30", "0.31"],
             "enumDescriptions": [
-                "Naga version 28",
                 "Naga version 29",
                 "Naga version 30",
+                "Naga version 31",
             ],
         },
         "InlayHintsTypeVerbosity" => set! {
