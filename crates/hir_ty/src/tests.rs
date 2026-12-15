@@ -857,7 +857,7 @@ fn check_infer(
     check_infer_with_verbosity(TypeVerbosity::Full, wa_fixture, expect)
 }
 
-#[expect(clippy::semicolon_if_nothing_returned, reason = "wrapper")]
+#[expect(clippy::needless_pass_by_value, reason = "matches expect! macro")]
 fn check_infer_with_verbosity(
     verbosity: TypeVerbosity,
     wa_fixture: &str,

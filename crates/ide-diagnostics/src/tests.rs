@@ -820,3 +820,18 @@ const b: f16 = 4;
         "#]],
     );
 }
+
+#[test]
+fn missing_wgpu_int64_extension() {
+    check_diagnostics(
+        "
+const a = 3li;
+const b: u64 = 4;
+",
+        expect![[r#"
+            10..13 wgsl-analyzer Error 38: missing enable extension: wgpu_int64
+            24..27 wgsl-analyzer Error 13: missing enable extension wgpu_int64
+            30..31 wgsl-analyzer Error 2: expected u64, found integer
+        "#]],
+    );
+}

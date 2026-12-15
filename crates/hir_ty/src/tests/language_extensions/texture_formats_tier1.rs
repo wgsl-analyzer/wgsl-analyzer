@@ -329,11 +329,11 @@ var x: texture_storage_2d<r64uint, read>;
 fn foo() { let y = textureLoad(x, 0); }
 ",
         expect![[r#"
-            4..5 'x': ref<handle, texture_storage_2d<r64uint,read>, read>
-            57..58 'y': vec4<u64>
-            61..78 'textur...(x, 0)': vec4<u64>
-            73..74 'x': ref<handle, texture_storage_2d<r64uint,read>, read>
-            76..77 '0': integer
+            23..24 'x': ref<handle, texture_storage_2d<r64uint,read>, read>
+            76..77 'y': vec4<u64>
+            80..97 'textur...(x, 0)': vec4<u64>
+            92..93 'x': ref<handle, texture_storage_2d<r64uint,read>, read>
+            95..96 '0': integer
         "#]],
     );
 }

@@ -1682,8 +1682,8 @@ enable wgpu_int64;
 fn foo(bar: i64, baz: u64) {}
 ",
         expect![[r#"
-            7..10 'bar': i64
-            17..20 'baz': u64
+            26..29 'bar': i64
+            36..39 'baz': u64
         "#]],
     );
 }

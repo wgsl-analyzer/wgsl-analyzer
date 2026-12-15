@@ -41,12 +41,6 @@ Default: `true`
 
 Whether to show diagnostics about the code semantics.
 
-## wgsl-analyzer.extensions.shaderInt64
-
-Default: `true`
-
-Whether to enable u64 and i64 scalar types.
-
 ## wgsl-analyzer.inlayHints.enabled
 
 Default: `true`
