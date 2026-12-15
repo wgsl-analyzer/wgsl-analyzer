@@ -46,11 +46,27 @@ impl TypeLoweringContext<'_> {
                 self.expect_no_template(template_parameters);
                 TypeKind::Scalar(ScalarType::U32)
             },
-            "i64" if CapabilitiesInput::get_capabilities(self.db).shader_int64 => {
+            "i64" => {
+                if !self.extensions.wgpu_int64 {
+                    self.diagnostics.push(TypeLoweringError {
+                        container: type_container,
+                        kind: TypeLoweringErrorKind::MissingEnableExtension(
+                            EnableExtension::WgpuInt64,
+                        ),
+                    });
+                }
                 self.expect_no_template(template_parameters);
                 TypeKind::Scalar(ScalarType::I64)
             },
-            "u64" if CapabilitiesInput::get_capabilities(self.db).shader_int64 => {
+            "u64" => {
+                if !self.extensions.wgpu_int64 {
+                    self.diagnostics.push(TypeLoweringError {
+                        container: type_container,
+                        kind: TypeLoweringErrorKind::MissingEnableExtension(
+                            EnableExtension::WgpuInt64,
+                        ),
+                    });
+                }
                 self.expect_no_template(template_parameters);
                 TypeKind::Scalar(ScalarType::U64)
             },
