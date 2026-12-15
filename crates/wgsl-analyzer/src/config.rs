@@ -1,6 +1,6 @@
 use std::{fmt, sync::OnceLock};
 
-use base_db::{Capabilities, input::SourceRootId};
+use base_db::input::SourceRootId;
 use hir_ty::ty::pretty::TypeVerbosity;
 use ide::{
     HoverConfig, HoverDocFormat, MemoryLayoutHoverRenderKind,
@@ -78,10 +78,6 @@ config_data! {
 
         /// Whether to show diagnostics about the code semantics.
         diagnostics_semanticErrors: bool = true,
-
-        // TODO: remove this, this is not config
-        /// Whether to enable u64 and i64 scalar types.
-        extensions_shaderInt64: bool = true,
 
         /// Whether to show inlay hints.
         inlayHints_enabled: bool = true,
@@ -540,14 +536,6 @@ impl Config {
             fields_to_resolve: ide::inlay_hints::InlayFieldsToResolve::from_client_capabilities(
                 &client_capability_fields,
             ),
-        }
-    }
-
-    #[must_use]
-    pub fn capabilities(&self) -> Capabilities {
-        Capabilities {
-            shader_int64: *self.extensions_shaderInt64(),
-            ..Default::default()
         }
     }
 

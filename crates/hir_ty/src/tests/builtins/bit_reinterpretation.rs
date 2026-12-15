@@ -1,9 +1,8 @@
 #![expect(clippy::too_many_lines, reason = "snapshot test data")]
 
 use expect_test::expect;
-use syntax::Capabilities;
 
-use crate::tests::{check_infer, check_infer_with_capabilities};
+use crate::tests::check_infer;
 
 #[test]
 fn bitcast_16() {
@@ -99,13 +98,9 @@ fn foo() {
 
 #[test]
 fn bitcast_N() {
-    check_infer_with_capabilities(
-        Capabilities {
-            shader_int64: true,
-            ..Default::default()
-        },
+    check_infer(
         "
-enable f16;
+enable f16, wgpu_int64;
 fn foo() {
     let vec2i_vec2i = bitcast<vec2i>(vec2i());
     let vec3i_vec3i = bitcast<vec3i>(vec3i());
@@ -284,13 +279,9 @@ fn foo() {
 
 #[test]
 fn bitcast_64() {
-    check_infer_with_capabilities(
-        Capabilities {
-            shader_int64: true,
-            ..Default::default()
-        },
+    check_infer(
         "
-enable f16;
+enable f16, wgpu_int64;
 fn foo() {
     let u64_u64 = bitcast<u64>(u64());
     let i64_i64 = bitcast<i64>(i64());
@@ -409,12 +400,9 @@ fn foo() {
 
 #[test]
 fn bitcast_concretization() {
-    check_infer_with_capabilities(
-        Capabilities {
-            shader_int64: true,
-            ..Default::default()
-        },
+    check_infer(
         "
+enable wgpu_int64;
 fn foo() {
     let u32_abstract_int = bitcast<u32>(1);
     let vec2u_vec2_abstract_int = bitcast<vec2u>(vec2(1));
@@ -449,12 +437,9 @@ fn foo() {
 
 #[test]
 fn bitcast_128() {
-    check_infer_with_capabilities(
-        Capabilities {
-            shader_int64: true,
-            ..Default::default()
-        },
+    check_infer(
         "
+enable wgpu_int64;
 fn foo() {
     let vec2i64_vec4i = bitcast<vec2<i64>>(vec4i());
     let vec2i64_vec4u = bitcast<vec2<i64>>(vec4u());

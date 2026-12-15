@@ -1,9 +1,8 @@
 // #![expect(non_snake_case, reason = "name based on WGSL builtins")]
 
 use expect_test::expect;
-use syntax::Capabilities;
 
-use crate::tests::{check_infer, check_infer_with_capabilities};
+use crate::tests::check_infer;
 
 #[test]
 fn zero_value_constructors() {
@@ -85,12 +84,9 @@ fn foo() {
 
 #[test]
 fn naga() {
-    check_infer_with_capabilities(
-        Capabilities {
-            shader_int64: true,
-            ..Default::default()
-        },
+    check_infer(
         "
+enable wgpu_int64;
 fn foo() {
     let signed_integer_64 = i64();
     let unsigned_integer_64 = u64();

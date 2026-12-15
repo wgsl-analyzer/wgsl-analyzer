@@ -1,9 +1,8 @@
 #![expect(clippy::too_many_lines, reason = "snapshot test data")]
 
 use expect_test::expect;
-use syntax::Capabilities;
 
-use crate::tests::{check_infer, check_infer_with_capabilities};
+use crate::tests::check_infer;
 
 #[test]
 fn all() {
@@ -47,13 +46,9 @@ fn foo() {
 
 #[test]
 fn select() {
-    check_infer_with_capabilities(
-        Capabilities {
-            shader_int64: true,
-            ..Default::default()
-        },
+    check_infer(
         "
-enable f16;
+enable f16, wgpu_int64;
 fn foo() {
     let _bool = select(bool(), bool(), bool());
     let _AbstractInt = select(1, 1, bool());

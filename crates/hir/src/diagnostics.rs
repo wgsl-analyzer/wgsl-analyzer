@@ -462,6 +462,12 @@ pub(crate) fn any_diag_from_expression_store_diagnostic(
                 enable_extension: EnableExtension::WgpuF64,
             }
         },
+        ExpressionStoreDiagnostic::MissingInt64Extension { node } => {
+            AnyDiagnostic::MissingEnableExtension {
+                expression: node.clone(),
+                enable_extension: EnableExtension::WgpuInt64,
+            }
+        },
     }
 }
 

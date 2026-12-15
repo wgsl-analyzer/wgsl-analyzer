@@ -1,9 +1,8 @@
 #![expect(clippy::too_many_lines, reason = "snapshot test data")]
 
 use expect_test::expect;
-use syntax::Capabilities;
 
-use crate::tests::{check_infer, check_infer_with_capabilities};
+use crate::tests::check_infer;
 
 #[test]
 fn array() {
@@ -86,12 +85,9 @@ fn foo() {
 
 #[test]
 fn u64() {
-    check_infer_with_capabilities(
-        Capabilities {
-            shader_int64: true,
-            ..Default::default()
-        },
+    check_infer(
         "
+enable wgpu_int64;
 fn foo() {
     u64(1);
 }
@@ -105,12 +101,9 @@ fn foo() {
 
 #[test]
 fn i64() {
-    check_infer_with_capabilities(
-        Capabilities {
-            shader_int64: true,
-            ..Default::default()
-        },
+    check_infer(
         "
+enable wgpu_int64;
 fn foo() {
     i64(1);
 }
@@ -1817,13 +1810,9 @@ fn foo() {
 
 #[test]
 fn vec2t() {
-    check_infer_with_capabilities(
-        Capabilities {
-            shader_int64: true,
-            ..Default::default()
-        },
+    check_infer(
         "
-enable f16;
+enable f16, wgpu_int64;
 fn foo() {
     vec2<bool>(bool());
     vec2<i32>(i32());
