@@ -1,9 +1,8 @@
 use std::fmt::Write as _;
 
-use base_db::{CapabilitiesInput, EditionedFileId};
+use base_db::EditionedFileId;
 use expect_test::{Expect, expect};
 use hir_def::{db::ModuleDefinitionId, item_tree::ItemTree, signature::StructSignature};
-use syntax::Capabilities;
 use test_fixture::WithFixture as _;
 use wgsl_types::syntax::AddressSpace;
 
@@ -17,12 +16,10 @@ use crate::{
 
 #[expect(clippy::needless_pass_by_value, reason = "Matches expect! macro")]
 fn check_layout(
-    capabilities: Capabilities,
     wa_fixture: &str,
     expect: Expect,
 ) {
-    let (mut db, file_id) = TestDatabase::with_single_file(wa_fixture);
-    CapabilitiesInput::update_capabilities(&mut db, capabilities);
+    let (db, file_id) = TestDatabase::with_single_file(wa_fixture);
     let mut buffer = String::new();
     LayoutPrinter::new(&db, EditionedFileId::from_file(&db, file_id.file_id(&db)))
         .infer_layout(&mut buffer);
@@ -120,7 +117,6 @@ impl<'db> LayoutPrinter<'db> {
 #[test]
 fn example_layout_of_structures_using_implicit_member_sizes_and_alignments() {
     check_layout(
-        Capabilities::default(),
         "
             struct A {                                     //             align(8)  size(24)
                 u: f32,                                    // offset(0)   align(4)  size(4)

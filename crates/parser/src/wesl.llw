@@ -93,7 +93,9 @@ token
 token
 	Identifier='<identifier>'
 	FloatLiteral='<floating point literal>'
+	HexFloatLiteral='<hex floating point literal>'
 	IntLiteral='<integer literal>'
+	HexIntLiteral='<hex integer literal>'
 ;
 
 token Blankspace LineEndingComment BlockComment;
@@ -205,10 +207,8 @@ template_list^: [template_args >];
 expr_template_list^: [template_args >template_list];
 template_args^: TemplateStart expression (?1 ',' expression)* [','] TemplateEnd;
 
-// This is pratt parser, with higher elements having a higher binding power
-// Source: https://github.com/0x2a-42/lelwel/tree/main?tab=readme-ov-file#direct-left-recursion
-// TODO: check for invalid expressions, like a < b < c
-// See: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/616
+// Parse expressions with a pratt parser
+// Validating the precedence rules is done later
 expression:
 	expression '[' expression ']' @indexing_expression // §8.5
 	| expression '.' (ident @field_expression) // §8.5, but cannot distinguish swizzles and fields from syntax
@@ -232,7 +232,9 @@ ident_or_function^:
 // §8.3
 literal^:
 	IntLiteral
+	| HexIntLiteral
 	| FloatLiteral
+	| HexFloatLiteral
 	| 'true'
 	| 'false'
 ;

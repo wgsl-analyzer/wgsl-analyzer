@@ -1,11 +1,10 @@
 pub mod global_variable;
-pub mod precedence;
 
 use base_db::{EditionedFileId, FileRange, TextRange};
 use hir_def::{
     HasSource as _, InFile,
     expression::BinaryOperation,
-    expression_store::{ExpressionSourceMap, path::Path},
+    expression_store::{ExpressionSourceMap, ExpressionStoreDiagnostic, path::Path},
     item_tree::Name,
     name_resolution::{DefDiagnostic, DefDiagnosticKind},
 };
@@ -17,9 +16,9 @@ use hir_ty::{
     ty::Type,
     validate::AddressSpaceError,
 };
-use syntax::{ast, pointer::AstPointer};
+use syntax::{EnableExtension, ast, pointer::AstPointer};
 
-use self::{global_variable::GlobalVariableDiagnostic, precedence::PrecedenceDiagnostic};
+use self::global_variable::GlobalVariableDiagnostic;
 
 pub enum AnyDiagnostic {
     ParseError {
@@ -103,8 +102,8 @@ pub enum AnyDiagnostic {
     },
     PrecedenceParensRequired {
         expression: InFile<AstPointer<ast::Expression>>,
-        operation: BinaryOperation,
-        sequence_permitted: bool,
+        operation_a: BinaryOperation,
+        operation_b: BinaryOperation,
     },
     NagaValidationError {
         file_id: EditionedFileId,
@@ -161,6 +160,16 @@ pub enum AnyDiagnostic {
     UnexpectedRuntimeInitializer {
         expression: InFile<AstPointer<ast::Expression>>,
     },
+    InvalidLiteralOverflow {
+        literal: InFile<AstPointer<ast::Literal>>,
+    },
+    InvalidInexactLiteral {
+        literal: InFile<AstPointer<ast::Literal>>,
+    },
+    MissingEnableExtension {
+        expression: InFile<AstPointer<ast::Expression>>,
+        enable_extension: EnableExtension,
+    },
 }
 
 #[derive(Clone, Copy)]
@@ -188,15 +197,21 @@ impl AnyDiagnostic {
             | Self::StoreTypeMustBeStorable { expression, actual: _  }
             | Self::NoConstructor { expression, r#type: _, parameters: _  }
             | Self::NoOverload { expression, name: _, parameters: _ }
-            | Self::PrecedenceParensRequired { expression, operation: _, sequence_permitted: _ }
+            | Self::PrecedenceParensRequired { expression, operation_a: _, operation_b: _ }
             | Self::UnexpectedTemplateArgument { expression }
             | Self::WgslError { expression, message: _ }
             | Self::InvalidIdentExpression { expression, error: _ }
             | Self::UnexpectedReturnValue { expression, actual: _ }
             | Self::InvalidAddressOf { expression }
             | Self::UnexpectedRuntimeInitializer { expression }
-            | Self::ExpectedLoweredKind { expression, actual: _, expected: _, path: _  } => {
+            | Self::ExpectedLoweredKind { expression, actual: _, expected: _, path: _  }
+            | Self::MissingEnableExtension { expression, enable_extension :_}=> {
                 expression.file_id
+            },
+
+            Self::InvalidLiteralOverflow { literal }
+            | Self::InvalidInexactLiteral { literal } => {
+                literal.file_id
             },
 
             Self::MissingAddressSpace { variable }
@@ -420,6 +435,50 @@ pub(crate) fn to_any_diagnostic(
     })
 }
 
+pub(crate) fn any_diag_from_expression_store_diagnostic(
+    expression_store_diagnostic: &ExpressionStoreDiagnostic
+) -> AnyDiagnostic {
+    match expression_store_diagnostic {
+        ExpressionStoreDiagnostic::NumberOverflowed { node } => {
+            AnyDiagnostic::InvalidLiteralOverflow {
+                literal: node.clone(),
+            }
+        },
+        ExpressionStoreDiagnostic::InexactHexFloat { node } => {
+            AnyDiagnostic::InvalidInexactLiteral {
+                literal: node.clone(),
+            }
+        },
+        ExpressionStoreDiagnostic::MissingF16Extension { node } => {
+            AnyDiagnostic::MissingEnableExtension {
+                expression: node.clone(),
+                enable_extension: EnableExtension::F16,
+            }
+        },
+        ExpressionStoreDiagnostic::MissingF64Extension { node } => {
+            AnyDiagnostic::MissingEnableExtension {
+                expression: node.clone(),
+                enable_extension: EnableExtension::WgpuF64,
+            }
+        },
+        ExpressionStoreDiagnostic::MissingInt64Extension { node } => {
+            AnyDiagnostic::MissingEnableExtension {
+                expression: node.clone(),
+                enable_extension: EnableExtension::WgpuInt64,
+            }
+        },
+        ExpressionStoreDiagnostic::PrecedenceParensRequired {
+            expression,
+            operation_a,
+            operation_b,
+        } => AnyDiagnostic::PrecedenceParensRequired {
+            expression: expression.clone(),
+            operation_a: *operation_a,
+            operation_b: *operation_b,
+        },
+    }
+}
+
 pub(crate) fn any_diag_from_def_diagnostic(
     db: &dyn HirDatabase,
     def_diagnostic: &DefDiagnostic,
@@ -459,33 +518,6 @@ pub(crate) fn any_diag_from_global_var(
         },
         GlobalVariableDiagnostic::AddressSpaceError(error) => {
             AnyDiagnostic::InvalidAddressSpace { variable, error }
-        },
-    }
-}
-
-pub(crate) fn any_diag_from_shift(
-    error: &PrecedenceDiagnostic,
-    source_map: &ExpressionSourceMap,
-    file_id: EditionedFileId,
-) -> Option<AnyDiagnostic> {
-    match *error {
-        PrecedenceDiagnostic::NeverNested(expression, operation) => {
-            let pointer = source_map.expression_to_source(expression).ok()?.clone();
-            let source = InFile::new(file_id, pointer);
-            Some(AnyDiagnostic::PrecedenceParensRequired {
-                expression: source,
-                operation,
-                sequence_permitted: false,
-            })
-        },
-        PrecedenceDiagnostic::SequencesAllowed(expression, operation) => {
-            let pointer = source_map.expression_to_source(expression).ok()?.clone();
-            let source = InFile::new(file_id, pointer);
-            Some(AnyDiagnostic::PrecedenceParensRequired {
-                expression: source,
-                operation,
-                sequence_permitted: true,
-            })
         },
     }
 }

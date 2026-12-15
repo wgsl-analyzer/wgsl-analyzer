@@ -25,16 +25,16 @@ use syntax::{AstNode as _, Edition};
 use vfs::FileId;
 
 use crate::{
-    naga::{Naga28, Naga29, Naga30, naga_diagnostics},
+    naga::{Naga29, Naga30, Naga31, naga_diagnostics},
     tint::tint_diagnostics,
 };
 
 #[derive(Clone, Copy, Debug, Default)]
 pub enum NagaVersion {
-    Naga28,
     Naga29,
-    #[default]
     Naga30,
+    #[default]
+    Naga31,
 }
 
 #[derive(Clone, Debug)]
@@ -211,14 +211,14 @@ pub fn semantic_diagnostics(
     let edition = file_id.edition(db);
     if edition == Edition::Wgsl && (config.naga_parsing_enabled || config.naga_validation_enabled) {
         match &config.naga_version {
-            NagaVersion::Naga28 => {
-                naga_diagnostics::<Naga28>(db, file_id, config, &mut diagnostics);
-            },
             NagaVersion::Naga29 => {
                 naga_diagnostics::<Naga29>(db, file_id, config, &mut diagnostics);
             },
             NagaVersion::Naga30 => {
                 naga_diagnostics::<Naga30>(db, file_id, config, &mut diagnostics);
+            },
+            NagaVersion::Naga31 => {
+                naga_diagnostics::<Naga31>(db, file_id, config, &mut diagnostics);
             },
         }
     }
@@ -351,20 +351,27 @@ pub fn semantic_diagnostics(
                     error,
                 } => {
                     let source = type_specifier.value.to_node(&root);
-                    let frange =
-                        original_file_range(db, type_specifier.file_id, source.syntax());
-                    Diagnostic::new(DiagnosticCode("13"), format!("{}", error.display(db)), frange.range)
+                    let frange = original_file_range(db, type_specifier.file_id, source.syntax());
+                    Diagnostic::new(
+                        DiagnosticCode("13"),
+                        format!("{}", error.display(db)),
+                        frange.range,
+                    )
                 },
                 AnyDiagnostic::InvalidIdentExpression { expression, error } => {
                     let source = expression.value.to_node(&root);
                     let frange = original_file_range(db, expression.file_id, source.syntax());
-                    Diagnostic::new(DiagnosticCode("14"), format!("{}", error.display(db)), frange.range)
+                    Diagnostic::new(
+                        DiagnosticCode("14"),
+                        format!("{}", error.display(db)),
+                        frange.range,
+                    )
                 },
                 AnyDiagnostic::NagaValidationError {
                     message,
                     range,
                     related,
-                    file_id: _
+                    file_id: _,
                 } => {
                     let mut message = Diagnostic::new(DiagnosticCode("15"), message, range);
                     message.related = related;
@@ -382,9 +389,11 @@ pub fn semantic_diagnostics(
                     message.source = DiagnosticSource::Tint;
                     message
                 },
-                AnyDiagnostic::ParseError { message, range, file_id: _ } => {
-                    Diagnostic::new(DiagnosticCode("16"), message, range)
-                },
+                AnyDiagnostic::ParseError {
+                    message,
+                    range,
+                    file_id: _,
+                } => Diagnostic::new(DiagnosticCode("16"), message, range),
                 AnyDiagnostic::NoConstructor {
                     expression,
                     r#type,
@@ -407,7 +416,11 @@ pub fn semantic_diagnostics(
                         format!(
                             "no overload of constructor `{}` found for arguments of type ({})",
                             pretty_type(db, r#type),
-                            if parameters.is_empty() { "<none>" } else { &parameters }
+                            if parameters.is_empty() {
+                                "<none>"
+                            } else {
+                                &parameters
+                            }
                         ),
                         frange.range,
                     )
@@ -429,44 +442,50 @@ pub fn semantic_diagnostics(
                             frange.range,
                         )
                     } else {
-                    let parameters = parameters
-                        .iter()
-                        .map(|r#type| {
-                            debug_assert!(!r#type.is_err(db));
-                            ty::pretty::pretty_type(db, *r#type)
-                        })
-                        .join(", ");
+                        let parameters = parameters
+                            .iter()
+                            .map(|r#type| {
+                                debug_assert!(!r#type.is_err(db));
+                                ty::pretty::pretty_type(db, *r#type)
+                            })
+                            .join(", ");
 
-                    Diagnostic::new(
-                        DiagnosticCode("18"),
-                        format!(
-                            "no overload of constructor `{}` found for arguments of type ({})",
-                            name.as_str(),
-                            if parameters.is_empty() { "<none>" } else { &parameters }
-                        ),
-                        frange.range,
-                    )}
+                        Diagnostic::new(
+                            DiagnosticCode("18"),
+                            format!(
+                                "no overload of constructor `{}` found for arguments of type ({})",
+                                name.as_str(),
+                                if parameters.is_empty() {
+                                    "<none>"
+                                } else {
+                                    &parameters
+                                }
+                            ),
+                            frange.range,
+                        )
+                    }
                 },
                 AnyDiagnostic::PrecedenceParensRequired {
                     expression,
-                    operation,
-                    sequence_permitted,
+                    operation_a,
+                    operation_b,
                 } => {
                     let source = expression.value.to_node(&root);
                     let frange = original_file_range(db, file_id, source.syntax());
-                    let symbol = operation.symbol();
-                    let message = if sequence_permitted {
-                        format!(
-                            "{symbol} sequences may only have unary operands. More complex operands must be this with parenthesized `()`",
-                        )
-                    } else {
-                        format!(
-                            "{symbol} expressions may only have unary operands. More complex operands must be this with parenthesized `()`"
-                        )
-                    };
-                    Diagnostic::new(DiagnosticCode("19"), message, frange.range)
+                    let symbol_a = operation_a.symbol();
+                    let symbol_b = operation_b.symbol();
+
+                    Diagnostic::new(
+                        DiagnosticCode("19"),
+                        format!("mixing '{symbol_a}' and '{symbol_b}' requires parenthesis `()`"),
+                        frange.range,
+                    )
                 },
-                AnyDiagnostic::CyclicType { name, range, file_id: _ } => Diagnostic::new(
+                AnyDiagnostic::CyclicType {
+                    name,
+                    range,
+                    file_id: _,
+                } => Diagnostic::new(
                     DiagnosticCode("20"),
                     format!("cyclic type {}", name.as_str()),
                     range,
@@ -504,7 +523,11 @@ pub fn semantic_diagnostics(
                         frange.range,
                     )
                 },
-                AnyDiagnostic::InvalidIdentifier { name, range, file_id: _ } => Diagnostic::new(
+                AnyDiagnostic::InvalidIdentifier {
+                    name,
+                    range,
+                    file_id: _,
+                } => Diagnostic::new(
                     DiagnosticCode("24"),
                     format!("`{}` is not a valid name for an identifier", name.as_str()),
                     range,
@@ -584,7 +607,7 @@ pub fn semantic_diagnostics(
                     let frange = original_file_range(db, expression.file_id, source.syntax());
                     Diagnostic::new(
                         DiagnosticCode("33"),
-                        format!("unexpected return value of type `{type}` in function with no return type"),
+                        format!("unexpected return value of type `{type}`"),
                         frange.range,
                     )
                 },
@@ -603,6 +626,36 @@ pub fn semantic_diagnostics(
                     Diagnostic::new(
                         DiagnosticCode("35"),
                         "var initializer must be a const- or override-expression".to_owned(),
+                        frange.range,
+                    )
+                },
+                AnyDiagnostic::InvalidLiteralOverflow { literal } => {
+                    let source = literal.value.to_node(&root);
+                    let frange = original_file_range(db, literal.file_id, source.syntax());
+                    Diagnostic::new(
+                        DiagnosticCode("36"),
+                        "number overflowed".to_owned(),
+                        frange.range,
+                    )
+                },
+                AnyDiagnostic::InvalidInexactLiteral { literal } => {
+                    let source = literal.value.to_node(&root);
+                    let frange = original_file_range(db, literal.file_id, source.syntax());
+                    Diagnostic::new(
+                        DiagnosticCode("37"),
+                        "number cannot be represented exactly in target type".to_owned(),
+                        frange.range,
+                    )
+                },
+                AnyDiagnostic::MissingEnableExtension {
+                    expression,
+                    enable_extension,
+                } => {
+                    let source = expression.value.to_node(&root);
+                    let frange = original_file_range(db, expression.file_id, source.syntax());
+                    Diagnostic::new(
+                        DiagnosticCode("38"),
+                        format!("missing enable extension: {enable_extension}"),
                         frange.range,
                     )
                 },

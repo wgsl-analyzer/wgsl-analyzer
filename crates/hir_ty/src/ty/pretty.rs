@@ -1,6 +1,6 @@
 use std::fmt::{self, Write as _};
 
-use base_db::{CapabilitiesInput, TextRange, TextSize};
+use base_db::{TextRange, TextSize};
 use hir_def::signature::StructSignature;
 use itertools::Itertools as _;
 use wgsl_types::{tplt::AccelerationStructureTags, ty::SamplerType};
@@ -62,9 +62,8 @@ fn write_type_expectation_inner(
         },
         TypeExpectationInner::IntegerScalar => {
             write!(buffer, "i32 or u32")?;
-            if CapabilitiesInput::get_capabilities(db).shader_int64 {
-                write!(buffer, " or i64 or u64")?;
-            }
+            // ideally this would list all types, such as i64 if the wgpu_int64 extension is enabled
+            // see: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1691
         },
         TypeExpectationInner::IntegerIndex => {
             write!(buffer, "i32 or u32")?;
@@ -192,6 +191,7 @@ fn write_type(
         TypeKind::Scalar(ScalarType::U64) => write!(formatter, "u64"),
         TypeKind::Scalar(ScalarType::F32) => write!(formatter, "f32"),
         TypeKind::Scalar(ScalarType::F16) => write!(formatter, "f16"),
+        TypeKind::Scalar(ScalarType::F64) => write!(formatter, "f64"),
         TypeKind::Atomic(atomic) => {
             write!(formatter, "atomic<")?;
             write_type(db, atomic.inner, formatter, verbosity)?;
