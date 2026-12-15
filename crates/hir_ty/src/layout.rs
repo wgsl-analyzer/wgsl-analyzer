@@ -74,6 +74,7 @@ impl TypeKind {
             // SHADER_INT64
             Self::Scalar(ScalarType::I64 | ScalarType::U64) => Some(8),
             Self::Scalar(ScalarType::F16) => Some(2),
+            Self::Scalar(ScalarType::F64) => Some(8),
             Self::Atomic(_) => Some(4),
             Self::Vector(VectorType {
                 size: VecSize::Two,
@@ -180,6 +181,7 @@ impl TypeKind {
             Self::Scalar(ScalarType::I32 | ScalarType::U32 | ScalarType::F32) => Some(4),
             // SHADER_INT64
             Self::Scalar(ScalarType::I64 | ScalarType::U64) => Some(8),
+            Self::Scalar(ScalarType::F64) => Some(8),
             Self::Scalar(ScalarType::F16) => Some(2),
             Self::Atomic(_) => Some(4),
             Self::Vector(VectorType {

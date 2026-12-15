@@ -2,20 +2,23 @@
 
 mod cst_builder;
 mod lexer;
+mod literal;
 mod parser;
 mod syntax_kind;
 
 use std::fmt::{self, Debug, Write as _};
 
-pub use edition::{Capabilities, Edition, ExtensionsConfig};
+pub use edition::{Capabilities, Edition, EnableExtension, ExtensionsConfig, LanguageExtension};
 pub use lexer::is_ident;
+pub use literal::{FloatLiteralText, IntLiteralText};
 pub use parser::{Diagnostic, parse_entrypoint_with_capabilities};
 use rowan::GreenNode;
 
 #[derive(Debug)]
 pub struct Parse {
-    green_node: GreenNode,
-    errors: Vec<Diagnostic>,
+    pub green_node: GreenNode,
+    pub extensions: ExtensionsConfig,
+    pub errors: Vec<Diagnostic>,
 }
 
 impl PartialEq for Parse {
@@ -56,11 +59,6 @@ impl Parse {
     #[must_use]
     pub fn errors(&self) -> &[Diagnostic] {
         &self.errors
-    }
-
-    #[must_use]
-    pub fn into_parts(self) -> (GreenNode, Vec<Diagnostic>) {
-        (self.green_node, self.errors)
     }
 }
 
