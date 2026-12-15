@@ -10,9 +10,9 @@
 use std::{fmt::Write as _, hint::black_box};
 
 use criterion::{Criterion, criterion_group, criterion_main};
-use parser::parse_entrypoint_with_capabilities;
+use parser::parse_entrypoint;
 use sha2::{Digest as _, Sha256};
-use syntax::{AstNode as _, Capabilities, ast::SourceFile};
+use syntax::{AstNode as _, ast::SourceFile};
 use wgsl_formatter::{FormattingOptions, format_node};
 
 const SOURCE: &str = include_str!("large_file.wesl");
@@ -24,11 +24,10 @@ const SOURCE: &str = include_str!("large_file.wesl");
 const SOURCE_SHA256: &str = "88933e0fbed667f218b22eff2d31d3a7db33ede640e727f4cbba2927f9914bb7";
 
 fn large_file(criterion: &mut Criterion) {
-    let parse = parse_entrypoint_with_capabilities(
+    let parse = parse_entrypoint(
         SOURCE,
         syntax::ParseEntryPoint::File,
         syntax::Edition::LATEST,
-        Capabilities::default(),
     );
     assert!(
         parse.errors().is_empty(),

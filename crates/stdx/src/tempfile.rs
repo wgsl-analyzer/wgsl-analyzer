@@ -182,11 +182,11 @@ mod imp {
 mod imp {
     use std::os::windows::fs::OpenOptionsExt as _;
 
-    use super::*;
+    use super::{NamedTempFile, general_imp, io};
 
     const FILE_ATTRIBUTE_TEMPORARY: u32 = 0x100;
-    const FILE_FLAG_DELETE_ON_CLOSE: u32 = 0x04000000;
-    const GENERIC_READ: u32 = 0x80000000;
+    const FILE_FLAG_DELETE_ON_CLOSE: u32 = 0x0400_0000;
+    const GENERIC_READ: u32 = 0x8000_0000;
 
     pub(super) fn create(prefix: &str) -> io::Result<NamedTempFile> {
         let (file, path) = general_imp::create(prefix, |mut options, path| {

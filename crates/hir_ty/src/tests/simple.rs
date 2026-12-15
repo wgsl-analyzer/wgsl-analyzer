@@ -1,7 +1,6 @@
 use expect_test::expect;
-use syntax::Capabilities;
 
-use crate::tests::{check_infer, check_infer_with_capabilities};
+use crate::tests::check_infer;
 
 #[test]
 fn type_alias_in_struct() {
@@ -1677,17 +1676,14 @@ fn mat_index_j_is_not_f32() {
 
 #[test]
 fn naga_shader_int64() {
-    check_infer_with_capabilities(
-        Capabilities {
-            shader_int64: true,
-            ..Default::default()
-        },
+    check_infer(
         "
+enable wgpu_int64;
 fn foo(bar: i64, baz: u64) {}
 ",
         expect![[r#"
-            7..10 'bar': i64
-            17..20 'baz': u64
+            26..29 'bar': i64
+            36..39 'baz': u64
         "#]],
     );
 }

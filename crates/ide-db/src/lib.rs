@@ -4,8 +4,8 @@ use std::{fmt, panic};
 
 pub use base_db::{self, FileId};
 use base_db::{
-    Capabilities, CapabilitiesInput, FileSourceRootInput, FileText, Files, Nonce, SourceDatabase,
-    SourceRoot, SourceRootId, SourceRootInput, change::Change, set_all_packages_with_durability,
+    FileSourceRootInput, FileText, Files, Nonce, SourceDatabase, SourceRoot, SourceRootId,
+    SourceRootInput, change::Change, set_all_packages_with_durability,
 };
 use line_index::LineIndex;
 pub use rustc_hash::{FxHashMap, FxHashSet, FxHasher};
@@ -139,7 +139,6 @@ impl RootDatabase {
         // PackageGraphBuilder::default().set_in_db(&mut db);
         // database.set_local_roots_with_durability(Default::default(), Durability::MEDIUM);
         // database.set_library_roots_with_durability(Default::default(), Durability::MEDIUM);
-        CapabilitiesInput::update_capabilities(&mut db, Capabilities::default());
         db.update_base_query_lru_capacities(lru_capacity);
         db
     }

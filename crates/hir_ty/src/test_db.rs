@@ -1,11 +1,10 @@
 use std::{fmt, panic, sync::Mutex};
 
 use base_db::{
-    CapabilitiesInput, FileSourceRootInput, FileText, Nonce, SourceDatabase, SourceRootId,
-    SourceRootInput, input::SourceRoot, set_all_packages_with_durability,
+    FileSourceRootInput, FileText, Nonce, SourceDatabase, SourceRootId, SourceRootInput,
+    input::SourceRoot, set_all_packages_with_durability,
 };
 use salsa::{Database as _, Durability};
-use syntax::Capabilities;
 use triomphe::Arc;
 
 #[salsa_macros::db]
@@ -33,7 +32,6 @@ impl Default for TestDatabase {
             events,
             nonce: Nonce::new(),
         };
-        CapabilitiesInput::update_capabilities(&mut db, Capabilities::default());
         // This needs to be here otherwise the first `Change` will panic.
         set_all_packages_with_durability(&mut db, [], Durability::LOW);
         db

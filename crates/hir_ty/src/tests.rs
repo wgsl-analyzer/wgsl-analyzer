@@ -12,7 +12,7 @@ mod simple;
 mod single_diagnostics_on_errors;
 use std::fmt::Write as _;
 
-use base_db::{CapabilitiesInput, EditionedFileId, Intern as _, Lookup as _, TextRange};
+use base_db::{EditionedFileId, Intern as _, Lookup as _, TextRange};
 use expect_test::Expect;
 use hir_def::{
     HasSource as _,
@@ -27,7 +27,7 @@ use hir_def::{
     signature::{StructSignature, TypeAliasSignature},
     type_specifier::TypeSpecifierId,
 };
-use syntax::{AstNode as _, Capabilities, Diagnostic, SyntaxNode};
+use syntax::{AstNode as _, Diagnostic, SyntaxNode};
 use test_fixture::WithFixture as _;
 
 use crate::{
@@ -46,12 +46,10 @@ use crate::{
 };
 
 fn infer(
-    capabilities: Capabilities,
     verbosity: TypeVerbosity,
     wa_fixture: &str,
 ) -> String {
-    let (mut db, files) = TestDatabase::with_many_files(wa_fixture);
-    CapabilitiesInput::update_capabilities(&mut db, capabilities);
+    let (db, files) = TestDatabase::with_many_files(wa_fixture);
     let mut buffer = String::new();
 
     for (index, file_id) in files.into_iter().enumerate() {
@@ -138,7 +136,7 @@ impl<'db> InferPrinter<'db> {
     ) {
         let (_, signature_map) = ExpressionStore::with_source_map(
             self.db,
-            ExpressionStoreOwnerId::Signature(definition),
+            ExpressionStoreOwnerId::Signature(definition.into()),
         );
         let (_, body_source_map) = Body::with_source_map(self.db, definition);
         let inference_result = InferenceResult::of(self.db, definition);
@@ -865,27 +863,7 @@ fn check_infer_with_verbosity(
     wa_fixture: &str,
     expect: Expect,
 ) {
-    check_infer_with_capabilities_verbosity(Capabilities::default(), verbosity, wa_fixture, expect)
-}
-
-#[expect(clippy::needless_pass_by_value, reason = "Matches expect! macro")]
-fn check_infer_with_capabilities(
-    capabilities: Capabilities,
-    wa_fixture: &str,
-    expect: Expect,
-) {
-    let mut actual = infer(capabilities, TypeVerbosity::Full, wa_fixture);
-    actual.push('\n');
-    expect.assert_eq(&actual);
-}
-#[expect(clippy::needless_pass_by_value, reason = "Matches expect! macro")]
-fn check_infer_with_capabilities_verbosity(
-    capabilities: Capabilities,
-    verbosity: TypeVerbosity,
-    wa_fixture: &str,
-    expect: Expect,
-) {
-    let mut actual = infer(capabilities, verbosity, wa_fixture);
+    let mut actual = infer(verbosity, wa_fixture);
     actual.push('\n');
     expect.assert_eq(&actual);
 }

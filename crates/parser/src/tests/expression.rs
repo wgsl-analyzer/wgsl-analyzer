@@ -213,7 +213,7 @@ fn do_not_parse_operator_if_getting_rhs_failed() {
                     IntLiteral@1..2 "1"
                   Plus@2..3 "+"
 
-            error at 3..3: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
+            error at 3..3: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <hex floating point literal>, <hex integer literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
     );
 }
 
@@ -585,23 +585,23 @@ fn parse_hex_int_literal() {
     check(
         "0x123",
         expect![[r#"
-                SourceFile@0..5
-                  Literal@0..5
-                    IntLiteral@0..5 "0x123""#]],
+            SourceFile@0..5
+              Literal@0..5
+                HexIntLiteral@0..5 "0x123""#]],
     );
     check(
         "0X123u",
         expect![[r#"
-                SourceFile@0..6
-                  Literal@0..6
-                    IntLiteral@0..6 "0X123u""#]],
+            SourceFile@0..6
+              Literal@0..6
+                HexIntLiteral@0..6 "0X123u""#]],
     );
     check(
         "0x3f",
         expect![[r#"
-                SourceFile@0..4
-                  Literal@0..4
-                    IntLiteral@0..4 "0x3f""#]],
+            SourceFile@0..4
+              Literal@0..4
+                HexIntLiteral@0..4 "0x3f""#]],
     );
 }
 
@@ -610,44 +610,44 @@ fn parse_hex_float_literal() {
     check(
         "0xa.fp+2",
         expect![[r#"
-                SourceFile@0..8
-                  Literal@0..8
-                    FloatLiteral@0..8 "0xa.fp+2""#]],
+            SourceFile@0..8
+              Literal@0..8
+                HexFloatLiteral@0..8 "0xa.fp+2""#]],
     );
     check(
         "0x1P+4f",
         expect![[r#"
-                SourceFile@0..7
-                  Literal@0..7
-                    FloatLiteral@0..7 "0x1P+4f""#]],
+            SourceFile@0..7
+              Literal@0..7
+                HexFloatLiteral@0..7 "0x1P+4f""#]],
     );
     check(
         "0X.3",
         expect![[r#"
-                SourceFile@0..4
-                  Literal@0..4
-                    FloatLiteral@0..4 "0X.3""#]],
+            SourceFile@0..4
+              Literal@0..4
+                HexFloatLiteral@0..4 "0X.3""#]],
     );
     check(
         "0x3p+2h",
         expect![[r#"
-                SourceFile@0..7
-                  Literal@0..7
-                    FloatLiteral@0..7 "0x3p+2h""#]],
+            SourceFile@0..7
+              Literal@0..7
+                HexFloatLiteral@0..7 "0x3p+2h""#]],
     );
     check(
         "0X1.fp-4",
         expect![[r#"
-                SourceFile@0..8
-                  Literal@0..8
-                    FloatLiteral@0..8 "0X1.fp-4""#]],
+            SourceFile@0..8
+              Literal@0..8
+                HexFloatLiteral@0..8 "0X1.fp-4""#]],
     );
     check(
         "0x3.2p+2h",
         expect![[r#"
-                SourceFile@0..9
-                  Literal@0..9
-                    FloatLiteral@0..9 "0x3.2p+2h""#]],
+            SourceFile@0..9
+              Literal@0..9
+                HexFloatLiteral@0..9 "0x3.2p+2h""#]],
     );
 }
 

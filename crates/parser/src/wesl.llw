@@ -93,7 +93,9 @@ token
 token
 	Identifier='<identifier>'
 	FloatLiteral='<floating point literal>'
+	HexFloatLiteral='<hex floating point literal>'
 	IntLiteral='<integer literal>'
+	HexIntLiteral='<hex integer literal>'
 ;
 
 token Blankspace LineEndingComment BlockComment;
@@ -232,7 +234,9 @@ ident_or_function^:
 // §8.3
 literal^:
 	IntLiteral
+	| HexIntLiteral
 	| FloatLiteral
+	| HexFloatLiteral
 	| 'true'
 	| 'false'
 ;

@@ -1,9 +1,8 @@
 #![expect(clippy::too_many_lines, reason = "snapshot test data")]
 
 use expect_test::expect;
-use syntax::Capabilities;
 
-use crate::tests::{check_infer, check_infer_with_capabilities};
+use crate::tests::check_infer;
 
 #[test]
 fn bitcast_16() {
@@ -99,13 +98,9 @@ fn foo() {
 
 #[test]
 fn bitcast_N() {
-    check_infer_with_capabilities(
-        Capabilities {
-            shader_int64: true,
-            ..Default::default()
-        },
+    check_infer(
         "
-enable f16;
+enable f16, wgpu_int64;
 fn foo() {
     let vec2i_vec2i = bitcast<vec2i>(vec2i());
     let vec3i_vec3i = bitcast<vec3i>(vec3i());
@@ -152,145 +147,141 @@ fn foo() {
 }
 ",
         expect![[r#"
-            31..42 'vec2i_vec2i': vec2<i32>
-            45..68 'bitcas...c2i())': vec2<i32>
-            60..67 'vec2i()': vec2<i32>
-            78..89 'vec3i_vec3i': vec3<i32>
-            92..115 'bitcas...c3i())': vec3<i32>
-            107..114 'vec3i()': vec3<i32>
-            125..136 'vec4i_vec4i': vec4<i32>
-            139..162 'bitcas...c4i())': vec4<i32>
-            154..161 'vec4i()': vec4<i32>
-            172..183 'vec2u_vec2u': vec2<u32>
-            186..209 'bitcas...c2u())': vec2<u32>
-            201..208 'vec2u()': vec2<u32>
-            219..230 'vec3u_vec3u': vec3<u32>
-            233..256 'bitcas...c3u())': vec3<u32>
-            248..255 'vec3u()': vec3<u32>
-            266..277 'vec4u_vec4u': vec4<u32>
-            280..303 'bitcas...c4u())': vec4<u32>
-            295..302 'vec4u()': vec4<u32>
-            313..324 'vec2f_vec2f': vec2<f32>
-            327..350 'bitcas...c2f())': vec2<f32>
-            342..349 'vec2f()': vec2<f32>
-            360..371 'vec3f_vec3f': vec3<f32>
-            374..397 'bitcas...c3f())': vec3<f32>
-            389..396 'vec3f()': vec3<f32>
-            407..418 'vec4f_vec4f': vec4<f32>
-            421..444 'bitcas...c4f())': vec4<f32>
-            436..443 'vec4f()': vec4<f32>
-            454..465 'vec2h_vec2h': vec2<f16>
-            468..491 'bitcas...c2h())': vec2<f16>
-            483..490 'vec2h()': vec2<f16>
-            501..512 'vec3h_vec3h': vec3<f16>
-            515..538 'bitcas...c3h())': vec3<f16>
-            530..537 'vec3h()': vec3<f16>
-            548..559 'vec4h_vec4h': vec4<f16>
-            562..585 'bitcas...c4h())': vec4<f16>
-            577..584 'vec4h()': vec4<f16>
-            595..610 'vec2u64_vec2u64': vec2<u64>
-            613..644 'bitcas...64>())': vec2<u64>
-            632..643 'vec2<u64>()': vec2<u64>
-            654..669 'vec3u64_vec3u64': vec3<u64>
-            672..703 'bitcas...64>())': vec3<u64>
-            691..702 'vec3<u64>()': vec3<u64>
-            713..728 'vec4u64_vec4u64': vec4<u64>
-            731..762 'bitcas...64>())': vec4<u64>
-            750..761 'vec4<u64>()': vec4<u64>
-            772..787 'vec2i64_vec2i64': vec2<i64>
-            790..821 'bitcas...64>())': vec2<i64>
-            809..820 'vec2<i64>()': vec2<i64>
-            831..846 'vec3i64_vec3i64': vec3<i64>
-            849..880 'bitcas...64>())': vec3<i64>
-            868..879 'vec3<i64>()': vec3<i64>
-            890..905 'vec4i64_vec4i64': vec4<i64>
-            908..939 'bitcas...64>())': vec4<i64>
-            927..938 'vec4<i64>()': vec4<i64>
-            949..960 'vec2i_vec2u': vec2<i32>
-            963..986 'bitcas...c2u())': vec2<i32>
-            978..985 'vec2u()': vec2<u32>
-            996..1007 'vec3i_vec3u': vec3<i32>
-            1010..1033 'bitcas...c3u())': vec3<i32>
-            1025..1032 'vec3u()': vec3<u32>
-            1043..1054 'vec4i_vec4u': vec4<i32>
-            1057..1080 'bitcas...c4u())': vec4<i32>
-            1072..1079 'vec4u()': vec4<u32>
-            1090..1101 'vec2i_vec2f': vec2<i32>
-            1104..1127 'bitcas...c2f())': vec2<i32>
-            1119..1126 'vec2f()': vec2<f32>
-            1137..1148 'vec3i_vec3f': vec3<i32>
-            1151..1174 'bitcas...c3f())': vec3<i32>
-            1166..1173 'vec3f()': vec3<f32>
-            1184..1195 'vec4i_vec4f': vec4<i32>
-            1198..1221 'bitcas...c4f())': vec4<i32>
-            1213..1220 'vec4f()': vec4<f32>
-            1231..1242 'vec2u_vec2i': vec2<u32>
-            1245..1268 'bitcas...c2i())': vec2<u32>
-            1260..1267 'vec2i()': vec2<i32>
-            1278..1289 'vec3u_vec3i': vec3<u32>
-            1292..1315 'bitcas...c3i())': vec3<u32>
-            1307..1314 'vec3i()': vec3<i32>
-            1325..1336 'vec4u_vec4i': vec4<u32>
-            1339..1362 'bitcas...c4i())': vec4<u32>
-            1354..1361 'vec4i()': vec4<i32>
-            1372..1383 'vec2u_vec2f': vec2<u32>
-            1386..1409 'bitcas...c2f())': vec2<u32>
-            1401..1408 'vec2f()': vec2<f32>
-            1419..1430 'vec3u_vec3f': vec3<u32>
-            1433..1456 'bitcas...c3f())': vec3<u32>
-            1448..1455 'vec3f()': vec3<f32>
-            1466..1477 'vec4u_vec4f': vec4<u32>
-            1480..1503 'bitcas...c4f())': vec4<u32>
-            1495..1502 'vec4f()': vec4<f32>
-            1513..1524 'vec2f_vec2i': vec2<f32>
-            1527..1550 'bitcas...c2i())': vec2<f32>
-            1542..1549 'vec2i()': vec2<i32>
-            1560..1571 'vec3f_vec3i': vec3<f32>
-            1574..1597 'bitcas...c3i())': vec3<f32>
-            1589..1596 'vec3i()': vec3<i32>
-            1607..1618 'vec4f_vec4i': vec4<f32>
-            1621..1644 'bitcas...c4i())': vec4<f32>
-            1636..1643 'vec4i()': vec4<i32>
-            1654..1665 'vec2f_vec2u': vec2<f32>
-            1668..1691 'bitcas...c2u())': vec2<f32>
-            1683..1690 'vec2u()': vec2<u32>
-            1701..1712 'vec3f_vec3u': vec3<f32>
-            1715..1738 'bitcas...c3u())': vec3<f32>
-            1730..1737 'vec3u()': vec3<u32>
-            1748..1759 'vec4f_vec4u': vec4<f32>
-            1762..1785 'bitcas...c4u())': vec4<f32>
-            1777..1784 'vec4u()': vec4<u32>
-            1795..1810 'vec2i64_vec2u64': vec2<i64>
-            1813..1844 'bitcas...64>())': vec2<i64>
-            1832..1843 'vec2<u64>()': vec2<u64>
-            1854..1869 'vec3i64_vec3u64': vec3<i64>
-            1872..1903 'bitcas...64>())': vec3<i64>
-            1891..1902 'vec3<u64>()': vec3<u64>
-            1913..1928 'vec4i64_vec4u64': vec4<i64>
-            1931..1962 'bitcas...64>())': vec4<i64>
-            1950..1961 'vec4<u64>()': vec4<u64>
-            1972..1987 'vec2u64_vec2i64': vec2<u64>
-            1990..2021 'bitcas...64>())': vec2<u64>
-            2009..2020 'vec2<i64>()': vec2<i64>
-            2031..2046 'vec3u64_vec3i64': vec3<u64>
-            2049..2080 'bitcas...64>())': vec3<u64>
-            2068..2079 'vec3<i64>()': vec3<i64>
-            2090..2105 'vec4u64_vec4i64': vec4<u64>
-            2108..2139 'bitcas...64>())': vec4<u64>
-            2127..2138 'vec4<i64>()': vec4<i64>
+            43..54 'vec2i_vec2i': vec2<i32>
+            57..80 'bitcas...c2i())': vec2<i32>
+            72..79 'vec2i()': vec2<i32>
+            90..101 'vec3i_vec3i': vec3<i32>
+            104..127 'bitcas...c3i())': vec3<i32>
+            119..126 'vec3i()': vec3<i32>
+            137..148 'vec4i_vec4i': vec4<i32>
+            151..174 'bitcas...c4i())': vec4<i32>
+            166..173 'vec4i()': vec4<i32>
+            184..195 'vec2u_vec2u': vec2<u32>
+            198..221 'bitcas...c2u())': vec2<u32>
+            213..220 'vec2u()': vec2<u32>
+            231..242 'vec3u_vec3u': vec3<u32>
+            245..268 'bitcas...c3u())': vec3<u32>
+            260..267 'vec3u()': vec3<u32>
+            278..289 'vec4u_vec4u': vec4<u32>
+            292..315 'bitcas...c4u())': vec4<u32>
+            307..314 'vec4u()': vec4<u32>
+            325..336 'vec2f_vec2f': vec2<f32>
+            339..362 'bitcas...c2f())': vec2<f32>
+            354..361 'vec2f()': vec2<f32>
+            372..383 'vec3f_vec3f': vec3<f32>
+            386..409 'bitcas...c3f())': vec3<f32>
+            401..408 'vec3f()': vec3<f32>
+            419..430 'vec4f_vec4f': vec4<f32>
+            433..456 'bitcas...c4f())': vec4<f32>
+            448..455 'vec4f()': vec4<f32>
+            466..477 'vec2h_vec2h': vec2<f16>
+            480..503 'bitcas...c2h())': vec2<f16>
+            495..502 'vec2h()': vec2<f16>
+            513..524 'vec3h_vec3h': vec3<f16>
+            527..550 'bitcas...c3h())': vec3<f16>
+            542..549 'vec3h()': vec3<f16>
+            560..571 'vec4h_vec4h': vec4<f16>
+            574..597 'bitcas...c4h())': vec4<f16>
+            589..596 'vec4h()': vec4<f16>
+            607..622 'vec2u64_vec2u64': vec2<u64>
+            625..656 'bitcas...64>())': vec2<u64>
+            644..655 'vec2<u64>()': vec2<u64>
+            666..681 'vec3u64_vec3u64': vec3<u64>
+            684..715 'bitcas...64>())': vec3<u64>
+            703..714 'vec3<u64>()': vec3<u64>
+            725..740 'vec4u64_vec4u64': vec4<u64>
+            743..774 'bitcas...64>())': vec4<u64>
+            762..773 'vec4<u64>()': vec4<u64>
+            784..799 'vec2i64_vec2i64': vec2<i64>
+            802..833 'bitcas...64>())': vec2<i64>
+            821..832 'vec2<i64>()': vec2<i64>
+            843..858 'vec3i64_vec3i64': vec3<i64>
+            861..892 'bitcas...64>())': vec3<i64>
+            880..891 'vec3<i64>()': vec3<i64>
+            902..917 'vec4i64_vec4i64': vec4<i64>
+            920..951 'bitcas...64>())': vec4<i64>
+            939..950 'vec4<i64>()': vec4<i64>
+            961..972 'vec2i_vec2u': vec2<i32>
+            975..998 'bitcas...c2u())': vec2<i32>
+            990..997 'vec2u()': vec2<u32>
+            1008..1019 'vec3i_vec3u': vec3<i32>
+            1022..1045 'bitcas...c3u())': vec3<i32>
+            1037..1044 'vec3u()': vec3<u32>
+            1055..1066 'vec4i_vec4u': vec4<i32>
+            1069..1092 'bitcas...c4u())': vec4<i32>
+            1084..1091 'vec4u()': vec4<u32>
+            1102..1113 'vec2i_vec2f': vec2<i32>
+            1116..1139 'bitcas...c2f())': vec2<i32>
+            1131..1138 'vec2f()': vec2<f32>
+            1149..1160 'vec3i_vec3f': vec3<i32>
+            1163..1186 'bitcas...c3f())': vec3<i32>
+            1178..1185 'vec3f()': vec3<f32>
+            1196..1207 'vec4i_vec4f': vec4<i32>
+            1210..1233 'bitcas...c4f())': vec4<i32>
+            1225..1232 'vec4f()': vec4<f32>
+            1243..1254 'vec2u_vec2i': vec2<u32>
+            1257..1280 'bitcas...c2i())': vec2<u32>
+            1272..1279 'vec2i()': vec2<i32>
+            1290..1301 'vec3u_vec3i': vec3<u32>
+            1304..1327 'bitcas...c3i())': vec3<u32>
+            1319..1326 'vec3i()': vec3<i32>
+            1337..1348 'vec4u_vec4i': vec4<u32>
+            1351..1374 'bitcas...c4i())': vec4<u32>
+            1366..1373 'vec4i()': vec4<i32>
+            1384..1395 'vec2u_vec2f': vec2<u32>
+            1398..1421 'bitcas...c2f())': vec2<u32>
+            1413..1420 'vec2f()': vec2<f32>
+            1431..1442 'vec3u_vec3f': vec3<u32>
+            1445..1468 'bitcas...c3f())': vec3<u32>
+            1460..1467 'vec3f()': vec3<f32>
+            1478..1489 'vec4u_vec4f': vec4<u32>
+            1492..1515 'bitcas...c4f())': vec4<u32>
+            1507..1514 'vec4f()': vec4<f32>
+            1525..1536 'vec2f_vec2i': vec2<f32>
+            1539..1562 'bitcas...c2i())': vec2<f32>
+            1554..1561 'vec2i()': vec2<i32>
+            1572..1583 'vec3f_vec3i': vec3<f32>
+            1586..1609 'bitcas...c3i())': vec3<f32>
+            1601..1608 'vec3i()': vec3<i32>
+            1619..1630 'vec4f_vec4i': vec4<f32>
+            1633..1656 'bitcas...c4i())': vec4<f32>
+            1648..1655 'vec4i()': vec4<i32>
+            1666..1677 'vec2f_vec2u': vec2<f32>
+            1680..1703 'bitcas...c2u())': vec2<f32>
+            1695..1702 'vec2u()': vec2<u32>
+            1713..1724 'vec3f_vec3u': vec3<f32>
+            1727..1750 'bitcas...c3u())': vec3<f32>
+            1742..1749 'vec3u()': vec3<u32>
+            1760..1771 'vec4f_vec4u': vec4<f32>
+            1774..1797 'bitcas...c4u())': vec4<f32>
+            1789..1796 'vec4u()': vec4<u32>
+            1807..1822 'vec2i64_vec2u64': vec2<i64>
+            1825..1856 'bitcas...64>())': vec2<i64>
+            1844..1855 'vec2<u64>()': vec2<u64>
+            1866..1881 'vec3i64_vec3u64': vec3<i64>
+            1884..1915 'bitcas...64>())': vec3<i64>
+            1903..1914 'vec3<u64>()': vec3<u64>
+            1925..1940 'vec4i64_vec4u64': vec4<i64>
+            1943..1974 'bitcas...64>())': vec4<i64>
+            1962..1973 'vec4<u64>()': vec4<u64>
+            1984..1999 'vec2u64_vec2i64': vec2<u64>
+            2002..2033 'bitcas...64>())': vec2<u64>
+            2021..2032 'vec2<i64>()': vec2<i64>
+            2043..2058 'vec3u64_vec3i64': vec3<u64>
+            2061..2092 'bitcas...64>())': vec3<u64>
+            2080..2091 'vec3<i64>()': vec3<i64>
+            2102..2117 'vec4u64_vec4i64': vec4<u64>
+            2120..2151 'bitcas...64>())': vec4<u64>
+            2139..2150 'vec4<i64>()': vec4<i64>
         "#]],
     );
 }
 
 #[test]
 fn bitcast_64() {
-    check_infer_with_capabilities(
-        Capabilities {
-            shader_int64: true,
-            ..Default::default()
-        },
+    check_infer(
         "
-enable f16;
+enable f16, wgpu_int64;
 fn foo() {
     let u64_u64 = bitcast<u64>(u64());
     let i64_i64 = bitcast<i64>(i64());
@@ -325,96 +316,93 @@ fn foo() {
 }
 ",
         expect![[r#"
-            31..38 'u64_u64': u64
-            41..60 'bitcas...u64())': u64
-            54..59 'u64()': u64
-            70..77 'i64_i64': i64
-            80..99 'bitcas...i64())': i64
-            93..98 'i64()': i64
-            109..116 'i64_u64': i64
-            119..138 'bitcas...u64())': i64
-            132..137 'u64()': u64
-            148..155 'u64_i64': u64
-            158..177 'bitcas...i64())': u64
-            171..176 'i64()': i64
-            188..197 'vec2i_i64': vec2<i32>
-            200..221 'bitcas...i64())': vec2<i32>
-            215..220 'i64()': i64
-            231..240 'vec2u_i64': vec2<u32>
-            243..264 'bitcas...i64())': vec2<u32>
-            258..263 'i64()': i64
-            274..283 'vec2f_i64': vec2<f32>
-            286..307 'bitcas...i64())': vec2<f32>
-            301..306 'i64()': i64
-            317..326 'vec2i_u64': vec2<i32>
-            329..350 'bitcas...u64())': vec2<i32>
-            344..349 'u64()': u64
-            360..369 'vec2u_u64': vec2<u32>
-            372..393 'bitcas...u64())': vec2<u32>
-            387..392 'u64()': u64
-            403..412 'vec2f_u64': vec2<f32>
-            415..436 'bitcas...u64())': vec2<f32>
-            430..435 'u64()': u64
-            447..456 'i64_vec2i': i64
-            459..480 'bitcas...c2i())': i64
-            472..479 'vec2i()': vec2<i32>
-            490..499 'i64_vec2u': i64
-            502..523 'bitcas...c2u())': i64
-            515..522 'vec2u()': vec2<u32>
-            533..542 'i64_vec2f': i64
-            545..566 'bitcas...c2f())': i64
-            558..565 'vec2f()': vec2<f32>
-            576..585 'i64_vec4h': i64
-            588..609 'bitcas...c4h())': i64
-            601..608 'vec4h()': vec4<f16>
-            619..628 'u64_vec2i': u64
-            631..652 'bitcas...c2i())': u64
-            644..651 'vec2i()': vec2<i32>
-            662..671 'u64_vec2u': u64
-            674..695 'bitcas...c2u())': u64
-            687..694 'vec2u()': vec2<u32>
-            705..714 'u64_vec2f': u64
-            717..738 'bitcas...c2f())': u64
-            730..737 'vec2f()': vec2<f32>
-            748..757 'u64_vec4h': u64
-            760..781 'bitcas...c4h())': u64
-            773..780 'vec4h()': vec4<f16>
-            792..803 'vec2i_vec4h': vec2<i32>
-            806..829 'bitcas...c4h())': vec2<i32>
-            821..828 'vec4h()': vec4<f16>
-            839..850 'vec2u_vec4h': vec2<u32>
-            853..876 'bitcas...c4h())': vec2<u32>
-            868..875 'vec4h()': vec4<f16>
-            886..897 'vec2f_vec4h': vec2<f32>
-            900..923 'bitcas...c4h())': vec2<f32>
-            915..922 'vec4h()': vec4<f16>
-            933..944 'vec4h_vec2i': vec4<f16>
-            947..970 'bitcas...c2i())': vec4<f16>
-            962..969 'vec2i()': vec2<i32>
-            980..991 'vec4h_vec2u': vec4<f16>
-            994..1017 'bitcas...c2u())': vec4<f16>
-            1009..1016 'vec2u()': vec2<u32>
-            1027..1038 'vec4h_vec2f': vec4<f16>
-            1041..1064 'bitcas...c2f())': vec4<f16>
-            1056..1063 'vec2f()': vec2<f32>
-            1075..1084 'vec4h_i64': vec4<f16>
-            1087..1108 'bitcas...i64())': vec4<f16>
-            1102..1107 'i64()': i64
-            1118..1127 'vec4h_u64': vec4<f16>
-            1130..1151 'bitcas...u64())': vec4<f16>
-            1145..1150 'u64()': u64
+            43..50 'u64_u64': u64
+            53..72 'bitcas...u64())': u64
+            66..71 'u64()': u64
+            82..89 'i64_i64': i64
+            92..111 'bitcas...i64())': i64
+            105..110 'i64()': i64
+            121..128 'i64_u64': i64
+            131..150 'bitcas...u64())': i64
+            144..149 'u64()': u64
+            160..167 'u64_i64': u64
+            170..189 'bitcas...i64())': u64
+            183..188 'i64()': i64
+            200..209 'vec2i_i64': vec2<i32>
+            212..233 'bitcas...i64())': vec2<i32>
+            227..232 'i64()': i64
+            243..252 'vec2u_i64': vec2<u32>
+            255..276 'bitcas...i64())': vec2<u32>
+            270..275 'i64()': i64
+            286..295 'vec2f_i64': vec2<f32>
+            298..319 'bitcas...i64())': vec2<f32>
+            313..318 'i64()': i64
+            329..338 'vec2i_u64': vec2<i32>
+            341..362 'bitcas...u64())': vec2<i32>
+            356..361 'u64()': u64
+            372..381 'vec2u_u64': vec2<u32>
+            384..405 'bitcas...u64())': vec2<u32>
+            399..404 'u64()': u64
+            415..424 'vec2f_u64': vec2<f32>
+            427..448 'bitcas...u64())': vec2<f32>
+            442..447 'u64()': u64
+            459..468 'i64_vec2i': i64
+            471..492 'bitcas...c2i())': i64
+            484..491 'vec2i()': vec2<i32>
+            502..511 'i64_vec2u': i64
+            514..535 'bitcas...c2u())': i64
+            527..534 'vec2u()': vec2<u32>
+            545..554 'i64_vec2f': i64
+            557..578 'bitcas...c2f())': i64
+            570..577 'vec2f()': vec2<f32>
+            588..597 'i64_vec4h': i64
+            600..621 'bitcas...c4h())': i64
+            613..620 'vec4h()': vec4<f16>
+            631..640 'u64_vec2i': u64
+            643..664 'bitcas...c2i())': u64
+            656..663 'vec2i()': vec2<i32>
+            674..683 'u64_vec2u': u64
+            686..707 'bitcas...c2u())': u64
+            699..706 'vec2u()': vec2<u32>
+            717..726 'u64_vec2f': u64
+            729..750 'bitcas...c2f())': u64
+            742..749 'vec2f()': vec2<f32>
+            760..769 'u64_vec4h': u64
+            772..793 'bitcas...c4h())': u64
+            785..792 'vec4h()': vec4<f16>
+            804..815 'vec2i_vec4h': vec2<i32>
+            818..841 'bitcas...c4h())': vec2<i32>
+            833..840 'vec4h()': vec4<f16>
+            851..862 'vec2u_vec4h': vec2<u32>
+            865..888 'bitcas...c4h())': vec2<u32>
+            880..887 'vec4h()': vec4<f16>
+            898..909 'vec2f_vec4h': vec2<f32>
+            912..935 'bitcas...c4h())': vec2<f32>
+            927..934 'vec4h()': vec4<f16>
+            945..956 'vec4h_vec2i': vec4<f16>
+            959..982 'bitcas...c2i())': vec4<f16>
+            974..981 'vec2i()': vec2<i32>
+            992..1003 'vec4h_vec2u': vec4<f16>
+            1006..1029 'bitcas...c2u())': vec4<f16>
+            1021..1028 'vec2u()': vec2<u32>
+            1039..1050 'vec4h_vec2f': vec4<f16>
+            1053..1076 'bitcas...c2f())': vec4<f16>
+            1068..1075 'vec2f()': vec2<f32>
+            1087..1096 'vec4h_i64': vec4<f16>
+            1099..1120 'bitcas...i64())': vec4<f16>
+            1114..1119 'i64()': i64
+            1130..1139 'vec4h_u64': vec4<f16>
+            1142..1163 'bitcas...u64())': vec4<f16>
+            1157..1162 'u64()': u64
         "#]],
     );
 }
 
 #[test]
 fn bitcast_concretization() {
-    check_infer_with_capabilities(
-        Capabilities {
-            shader_int64: true,
-            ..Default::default()
-        },
+    check_infer(
         "
+enable wgpu_int64;
 fn foo() {
     let u32_abstract_int = bitcast<u32>(1);
     let vec2u_vec2_abstract_int = bitcast<vec2u>(vec2(1));
@@ -428,33 +416,30 @@ fn foo() {
 }
 ",
         expect![[r#"
-            19..35 'u32_ab...ct_int': u32
-            38..53 'bitcast<u32>(1)': u32
-            51..52 '1': integer
-            63..86 'vec2u_...ct_int': vec2<u32>
-            89..112 'bitcas...c2(1))': vec2<u32>
-            104..111 'vec2(1)': vec2<integer>
-            109..110 '1': integer
-            122..145 'vec3u_...ct_int': vec3<u32>
-            148..171 'bitcas...c3(1))': vec3<u32>
-            163..170 'vec3(1)': vec3<integer>
-            168..169 '1': integer
-            181..204 'vec4u_...ct_int': vec4<u32>
-            207..230 'bitcas...c4(1))': vec4<u32>
-            222..229 'vec4(1)': vec4<integer>
-            227..228 '1': integer
+            38..54 'u32_ab...ct_int': u32
+            57..72 'bitcast<u32>(1)': u32
+            70..71 '1': integer
+            82..105 'vec2u_...ct_int': vec2<u32>
+            108..131 'bitcas...c2(1))': vec2<u32>
+            123..130 'vec2(1)': vec2<integer>
+            128..129 '1': integer
+            141..164 'vec3u_...ct_int': vec3<u32>
+            167..190 'bitcas...c3(1))': vec3<u32>
+            182..189 'vec3(1)': vec3<integer>
+            187..188 '1': integer
+            200..223 'vec4u_...ct_int': vec4<u32>
+            226..249 'bitcas...c4(1))': vec4<u32>
+            241..248 'vec4(1)': vec4<integer>
+            246..247 '1': integer
         "#]],
     );
 }
 
 #[test]
 fn bitcast_128() {
-    check_infer_with_capabilities(
-        Capabilities {
-            shader_int64: true,
-            ..Default::default()
-        },
+    check_infer(
         "
+enable wgpu_int64;
 fn foo() {
     let vec2i64_vec4i = bitcast<vec2<i64>>(vec4i());
     let vec2i64_vec4u = bitcast<vec2<i64>>(vec4u());
@@ -472,42 +457,42 @@ fn foo() {
 }
 ",
         expect![[r#"
-            19..32 'vec2i64_vec4i': vec2<i64>
-            35..62 'bitcas...c4i())': vec2<i64>
-            54..61 'vec4i()': vec4<i32>
-            72..85 'vec2i64_vec4u': vec2<i64>
-            88..115 'bitcas...c4u())': vec2<i64>
-            107..114 'vec4u()': vec4<u32>
-            125..138 'vec2i64_vec4f': vec2<i64>
-            141..168 'bitcas...c4f())': vec2<i64>
-            160..167 'vec4f()': vec4<f32>
-            178..191 'vec2u64_vec4i': vec2<u64>
-            194..221 'bitcas...c4i())': vec2<u64>
-            213..220 'vec4i()': vec4<i32>
-            231..244 'vec2u64_vec4u': vec2<u64>
-            247..274 'bitcas...c4u())': vec2<u64>
-            266..273 'vec4u()': vec4<u32>
-            284..297 'vec2u64_vec4f': vec2<u64>
-            300..327 'bitcas...c4f())': vec2<u64>
-            319..326 'vec4f()': vec4<f32>
-            338..351 'vec4i_vec2i64': vec4<i32>
-            354..381 'bitcas...64>())': vec4<i32>
-            369..380 'vec2<i64>()': vec2<i64>
-            391..404 'vec4u_vec2i64': vec4<u32>
-            407..434 'bitcas...64>())': vec4<u32>
-            422..433 'vec2<i64>()': vec2<i64>
-            444..457 'vec4f_vec2i64': vec4<f32>
-            460..487 'bitcas...64>())': vec4<f32>
-            475..486 'vec2<i64>()': vec2<i64>
-            497..510 'vec4i_vec2u64': vec4<i32>
-            513..540 'bitcas...64>())': vec4<i32>
-            528..539 'vec2<u64>()': vec2<u64>
-            550..563 'vec4u_vec2u64': vec4<u32>
-            566..593 'bitcas...64>())': vec4<u32>
-            581..592 'vec2<u64>()': vec2<u64>
-            603..616 'vec4f_vec2u64': vec4<f32>
-            619..646 'bitcas...64>())': vec4<f32>
-            634..645 'vec2<u64>()': vec2<u64>
+            38..51 'vec2i64_vec4i': vec2<i64>
+            54..81 'bitcas...c4i())': vec2<i64>
+            73..80 'vec4i()': vec4<i32>
+            91..104 'vec2i64_vec4u': vec2<i64>
+            107..134 'bitcas...c4u())': vec2<i64>
+            126..133 'vec4u()': vec4<u32>
+            144..157 'vec2i64_vec4f': vec2<i64>
+            160..187 'bitcas...c4f())': vec2<i64>
+            179..186 'vec4f()': vec4<f32>
+            197..210 'vec2u64_vec4i': vec2<u64>
+            213..240 'bitcas...c4i())': vec2<u64>
+            232..239 'vec4i()': vec4<i32>
+            250..263 'vec2u64_vec4u': vec2<u64>
+            266..293 'bitcas...c4u())': vec2<u64>
+            285..292 'vec4u()': vec4<u32>
+            303..316 'vec2u64_vec4f': vec2<u64>
+            319..346 'bitcas...c4f())': vec2<u64>
+            338..345 'vec4f()': vec4<f32>
+            357..370 'vec4i_vec2i64': vec4<i32>
+            373..400 'bitcas...64>())': vec4<i32>
+            388..399 'vec2<i64>()': vec2<i64>
+            410..423 'vec4u_vec2i64': vec4<u32>
+            426..453 'bitcas...64>())': vec4<u32>
+            441..452 'vec2<i64>()': vec2<i64>
+            463..476 'vec4f_vec2i64': vec4<f32>
+            479..506 'bitcas...64>())': vec4<f32>
+            494..505 'vec2<i64>()': vec2<i64>
+            516..529 'vec4i_vec2u64': vec4<i32>
+            532..559 'bitcas...64>())': vec4<i32>
+            547..558 'vec2<u64>()': vec2<u64>
+            569..582 'vec4u_vec2u64': vec4<u32>
+            585..612 'bitcas...64>())': vec4<u32>
+            600..611 'vec2<u64>()': vec2<u64>
+            622..635 'vec4f_vec2u64': vec4<f32>
+            638..665 'bitcas...64>())': vec4<f32>
+            653..664 'vec2<u64>()': vec2<u64>
         "#]],
     );
 }

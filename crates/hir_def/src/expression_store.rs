@@ -1,3 +1,4 @@
+mod literal;
 pub mod lower;
 pub mod path;
 
@@ -6,15 +7,19 @@ use std::ops::Index;
 use base_db::SourceDatabase;
 use la_arena::{Arena, ArenaMap};
 use rustc_hash::{FxHashMap, FxHashSet};
-use syntax::{ast, pointer::AstPointer};
+use syntax::{
+    ast,
+    pointer::{AstPointer, SyntaxNodePointer},
+};
 
 use crate::{
+    InFile,
     body::Body,
-    db::DefinitionWithBodyId,
+    db::{DefinitionWithBodyId, ModuleDefinitionId},
     expression::{Expression, ExpressionId},
     signature::{
         AssertStatementSignature, ConstantSignature, FunctionSignature, OverrideSignature,
-        VariableSignature,
+        StructSignature, TypeAliasSignature, VariableSignature,
     },
     type_specifier::{TypeSpecifier, TypeSpecifierId},
 };
@@ -49,7 +54,7 @@ pub enum ExpressionStoreSource {
 // NOTE: This type cannot be `salsa::Supertype` as its variants are overlapping.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ExpressionStoreOwnerId {
-    Signature(DefinitionWithBodyId),
+    Signature(ModuleDefinitionId),
     Body(DefinitionWithBodyId),
 }
 
@@ -83,19 +88,25 @@ impl ExpressionStore {
         owner: ExpressionStoreOwnerId,
     ) -> &Self {
         match owner {
-            ExpressionStoreOwnerId::Signature(DefinitionWithBodyId::Function(id)) => {
+            ExpressionStoreOwnerId::Signature(ModuleDefinitionId::Function(id)) => {
                 &FunctionSignature::of(db, id).store
             },
-            ExpressionStoreOwnerId::Signature(DefinitionWithBodyId::GlobalVariable(id)) => {
+            ExpressionStoreOwnerId::Signature(ModuleDefinitionId::GlobalVariable(id)) => {
                 &VariableSignature::of(db, id).store
             },
-            ExpressionStoreOwnerId::Signature(DefinitionWithBodyId::GlobalConstant(id)) => {
+            ExpressionStoreOwnerId::Signature(ModuleDefinitionId::GlobalConstant(id)) => {
                 &ConstantSignature::of(db, id).store
             },
-            ExpressionStoreOwnerId::Signature(DefinitionWithBodyId::Override(id)) => {
+            ExpressionStoreOwnerId::Signature(ModuleDefinitionId::Override(id)) => {
                 &OverrideSignature::of(db, id).store
             },
-            ExpressionStoreOwnerId::Signature(DefinitionWithBodyId::GlobalAssertStatement(id)) => {
+            ExpressionStoreOwnerId::Signature(ModuleDefinitionId::Struct(id)) => {
+                &StructSignature::of(db, id).store
+            },
+            ExpressionStoreOwnerId::Signature(ModuleDefinitionId::TypeAlias(id)) => {
+                &TypeAliasSignature::of(db, id).store
+            },
+            ExpressionStoreOwnerId::Signature(ModuleDefinitionId::GlobalAssertStatement(id)) => {
                 &AssertStatementSignature::of(db, id).store
             },
             ExpressionStoreOwnerId::Body(definition) => &Body::of(db, definition).store,
@@ -107,23 +118,31 @@ impl ExpressionStore {
         owner: ExpressionStoreOwnerId,
     ) -> (&Self, &ExpressionSourceMap) {
         match owner {
-            ExpressionStoreOwnerId::Signature(DefinitionWithBodyId::Function(id)) => {
+            ExpressionStoreOwnerId::Signature(ModuleDefinitionId::Function(id)) => {
                 let (data, source_map) = FunctionSignature::with_source_map(db, id);
                 (&data.store, source_map)
             },
-            ExpressionStoreOwnerId::Signature(DefinitionWithBodyId::GlobalVariable(id)) => {
+            ExpressionStoreOwnerId::Signature(ModuleDefinitionId::GlobalVariable(id)) => {
                 let (data, source_map) = VariableSignature::with_source_map(db, id);
                 (&data.store, source_map)
             },
-            ExpressionStoreOwnerId::Signature(DefinitionWithBodyId::GlobalConstant(id)) => {
+            ExpressionStoreOwnerId::Signature(ModuleDefinitionId::GlobalConstant(id)) => {
                 let (data, source_map) = ConstantSignature::with_source_map(db, id);
                 (&data.store, source_map)
             },
-            ExpressionStoreOwnerId::Signature(DefinitionWithBodyId::Override(id)) => {
+            ExpressionStoreOwnerId::Signature(ModuleDefinitionId::Override(id)) => {
                 let (data, source_map) = OverrideSignature::with_source_map(db, id);
                 (&data.store, source_map)
             },
-            ExpressionStoreOwnerId::Signature(DefinitionWithBodyId::GlobalAssertStatement(id)) => {
+            ExpressionStoreOwnerId::Signature(ModuleDefinitionId::Struct(id)) => {
+                let (data, source_map) = StructSignature::with_source_map(db, id);
+                (&data.store, source_map)
+            },
+            ExpressionStoreOwnerId::Signature(ModuleDefinitionId::TypeAlias(id)) => {
+                let (data, source_map) = TypeAliasSignature::with_source_map(db, id);
+                (&data.store, source_map)
+            },
+            ExpressionStoreOwnerId::Signature(ModuleDefinitionId::GlobalAssertStatement(id)) => {
                 let (data, source_map) = AssertStatementSignature::with_source_map(db, id);
                 (&data.store, source_map)
             },
@@ -143,6 +162,10 @@ pub struct ExpressionSourceMap {
     type_map: FxHashMap<AstPointer<ast::TypeSpecifier>, TypeSpecifierId>,
     type_map_back:
         ArenaMap<TypeSpecifierId, Result<AstPointer<ast::TypeSpecifier>, SyntheticSyntax>>,
+
+    /// Diagnostics accumulated during lowering. These contain `AstPtr`s and so are stored in
+    /// the source map (since they're just as volatile).
+    diagnostics: Vec<ExpressionStoreDiagnostic>,
 }
 
 impl PartialEq for ExpressionSourceMap {
@@ -158,9 +181,12 @@ impl PartialEq for ExpressionSourceMap {
             expression_map_back,
             type_map: _,
             type_map_back,
+            diagnostics,
         }: &Self = self;
 
-        *expression_map_back == other.expression_map_back && *type_map_back == other.type_map_back
+        *expression_map_back == other.expression_map_back
+            && *type_map_back == other.type_map_back
+            && *diagnostics == other.diagnostics
     }
 }
 
@@ -178,6 +204,38 @@ pub struct ExpressionStoreBuilder {
     type_map: FxHashMap<AstPointer<ast::TypeSpecifier>, TypeSpecifierId>,
     type_map_back:
         ArenaMap<TypeSpecifierId, Result<AstPointer<ast::TypeSpecifier>, SyntheticSyntax>>,
+
+    diagnostics: Vec<ExpressionStoreDiagnostic>,
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub enum ExpressionStoreDiagnostic {
+    NumberOverflowed {
+        node: InFile<AstPointer<ast::Literal>>,
+    },
+    InexactHexFloat {
+        node: InFile<AstPointer<ast::Literal>>,
+    },
+    MissingF16Extension {
+        node: InFile<AstPointer<ast::Expression>>,
+    },
+    MissingF64Extension {
+        node: InFile<AstPointer<ast::Expression>>,
+    },
+    MissingInt64Extension {
+        node: InFile<AstPointer<ast::Expression>>,
+    },
+}
+impl ExpressionStoreDiagnostic {
+    const fn from_parse_literal_error(
+        error: literal::ParseLiteralError,
+        literal_node: InFile<AstPointer<ast::Literal>>,
+    ) -> Self {
+        match error {
+            literal::ParseLiteralError::Overflow => Self::NumberOverflowed { node: literal_node },
+            literal::ParseLiteralError::Inexact => Self::InexactHexFloat { node: literal_node },
+        }
+    }
 }
 
 impl ExpressionStoreBuilder {
@@ -192,6 +250,7 @@ impl ExpressionStoreBuilder {
             mut expression_map_back,
             mut type_map,
             mut type_map_back,
+            mut diagnostics,
         } = self;
         exprs.shrink_to_fit();
         types.shrink_to_fit();
@@ -200,6 +259,7 @@ impl ExpressionStoreBuilder {
         expression_map_back.shrink_to_fit();
         type_map.shrink_to_fit();
         type_map_back.shrink_to_fit();
+        diagnostics.shrink_to_fit();
         (
             ExpressionStore {
                 exprs,
@@ -212,6 +272,7 @@ impl ExpressionStoreBuilder {
                 expression_map_back,
                 type_map,
                 type_map_back,
+                diagnostics,
             },
         )
     }
@@ -246,5 +307,10 @@ impl ExpressionSourceMap {
         expression: TypeSpecifierId,
     ) -> Result<&AstPointer<ast::TypeSpecifier>, &SyntheticSyntax> {
         self.type_map_back[expression].as_ref()
+    }
+
+    #[must_use]
+    pub fn diagnostics(&self) -> &[ExpressionStoreDiagnostic] {
+        &self.diagnostics
     }
 }

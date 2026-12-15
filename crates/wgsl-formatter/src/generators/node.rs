@@ -309,7 +309,9 @@ fn gen_node(
         },
         SyntaxKind::Identifier
         | SyntaxKind::FloatLiteral
+        | SyntaxKind::HexFloatLiteral
         | SyntaxKind::IntLiteral
+        | SyntaxKind::HexIntLiteral
         | SyntaxKind::StringLiteral => {
             let mut formatted = PrintItemBuffer::default();
             formatted.push_string(

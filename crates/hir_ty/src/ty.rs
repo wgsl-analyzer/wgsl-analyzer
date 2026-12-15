@@ -661,6 +661,8 @@ pub enum ScalarType {
     // SHADER_INT64
     I64,
     U64,
+    // wgpu_f64
+    F64,
 }
 
 impl ScalarType {
@@ -674,6 +676,7 @@ impl ScalarType {
             Self::U32 => "u32",
             Self::F32 => "f32",
             Self::F16 => "f16",
+            Self::F64 => "f64",
             Self::I64 => "i64",
             Self::U64 => "u64",
         }
@@ -694,7 +697,15 @@ impl ScalarType {
     pub const fn is_numeric(self) -> bool {
         matches!(
             self,
-            Self::AbstractInt | Self::AbstractFloat | Self::I32 | Self::U32 | Self::F32 | Self::F16
+            Self::AbstractInt
+                | Self::AbstractFloat
+                | Self::I32
+                | Self::U32
+                | Self::F32
+                | Self::F16
+                | Self::I64
+                | Self::U64
+                | Self::F64
         )
     }
 
@@ -708,7 +719,10 @@ impl ScalarType {
     /// [`i32`]: <https://www.w3.org/TR/WGSL/#i32>
     /// [`u32`]: <https://www.w3.org/TR/WGSL/#u32>
     pub const fn is_integer(self) -> bool {
-        matches!(self, Self::AbstractInt | Self::I32 | Self::U32)
+        matches!(
+            self,
+            Self::AbstractInt | Self::I32 | Self::U32 | Self::I64 | Self::U64
+        )
     }
 
     #[must_use]

@@ -33,8 +33,8 @@ pub enum DefinitionWithBodyId {
     Function(FunctionId),
     GlobalVariable(GlobalVariableId),
     GlobalConstant(GlobalConstantId),
-    GlobalAssertStatement(GlobalAssertStatementId),
     Override(OverrideId),
+    GlobalAssertStatement(GlobalAssertStatementId),
 }
 
 impl DefinitionWithBodyId {
@@ -46,8 +46,8 @@ impl DefinitionWithBodyId {
             Self::Function(id) => id.lookup(db).file_id,
             Self::GlobalVariable(id) => id.lookup(db).file_id,
             Self::GlobalConstant(id) => id.lookup(db).file_id,
-            Self::GlobalAssertStatement(id) => id.lookup(db).file_id,
             Self::Override(id) => id.lookup(db).file_id,
+            Self::GlobalAssertStatement(id) => id.lookup(db).file_id,
         }
     }
 
@@ -68,10 +68,10 @@ pub enum ModuleDefinitionId {
     Function(FunctionId),
     GlobalVariable(GlobalVariableId),
     GlobalConstant(GlobalConstantId),
-    GlobalAssertStatement(GlobalAssertStatementId),
     Override(OverrideId),
     Struct(StructId),
     TypeAlias(TypeAliasId),
+    GlobalAssertStatement(GlobalAssertStatementId),
 }
 
 impl ModuleDefinitionId {
