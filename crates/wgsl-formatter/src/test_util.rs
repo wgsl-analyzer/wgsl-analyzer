@@ -9,7 +9,7 @@ use std::{
 
 use itertools::Itertools as _;
 use rowan::{TextLen as _, TextRange};
-use syntax::{Capabilities, Edition, ParseEntryPoint};
+use syntax::{Edition, ParseEntryPoint};
 
 use crate::{FormattingOptions, IndentStyle, format::format_node, format_range};
 
@@ -474,12 +474,7 @@ pub(crate) fn check_range<E>(
         (raw_text, range_to_format)
     };
 
-    let parse = parser::parse_entrypoint_with_capabilities(
-        &raw_text,
-        ParseEntryPoint::File,
-        Edition::LATEST,
-        Capabilities::default(),
-    );
+    let parse = parser::parse_entrypoint(&raw_text, ParseEntryPoint::File, Edition::LATEST);
     assert!(
         parse.errors().is_empty(),
         "Encountered parse errors in benchmark input: {:#?}",
@@ -526,12 +521,7 @@ pub fn check_sweep<E>(
 
     let mut summary = String::new();
 
-    let parse = parser::parse_entrypoint_with_capabilities(
-        input,
-        ParseEntryPoint::File,
-        Edition::LATEST,
-        Capabilities::default(),
-    );
+    let parse = parser::parse_entrypoint(input, ParseEntryPoint::File, Edition::LATEST);
 
     let mut last_result = String::new();
     for length in (0..max_len).rev() {

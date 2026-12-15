@@ -65,11 +65,10 @@ impl SyncPluginHandler<FormattingOptions> for WgslPluginHandler {
 
         let source = std::str::from_utf8(&request.file_bytes).map_err(FormatError::new)?;
 
-        let parsed = parser::parse_entrypoint_with_capabilities(
+        let parsed = parser::parse_entrypoint(
             source,
             parser::ParseEntryPoint::File,
             parser::Edition::LATEST,
-            parser::Capabilities::default(),
         );
 
         if !parsed.errors().is_empty() {

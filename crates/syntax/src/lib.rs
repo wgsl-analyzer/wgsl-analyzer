@@ -8,9 +8,9 @@ use std::{marker::PhantomData, ops::Deref};
 
 use either::Either;
 pub use parser::{
-    Capabilities, Diagnostic, Edition, EnableExtension, ExtensionsConfig, FloatLiteralText,
-    IntLiteralText, LanguageExtension, ParseEntryPoint, SyntaxElement, SyntaxElementChildren,
-    SyntaxKind, SyntaxNode, SyntaxNodeChildren, SyntaxToken, WeslLanguage, is_ident,
+    Diagnostic, Edition, EnableExtension, ExtensionsConfig, FloatLiteralText, IntLiteralText,
+    LanguageExtension, ParseEntryPoint, SyntaxElement, SyntaxElementChildren, SyntaxKind,
+    SyntaxNode, SyntaxNodeChildren, SyntaxToken, WeslLanguage, is_ident,
 };
 pub use rowan::{Direction, TextRange, TextSize};
 use smol_str::SmolStr;
@@ -79,12 +79,7 @@ pub fn parse(
         green_node,
         extensions,
         errors,
-    } = parser::parse_entrypoint_with_capabilities(
-        input,
-        ParseEntryPoint::File,
-        edition,
-        Capabilities::default(),
-    );
+    } = parser::parse_entrypoint(input, ParseEntryPoint::File, edition);
     Parse {
         green_node,
         extensions,
@@ -103,12 +98,7 @@ pub fn parse_entrypoint(
         green_node,
         extensions,
         errors,
-    } = parser::parse_entrypoint_with_capabilities(
-        input,
-        entrypoint,
-        edition,
-        Capabilities::default(),
-    );
+    } = parser::parse_entrypoint(input, entrypoint, edition);
     Parse {
         green_node,
         extensions,

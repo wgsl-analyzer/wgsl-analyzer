@@ -2,7 +2,7 @@
 //! is interned (so queries can take it) and stores only the underlying `span::EditionedFileId`.
 
 use salsa::Database;
-pub use syntax::{Capabilities, Edition};
+pub use syntax::Edition;
 use syntax::{Diagnostic, ExtensionsConfig, ast};
 use vfs::FileId;
 

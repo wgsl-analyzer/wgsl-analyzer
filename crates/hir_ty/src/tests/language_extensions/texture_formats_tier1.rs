@@ -1,9 +1,8 @@
 #![expect(clippy::too_many_lines, reason = "snapshot tests")]
 
 use expect_test::expect;
-use syntax::Capabilities;
 
-use crate::tests::{check_infer, check_infer_with_capabilities};
+use crate::tests::check_infer;
 
 #[test]
 fn texture_storage_1d() {
@@ -323,12 +322,9 @@ fn main() {
 
 #[test]
 fn sample_u64() {
-    check_infer_with_capabilities(
-        Capabilities {
-            shader_int64: false,
-            ..Default::default()
-        },
+    check_infer(
         "
+enable wgpu_int64;
 var x: texture_storage_2d<r64uint, read>;
 fn foo() { let y = textureLoad(x, 0); }
 ",

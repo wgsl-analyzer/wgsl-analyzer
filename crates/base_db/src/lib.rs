@@ -27,9 +27,7 @@ use triomphe::Arc;
 pub use util_types::*;
 pub use vfs::{AnchoredPath, AnchoredPathBuf, FileId, VfsPath, VirtualPath, file_set::FileSet};
 
-pub use crate::editioned_file_id::{
-    Capabilities, EditionedFileId, FileExtension, RawEditionedFileId,
-};
+pub use crate::editioned_file_id::{EditionedFileId, FileExtension, RawEditionedFileId};
 
 #[macro_export]
 macro_rules! impl_intern_key {
@@ -266,30 +264,6 @@ pub struct FileSourceRootInput {
 pub struct SourceRootInput {
     #[returns(clone)]
     pub source_root: Arc<SourceRoot>,
-}
-
-#[salsa::input(singleton, debug)]
-pub struct CapabilitiesInput {
-    #[returns(ref)]
-    pub capabilities: Capabilities,
-}
-
-impl CapabilitiesInput {
-    #[must_use]
-    pub fn get_capabilities(db: &dyn SourceDatabase) -> &Capabilities {
-        Self::get(db).capabilities(db)
-    }
-
-    pub fn update_capabilities(
-        db: &mut dyn SourceDatabase,
-        capabilities: Capabilities,
-    ) {
-        Self::try_get(db)
-            .unwrap_or_else(|| Self::new(db, Capabilities::default()))
-            .set_capabilities(db)
-            .with_durability(Durability::MEDIUM)
-            .to(capabilities);
-    }
 }
 
 #[salsa::db]
