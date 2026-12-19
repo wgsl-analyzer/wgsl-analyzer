@@ -1,4 +1,4 @@
-FROM node:26.13.1-slim@sha256:73c2e404ecdc6a8a8d7febe36ac62fab221fb61627659334a8855a2c198da7a0
+FROM node:26.15.0-slim@sha256:162e49f454d1aae9f0eaf79a79b81d26bb1adc3f0a8d696c1edeee2247bd5ca3
 
 COPY . /action
 WORKDIR /action
