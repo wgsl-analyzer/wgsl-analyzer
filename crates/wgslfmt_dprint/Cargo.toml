@@ -15,7 +15,7 @@ ignored = ["serde", "serde_json"]
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-dprint-core.workspace = true
+dprint-core = { workspace = true, features = ["wasm"] }
 parser.workspace = true
 serde.workspace = true
 serde_json.workspace = true
