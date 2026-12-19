@@ -40,7 +40,7 @@
 		"pnpm": "^11.15.1"
 	},
 	"engineStrict": true,
-	"packageManager": "pnpm@12.25.1+sha512.a6c677d7034d3d79af136f33db33cd6d4133d73fa565a06bd64a8f096d2537dd87a08d68e18ff377771ff51c18e2ec31be03b44670eb19e241890eae3aed016a",
+	"packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871",
 	"enabledApiProposals": [],
 	"extensionKind": [
 		"workspace"
@@ -61,8 +61,8 @@
 		"watch": "pnpm run build-base --sourcemap --watch"
 	},
 	"dependencies": {
-		"@hpcc-js/wasm": "^2.36.0",
-		"anser": "^2.3.5",
+		"@hpcc-js/wasm": "^2.38.1",
+		"anser": "^2.4.0",
 		"d3": "^7.9.2",
 		"d3-graphviz": "^5.6.0",
 		"fp-ts": "^2.16.11",
@@ -71,7 +71,7 @@
 		"vscode-languageclient": "^11.0.1"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.6.9",
+		"@biomejs/biome": "^2.6.10",
 		"@tsconfig/node-ts": "^23.6.5",
 		"@tsconfig/node24": "^24.0.6",
 		"@tsconfig/strictest": "^2.0.9",
@@ -80,7 +80,7 @@
 		"@vscode/test-electron": "^3.1.0",
 		"@vscode/vsce": "^4.1.1",
 		"esbuild": "^0.28.2",
-		"ovsx": "^1.4.0",
+		"ovsx": "^1.5.0",
 		"tslib": "^2.9.1",
 		"typescript": "^7.0.2"
 	},
