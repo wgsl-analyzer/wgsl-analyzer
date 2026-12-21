@@ -189,6 +189,10 @@ mod implementation {
     };
     use windows_sys::Win32::Foundation::ERROR_BROKEN_PIPE;
 
+    #[expect(
+        clippy::struct_field_names,
+        reason = "field names are descriptive and clear"
+    )]
     struct Pipe<'buffer> {
         dst: &'buffer mut Vec<u8>,
         overlapped: Overlapped,
@@ -229,7 +233,7 @@ mod implementation {
                 if status.token() == 0 {
                     // SAFETY: TODO
                     unsafe {
-                        out_pipe.complete(status);
+                        out_pipe.complete(*status);
                     }
                     data(true, out_pipe.dst, out_pipe.done);
                     // SAFETY: TODO
@@ -239,7 +243,7 @@ mod implementation {
                 } else {
                     // SAFETY: TODO
                     unsafe {
-                        error_pipe.complete(status);
+                        error_pipe.complete(*status);
                     }
                     data(false, error_pipe.dst, error_pipe.done);
                     // SAFETY: TODO
@@ -257,22 +261,24 @@ mod implementation {
             pipe: P,
             dst: &'buffer mut Vec<u8>,
         ) -> Self {
-            // SAFETY: `pipe`is required to be a valid `NamedPipe`.
+            // SAFETY: `pipe` is required to be a valid `NamedPipe`.
             let pipe = unsafe { NamedPipe::from_raw_handle(pipe.into_raw_handle()) };
             Pipe {
                 dst,
-                pipe,
                 overlapped: Overlapped::zero(),
+                pipe,
                 done: false,
             }
         }
 
         unsafe fn read(&mut self) -> io::Result<()> {
+            // SAFETY: function is safe with any vector.
             let dst = unsafe { slice_to_end(self.dst) };
+            // SAFETY: TODO
             match unsafe { self.pipe.read_overlapped(dst, self.overlapped.raw()) } {
                 Ok(_) => Ok(()),
                 Err(error) => {
-                    if error.raw_os_error() == Some(ERROR_BROKEN_PIPE as i32) {
+                    if error.raw_os_error() == Some(ERROR_BROKEN_PIPE.cast_signed()) {
                         self.done = true;
                         Ok(())
                     } else {
@@ -286,7 +292,7 @@ mod implementation {
         /// `self.dst` must have a capacity of at least `self.dst.len() + status.bytes_transferred()`.
         unsafe fn complete(
             &mut self,
-            status: &CompletionStatus,
+            status: CompletionStatus,
         ) {
             let new_length = self
                 .dst
