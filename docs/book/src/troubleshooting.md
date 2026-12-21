@@ -2,7 +2,7 @@
 
 Start with looking at the `wgsl-analyzer` version.
 Try the **wgsl-analyzer: Show WA Version** command in the **Command Palette**.
-(Open the command pallete with  <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>)  <!-- spellchecker:disable-line -->
+(Open the command palette with  <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>)  <!-- spellchecker:disable-line -->
 You can also run `wgsl-analyzer --version` in the command line.
 If the date is more than a week ago, it is better to update your installation of `wgsl-analyzer` to the newest version.
 
