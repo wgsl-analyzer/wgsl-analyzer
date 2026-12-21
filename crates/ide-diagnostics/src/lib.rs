@@ -606,6 +606,33 @@ pub fn semantic_diagnostics(
                         frange.range,
                     )
                 },
+                AnyDiagnostic::InvalidLiteralOverflow { literal } => {
+                    let source = literal.value.to_node(&root);
+                    let frange = original_file_range(db, literal.file_id, source.syntax());
+                    Diagnostic::new(
+                        DiagnosticCode("36"),
+                        "number overflowed".to_owned(),
+                        frange.range,
+                    )
+                },
+                AnyDiagnostic::InvalidInexactLiteral { literal } => {
+                    let source = literal.value.to_node(&root);
+                    let frange = original_file_range(db, literal.file_id, source.syntax());
+                    Diagnostic::new(
+                        DiagnosticCode("37"),
+                        "number cannot be represented exactly in target type".to_owned(),
+                        frange.range,
+                    )
+                },
+                AnyDiagnostic::MissingEnableExtension { expression, enable_extension } => {
+                    let source = expression.value.to_node(&root);
+                    let frange = original_file_range(db, expression.file_id, source.syntax());
+                    Diagnostic::new(
+                        DiagnosticCode("38"),
+                        format!("missing enable extension: {enable_extension}"),
+                        frange.range,
+                    )
+                },
             }
         })
         .collect()
