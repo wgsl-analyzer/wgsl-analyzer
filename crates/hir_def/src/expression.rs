@@ -1,6 +1,6 @@
 use la_arena::Idx;
+use syntax::ast;
 pub use syntax::ast::operators::*;
-use syntax::ast::{self, IncrementDecrement};
 use wgsl_types::inst::LiteralInstance;
 
 use crate::{

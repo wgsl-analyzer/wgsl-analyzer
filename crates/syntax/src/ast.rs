@@ -12,7 +12,9 @@ pub use trivia::{Comment, Whitespace};
 use self::operators::{AssignmentOperator, BinaryOperation, UnaryOperator};
 use crate::{
     AstChildren, AstNode, AstToken, HasAttributes, HasName, HasTemplateParameters, TokenText,
-    ast::operators::{ArithmeticOperation, ComparisonOperation, LogicOperation},
+    ast::operators::{
+        ArithmeticOperation, ComparisonOperation, IncrementDecrement, LogicOperation,
+    },
     support,
 };
 
@@ -988,12 +990,6 @@ impl PhonyAssignmentStatement {
     pub fn right_side(&self) -> Option<Expression> {
         crate::support::children(self.syntax()).next()
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum IncrementDecrement {
-    Increment,
-    Decrement,
 }
 
 ast_node! {
