@@ -15,7 +15,6 @@ base-db.workspace = true
 either.workspace = true
 hir-def.workspace = true
 hir-ty.workspace = true
-smallvec.workspace = true
 stdx.workspace = true
 syntax.workspace = true
 tracing.workspace = true
