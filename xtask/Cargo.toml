@@ -10,11 +10,10 @@ publish = false
 [dependencies]
 anyhow.workspace = true
 flate2.workspace = true
-time.workspace = true
+tar.workspace = true
 write-json.workspace = true
 xflags.workspace = true
 xshell.workspace = true
-zip.workspace = true
 # Avoid adding more dependencies to this crate
 
 [lints]

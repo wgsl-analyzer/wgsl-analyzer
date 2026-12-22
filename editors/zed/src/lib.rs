@@ -71,7 +71,7 @@ impl WgslExtension {
                 &download_path,
                 match platform {
                     zed::Os::Mac | zed::Os::Linux => zed::DownloadedFileType::Gzip,
-                    zed::Os::Windows => zed::DownloadedFileType::Zip,
+                    zed::Os::Windows => zed::DownloadedFileType::GzipTar,
                 },
             )
             .map_err(|error| format!("failed to download file: {error}"))?;
@@ -138,9 +138,9 @@ const fn asset_name(
         },
         (zed::Os::Linux, _) => "wgsl-analyzer-x86_64-unknown-linux-gnu.gz",
         (zed::Os::Windows, zed::Architecture::Aarch64) => {
-            "wgsl-analyzer-aarch64-pc-windows-msvc.zip"
+            "wgsl-analyzer-aarch64-pc-windows-msvc.tgz"
         },
-        (zed::Os::Windows, _) => "wgsl-analyzer-x86_64-pc-windows-msvc.zip",
+        (zed::Os::Windows, _) => "wgsl-analyzer-x86_64-pc-windows-msvc.tgz",
     }
 }
 
