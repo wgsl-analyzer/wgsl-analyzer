@@ -23,7 +23,7 @@ use crate::{
 
 #[derive(Clone)]
 pub enum Scope<'db> {
-    /// Local bindings.
+    /// Local bindings. Expression scopes point at their parent expression scopes, thus only the innermost scope needs to be added to the resolver.
     Expression(ExpressionScope<'db>),
     /// The items inside a module.
     Module(ModuleScope),
