@@ -1,6 +1,6 @@
 use std::{fmt, sync::OnceLock};
 
-use base_db::{Capabilities, input::SourceRootId};
+use base_db::input::SourceRootId;
 use hir_ty::ty::pretty::TypeVerbosity;
 use ide::{
     HoverConfig, HoverDocFormat, MemoryLayoutHoverRenderKind,
@@ -79,10 +79,6 @@ config_data! {
         /// Whether to show diagnostics about the code semantics.
         diagnostics_semanticErrors: bool = true,
 
-        // TODO: remove this, this is not config
-        /// Whether to enable u64 and i64 scalar types.
-        extensions_shaderInt64: bool = true,
-
         /// Whether to show inlay hints.
         inlayHints_enabled: bool = true,
         /// Whether to show inlay hints for the names of function parameters.
@@ -114,13 +110,13 @@ config_data! {
     Clone, Copy, Debug, Serialize, Deserialize, Default, Hash, PartialEq, Eq, PartialOrd, Ord,
 )]
 pub enum NagaVersionConfig {
-    #[serde(rename = "0.28")]
-    Naga28,
-    #[default]
     #[serde(rename = "0.29")]
     Naga29,
     #[serde(rename = "0.30")]
     Naga30,
+    #[default]
+    #[serde(rename = "0.31")]
+    Naga31,
 }
 
 #[derive(
@@ -544,14 +540,6 @@ impl Config {
     }
 
     #[must_use]
-    pub fn capabilities(&self) -> Capabilities {
-        Capabilities {
-            shader_int64: *self.extensions_shaderInt64(),
-            ..Default::default()
-        }
-    }
-
-    #[must_use]
     #[expect(
         clippy::unused_self,
         reason = "TODO: See https://github.com/wgsl-analyzer/wgsl-analyzer/issues/363"
@@ -584,9 +572,9 @@ impl Config {
             naga_parsing_enabled: *self.diagnostics_external_naga_parsing(),
             naga_validation_enabled: *self.diagnostics_external_naga_validation_errors(),
             naga_version: match self.diagnostics_external_naga_version() {
-                NagaVersionConfig::Naga28 => NagaVersion::Naga28,
                 NagaVersionConfig::Naga29 => NagaVersion::Naga29,
                 NagaVersionConfig::Naga30 => NagaVersion::Naga30,
+                NagaVersionConfig::Naga31 => NagaVersion::Naga31,
             },
             tint_enabled: *self.diagnostics_external_tintErrors(),
             tint_path: Some(tint_path.to_owned()),
@@ -935,11 +923,11 @@ fn field_props(
         },
         "NagaVersionConfig" => set! {
             "type": "string",
-            "enum": ["0.28", "0.29", "0.30"],
+            "enum": ["0.29", "0.30", "0.31"],
             "enumDescriptions": [
-                "Naga version 28",
                 "Naga version 29",
                 "Naga version 30",
+                "Naga version 31",
             ],
         },
         "InlayHintsTypeVerbosity" => set! {

@@ -12,6 +12,7 @@ use crate::{
     print_item_buffer::{
         PrintItemBuffer,
         spacing_request::{Request, RequestItem},
+        string_container::sc,
     },
     reporting::FormatDocumentResult,
     trivia::{NodeTriviaItem, NodeWithTrivia},
@@ -89,7 +90,7 @@ pub(crate) fn gen_global_compound_declaration(
     if dedent_braces {
         formatted.start_ignoring_indent_before_requests();
     }
-    formatted.push_sc(dprint_core_macros::sc!("}"));
+    formatted.push_sc(sc!("}"));
     if dedent_braces {
         formatted.finish_ignoring_indent_before_requests();
     }

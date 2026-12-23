@@ -9,11 +9,10 @@ mod expression;
 mod imports;
 mod keywords;
 mod lexer;
-mod naga;
 mod statement;
 mod visibility;
 
-use edition::{Capabilities, Edition};
+use edition::Edition;
 use expect_test::{Expect, expect};
 
 use crate::ParseEntryPoint;
@@ -24,36 +23,6 @@ fn check(
     expected_tree: Expect,
 ) {
     crate::check_entrypoint(input, ParseEntryPoint::File, &expected_tree, Edition::Wgsl);
-}
-
-#[expect(clippy::needless_pass_by_value, reason = "intended API")]
-fn check_with_capabilities(
-    capabilities: Capabilities,
-    input: &str,
-    expected_tree: Expect,
-) {
-    crate::check_entrypoint_with_capabilities(
-        input,
-        ParseEntryPoint::File,
-        &expected_tree,
-        Edition::Wgsl,
-        capabilities,
-    );
-}
-
-#[expect(clippy::needless_pass_by_value, reason = "intended API")]
-fn check_with_extensions_and_capabilities(
-    input: &str,
-    expected_tree: Expect,
-    capabilities: Capabilities,
-) {
-    crate::check_entrypoint_with_capabilities(
-        input,
-        ParseEntryPoint::File,
-        &expected_tree,
-        Edition::Wgsl,
-        capabilities,
-    );
 }
 
 #[expect(clippy::needless_pass_by_value, reason = "intended API")]
@@ -719,7 +688,7 @@ fn parse_type_empty_template() {
                   TemplateStart@4..5 "<"
                   TemplateEnd@5..6 ">"
 
-            error at 5..6: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
+            error at 5..6: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <hex floating point literal>, <hex integer literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
     );
 }
 
@@ -737,7 +706,7 @@ fn parse_type_template_comma_recover() {
                   Comma@5..6 ","
                   TemplateEnd@6..7 ">"
 
-            error at 5..6: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
+            error at 5..6: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <hex floating point literal>, <hex integer literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
     );
 }
 
@@ -882,8 +851,8 @@ fn parse_let_statement_recover() {
                   Blankspace@78..87 "\n        "
                   BraceRight@87..88 "}"
 
-            error at 50..53: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'
-            error at 70..76: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'
+            error at 50..53: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <hex floating point literal>, <hex integer literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'
+            error at 70..76: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <hex floating point literal>, <hex integer literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'
             error at 87..88: invalid syntax, expected: ';'"#]],
     );
 }
@@ -1179,7 +1148,7 @@ fn parse_if_recover_paren() {
                     Blankspace@28..37 "\n        "
                     BraceRight@37..38 "}"
 
-            error at 4..5: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
+            error at 4..5: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <hex floating point literal>, <hex integer literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
     );
 }
 
@@ -1246,7 +1215,7 @@ fn parse_if_recover_empty() {
                     Blankspace@25..34 "\n        "
                     BraceRight@34..35 "}"
 
-            error at 3..4: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
+            error at 3..4: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <hex floating point literal>, <hex integer literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
     );
 }
 
@@ -1338,7 +1307,7 @@ fn parse_if_recovery_1() {
                     BraceLeft@22..23 "{"
                     BraceRight@23..24 "}"
 
-            error at 22..23: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
+            error at 22..23: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <hex floating point literal>, <hex integer literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
     );
 }
 
@@ -1888,7 +1857,7 @@ fn parse_statement_recover() {
                 Blankspace@26..27 " "
                 BraceRight@27..28 "}"
 
-            error at 12..13: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'
+            error at 12..13: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <hex floating point literal>, <hex integer literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'
             error at 25..26: invalid syntax, expected: ';'"#]],
     );
 }
@@ -1914,7 +1883,7 @@ fn parse_missing_lhs_recover() {
                     IntLiteral@9..10 "1"
                 Semicolon@10..11 ";"
 
-            error at 8..9: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
+            error at 8..9: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <hex floating point literal>, <hex integer literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
     );
 }
 
@@ -2331,7 +2300,7 @@ fn let_statement_recover_return_3() {
                   Blankspace@53..62 "\n        "
                   BraceRight@62..63 "}"
 
-            error at 44..50: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
+            error at 44..50: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <hex floating point literal>, <hex integer literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
     );
 }
 
@@ -2397,7 +2366,7 @@ fn let_statement_recover_2() {
                   Blankspace@31..40 "\n        "
                   BraceRight@40..41 "}"
 
-            error at 40..41: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
+            error at 40..41: invalid syntax, expected one of: '&', '!', 'false', <floating point literal>, <hex floating point literal>, <hex integer literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
     );
 }
 
@@ -3439,7 +3408,7 @@ switch i {
                   BraceRight@19..20 "}"
               Blankspace@20..29 "\n        "
 
-            error at 19..20: invalid syntax, expected one of: '&', '!', 'default', 'false', <floating point literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
+            error at 19..20: invalid syntax, expected one of: '&', '!', 'default', 'false', <floating point literal>, <hex floating point literal>, <hex integer literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
     );
 }
 
@@ -3591,7 +3560,7 @@ let x = 3;
                 BraceRight@40..41 "}"
               Blankspace@41..50 "\n        "
 
-            error at 27..28: invalid syntax, expected one of: '&', '!', 'default', 'false', <floating point literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
+            error at 27..28: invalid syntax, expected one of: '&', '!', 'default', 'false', <floating point literal>, <hex floating point literal>, <hex integer literal>, <identifier>, <integer literal>, '-', 'package', '(', 'private', '*', 'super', '~', 'true'"#]],
     );
 }
 

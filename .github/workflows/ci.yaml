@@ -104,7 +104,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [
+            ubuntu-latest,
+            # disabled so long as the os-specific code is vendored from r-a and these increase CI time significantly
+            # they should remain enabled in the weekly check matrix
+            # windows-latest,
+            # macos-latest
+          ]
 
     steps:
       - name: Check out repository
@@ -221,9 +227,8 @@ jobs:
       # - name: Run Miri
       #   run: cargo miri test
 
-  # Check wgslfmt_dprint builds for wasm32 target
   wgslfmt-dprint-wasm:
-    name: Check wgslfmt_dprint WASM build
+    name: Test the wgslfmt Wasm plugin with dprint
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -237,8 +242,18 @@ jobs:
           toolchain: stable
           target: wasm32-unknown-unknown
 
-      - name: Check wgslfmt_dprint for wasm32
-        run: cargo check -p dprint-plugin-wgslfmt --target wasm32-unknown-unknown
+      - name: Build the dprint plugin
+        run: cargo build --locked --release -p dprint-plugin-wgslfmt --target wasm32-unknown-unknown
+
+      - name: Install dprint
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: dprint
+
+      - name: Format WGSL with the built plugin
+        run: |
+          plugin=./target/wasm32-unknown-unknown/release/dprint_plugin_wgslfmt.wasm
+          echo 'fn main(){}' | dprint fmt --stdin main.wgsl --plugins "$plugin" | diff -u <(echo 'fn main() {}') -
 
   markdown:
     runs-on: ubuntu-latest
@@ -626,8 +641,7 @@ jobs:
           echo 'Then confirm `nix flake check` succeeds locally before trying again.'
 
   conclusion:
-    needs:
-      [
+    needs: [
         changes,
         no-ai-commits,
         rust,

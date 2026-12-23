@@ -5,7 +5,7 @@ use base_db::{EditionedFileId, FileRange, TextRange};
 use hir_def::{
     HasSource as _, InFile,
     expression::BinaryOperation,
-    expression_store::{ExpressionSourceMap, path::Path},
+    expression_store::{ExpressionSourceMap, ExpressionStoreDiagnostic, path::Path},
     item_tree::Name,
     name_resolution::{DefDiagnostic, DefDiagnosticKind},
 };
@@ -17,7 +17,7 @@ use hir_ty::{
     ty::Type,
     validate::AddressSpaceError,
 };
-use syntax::{ast, pointer::AstPointer};
+use syntax::{EnableExtension, ast, pointer::AstPointer};
 
 use self::{global_variable::GlobalVariableDiagnostic, precedence::PrecedenceDiagnostic};
 
@@ -161,6 +161,16 @@ pub enum AnyDiagnostic {
     UnexpectedRuntimeInitializer {
         expression: InFile<AstPointer<ast::Expression>>,
     },
+    InvalidLiteralOverflow {
+        literal: InFile<AstPointer<ast::Literal>>,
+    },
+    InvalidInexactLiteral {
+        literal: InFile<AstPointer<ast::Literal>>,
+    },
+    MissingEnableExtension {
+        expression: InFile<AstPointer<ast::Expression>>,
+        enable_extension: EnableExtension,
+    },
 }
 
 #[derive(Clone, Copy)]
@@ -195,8 +205,14 @@ impl AnyDiagnostic {
             | Self::UnexpectedReturnValue { expression, actual: _ }
             | Self::InvalidAddressOf { expression }
             | Self::UnexpectedRuntimeInitializer { expression }
-            | Self::ExpectedLoweredKind { expression, actual: _, expected: _, path: _  } => {
+            | Self::ExpectedLoweredKind { expression, actual: _, expected: _, path: _  }
+            | Self::MissingEnableExtension { expression, enable_extension :_}=> {
                 expression.file_id
+            },
+
+            Self::InvalidLiteralOverflow { literal }
+            | Self::InvalidInexactLiteral { literal } => {
+                literal.file_id
             },
 
             Self::MissingAddressSpace { variable }
@@ -418,6 +434,41 @@ pub(crate) fn to_any_diagnostic(
             AnyDiagnostic::UnexpectedRuntimeInitializer { expression: source }
         },
     })
+}
+
+pub(crate) fn any_diag_from_expression_store_diagnostic(
+    expression_store_diagnostic: &ExpressionStoreDiagnostic
+) -> AnyDiagnostic {
+    match expression_store_diagnostic {
+        ExpressionStoreDiagnostic::NumberOverflowed { node } => {
+            AnyDiagnostic::InvalidLiteralOverflow {
+                literal: node.clone(),
+            }
+        },
+        ExpressionStoreDiagnostic::InexactHexFloat { node } => {
+            AnyDiagnostic::InvalidInexactLiteral {
+                literal: node.clone(),
+            }
+        },
+        ExpressionStoreDiagnostic::MissingF16Extension { node } => {
+            AnyDiagnostic::MissingEnableExtension {
+                expression: node.clone(),
+                enable_extension: EnableExtension::F16,
+            }
+        },
+        ExpressionStoreDiagnostic::MissingF64Extension { node } => {
+            AnyDiagnostic::MissingEnableExtension {
+                expression: node.clone(),
+                enable_extension: EnableExtension::WgpuF64,
+            }
+        },
+        ExpressionStoreDiagnostic::MissingInt64Extension { node } => {
+            AnyDiagnostic::MissingEnableExtension {
+                expression: node.clone(),
+                enable_extension: EnableExtension::WgpuInt64,
+            }
+        },
+    }
 }
 
 pub(crate) fn any_diag_from_def_diagnostic(

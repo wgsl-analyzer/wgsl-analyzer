@@ -19,7 +19,7 @@ Whether to show diagnostics from naga about validation.
 
 ## wgsl-analyzer.diagnostics.external.naga.version
 
-Default: `"0.29"`
+Default: `"0.31"`
 
 Naga version used for validation.
 
@@ -40,12 +40,6 @@ The path to the tint binary.
 Default: `true`
 
 Whether to show diagnostics about the code semantics.
-
-## wgsl-analyzer.extensions.shaderInt64
-
-Default: `true`
-
-Whether to enable u64 and i64 scalar types.
 
 ## wgsl-analyzer.inlayHints.enabled
 

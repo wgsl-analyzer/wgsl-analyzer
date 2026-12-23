@@ -23,7 +23,7 @@ use crate::{
 
 #[derive(Clone)]
 pub enum Scope<'db> {
-    /// Local bindings.
+    /// Local bindings. Expression scopes point at their parent expression scopes, thus only the innermost scope needs to be added to the resolver.
     Expression(ExpressionScope<'db>),
     /// The items inside a module.
     Module(ModuleScope),
@@ -167,6 +167,11 @@ impl<'db> Resolver<'db> {
             Scope::Expression(scope) => Some(scope.owner),
             Scope::Module(_) | Scope::Builtin => None,
         })
+    }
+
+    #[must_use]
+    pub const fn file_id(&self) -> EditionedFileId {
+        self.file_id
     }
 
     /// Calls the passed closure `callback` on all names in scope.

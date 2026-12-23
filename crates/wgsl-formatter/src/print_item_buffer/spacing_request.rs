@@ -400,7 +400,9 @@ pub(crate) mod tests {
     use expect_test::expect;
 
     use super::RequestItem;
-    use crate::print_item_buffer::{PrintItemBuffer, spacing_request::Request};
+    use crate::print_item_buffer::{
+        PrintItemBuffer, spacing_request::Request, string_container::sc,
+    };
 
     fn format_width(
         pib: PrintItemBuffer,
@@ -420,14 +422,14 @@ pub(crate) mod tests {
     #[test]
     pub(crate) fn or_newline_simple() {
         let mut pib = PrintItemBuffer::default();
-        pib.push_sc(dprint_core_macros::sc!("1234567"));
+        pib.push_sc(sc!("1234567"));
         pib.request(Request::empty().or_newline());
-        pib.push_sc(dprint_core_macros::sc!("1234567"));
+        pib.push_sc(sc!("1234567"));
 
         pib.request(Request::expect(RequestItem::EmptyLine));
-        pib.push_sc(dprint_core_macros::sc!("abc"));
+        pib.push_sc(sc!("abc"));
         pib.request(Request::empty().or_newline());
-        pib.push_sc(dprint_core_macros::sc!("abc"));
+        pib.push_sc(sc!("abc"));
         expect![[r#"
             1234567
             1234567
@@ -440,7 +442,7 @@ pub(crate) mod tests {
     pub(crate) fn or_newline_conditional_false() {
         let mut pib = PrintItemBuffer::default();
 
-        pib.push_sc(dprint_core_macros::sc!("1234567"));
+        pib.push_sc(sc!("1234567"));
         pib.request(
             Request::Conditional {
                 condition: condition_resolvers::false_resolver(),
@@ -449,10 +451,10 @@ pub(crate) mod tests {
             }
             .or_newline(),
         );
-        pib.push_sc(dprint_core_macros::sc!("1234567"));
+        pib.push_sc(sc!("1234567"));
         pib.request(Request::expect(RequestItem::EmptyLine));
 
-        pib.push_sc(dprint_core_macros::sc!("abc"));
+        pib.push_sc(sc!("abc"));
         pib.request(
             Request::Conditional {
                 condition: condition_resolvers::false_resolver(),
@@ -461,7 +463,7 @@ pub(crate) mod tests {
             }
             .or_newline(),
         );
-        pib.push_sc(dprint_core_macros::sc!("def"));
+        pib.push_sc(sc!("def"));
 
         expect![[r#"
             1234567
@@ -475,7 +477,7 @@ pub(crate) mod tests {
     pub(crate) fn or_newline_conditional_true() {
         let mut pib = PrintItemBuffer::default();
 
-        pib.push_sc(dprint_core_macros::sc!("1234567"));
+        pib.push_sc(sc!("1234567"));
         pib.request(
             Request::Conditional {
                 condition: condition_resolvers::true_resolver(),
@@ -484,10 +486,10 @@ pub(crate) mod tests {
             }
             .or_newline(),
         );
-        pib.push_sc(dprint_core_macros::sc!("1234567"));
+        pib.push_sc(sc!("1234567"));
         pib.request(Request::expect(RequestItem::EmptyLine));
 
-        pib.push_sc(dprint_core_macros::sc!("abc"));
+        pib.push_sc(sc!("abc"));
         pib.request(
             Request::Conditional {
                 condition: condition_resolvers::true_resolver(),
@@ -496,7 +498,7 @@ pub(crate) mod tests {
             }
             .or_newline(),
         );
-        pib.push_sc(dprint_core_macros::sc!("def"));
+        pib.push_sc(sc!("def"));
 
         expect![[r#"
             1234567

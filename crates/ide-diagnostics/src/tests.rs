@@ -3,7 +3,6 @@ use std::fmt::Write as _;
 use expect_test::{Expect, expect};
 use ide_db::RootDatabase;
 use itertools::Itertools;
-use syntax::ExtensionsConfig;
 use test_fixture::WithFixture as _;
 
 use crate::{Diagnostic, DiagnosticsConfig, Severity};
@@ -533,6 +532,7 @@ var<task_payload> foo: f16;
 ",
         expect![[r#"
             0..3 wgsl-analyzer Error 12: type is not compatible with `task_payload` address space
+            23..26 wgsl-analyzer Error 13: missing enable extension f16
         "#]],
     );
 }
@@ -791,6 +791,88 @@ var<private> bar_ptr = &bar;
 ",
         expect![[r#"
             46..50 wgsl-analyzer Error 35: var initializer must be a const- or override-expression
+        "#]],
+    );
+}
+
+#[test]
+fn overflowing_hex_integer() {
+    check_diagnostics(
+        "
+const a = 0x9999999999999999999999i;
+",
+        expect![[r#"
+            10..35 wgsl-analyzer Error 36: number overflowed
+        "#]],
+    );
+}
+
+#[test]
+fn missing_f16_extension() {
+    check_diagnostics(
+        "
+const a = 3h;
+const b: f16 = 4;
+",
+        expect![[r#"
+            10..12 wgsl-analyzer Error 38: missing enable extension: f16
+            23..26 wgsl-analyzer Error 13: missing enable extension f16
+        "#]],
+    );
+}
+
+#[test]
+fn missing_wgpu_int64_extension() {
+    check_diagnostics(
+        "
+const a: u64 = 4lu;
+const b: i64 = 4li;
+",
+        expect![[r#"
+            15..18 wgsl-analyzer Error 38: missing enable extension: wgpu_int64
+            9..12 wgsl-analyzer Error 13: missing enable extension wgpu_int64
+            35..38 wgsl-analyzer Error 38: missing enable extension: wgpu_int64
+            29..32 wgsl-analyzer Error 13: missing enable extension wgpu_int64
+        "#]],
+    );
+}
+
+#[test]
+fn missing_wgpu_f64_extension() {
+    check_diagnostics(
+        "
+const a = 3.0lf;
+const b: f64 = 4;
+",
+        expect![[r#"
+            10..15 wgsl-analyzer Error 38: missing enable extension: wgpu_f64
+            26..29 wgsl-analyzer Error 13: missing enable extension wgpu_f64
+            32..33 wgsl-analyzer Error 2: expected f64, found integer
+        "#]],
+    );
+}
+
+#[test]
+fn atomic_template_valid() {
+    check_diagnostics(
+        "
+var<storage> c: atomic<f32>;
+",
+        expect![[r#"
+            23..26 wgsl-analyzer Error 14: unexpected template argument, expected i32 or u32, actual: f32
+        "#]],
+    );
+}
+
+#[test]
+fn atomic_template_valid_64() {
+    check_diagnostics(
+        "
+enable wgpu_int64;
+var<storage> c: atomic<f32>;
+",
+        expect![[r#"
+            42..45 wgsl-analyzer Error 14: unexpected template argument, expected i32, u32, i64, or u64, actual: f32
         "#]],
     );
 }

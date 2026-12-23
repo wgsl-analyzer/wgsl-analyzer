@@ -1,4 +1,3 @@
-use dprint_core_macros::sc;
 use itertools::Itertools as _;
 use syntax::{
     AstNode as _, SyntaxKind, SyntaxNode,
@@ -15,6 +14,7 @@ use crate::{
     print_item_buffer::{
         PrintItemBuffer,
         spacing_request::{Request, RequestItem, RequestItemSet},
+        string_container::sc,
     },
     reporting::FormatDocumentResult,
 };

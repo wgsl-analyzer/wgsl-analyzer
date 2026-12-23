@@ -1,13 +1,12 @@
 //! Code responsible for detecting ignore-pragmas.
 
-use dprint_core_macros::sc;
 use rowan::NodeOrToken;
 use syntax::{SyntaxNode, SyntaxToken};
 
 use crate::{
     FormattingOptions,
     generators::comments::{Comment, read_comment},
-    print_item_buffer::PrintItemBuffer,
+    print_item_buffer::{PrintItemBuffer, string_container::sc},
 };
 
 #[derive(Debug, Clone)]

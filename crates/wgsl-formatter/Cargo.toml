@@ -20,8 +20,7 @@ harness = false
 name = "large_file"
 
 [dependencies]
-dprint-core.workspace = true
-dprint-core-macros.workspace = true
+dprint-core = { workspace = true, features = ["formatting"] }
 itertools.workspace = true
 rowan.workspace = true
 serde = { workspace = true, optional = true }

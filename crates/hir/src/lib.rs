@@ -13,7 +13,8 @@ use hir_def::{
     body::{BindingId, Body, BodySourceMap, scope::ExprScopes},
     db::{
         DefinitionWithBodyId, FunctionId, GlobalAssertStatementId, GlobalConstantId,
-        GlobalVariableId, ImportId, Location, OverrideId, StructId, TypeAliasId,
+        GlobalVariableId, ImportId, Location, ModuleDefinitionId, OverrideId, StructId,
+        TypeAliasId,
     },
     expression::{ExpressionId, StatementId},
     expression_store::{ExpressionStore, ExpressionStoreOwnerId, ExpressionStoreSource},
@@ -27,6 +28,8 @@ use hir_ty::{infer::InferenceResult, ty::Type};
 use smallvec::SmallVec;
 use stdx::impl_from;
 use syntax::{AstNode as _, HasName as _, SyntaxNode, ast, pointer::AstPointer};
+
+use crate::diagnostics::any_diag_from_expression_store_diagnostic;
 
 pub trait HasSource {
     type Ast;
@@ -737,6 +740,23 @@ pub enum ModuleDef {
 
 impl ModuleDef {
     #[must_use]
+    pub const fn as_def_id(&self) -> ModuleDefinitionId {
+        match *self {
+            Self::Function(function) => ModuleDefinitionId::Function(function.id),
+            Self::GlobalVariable(variable) => ModuleDefinitionId::GlobalVariable(variable.id),
+            Self::GlobalConstant(constant) => ModuleDefinitionId::GlobalConstant(constant.id),
+            Self::Override(override_declaration) => {
+                ModuleDefinitionId::Override(override_declaration.id)
+            },
+            Self::Struct(r#struct) => ModuleDefinitionId::Struct(r#struct.id),
+            Self::TypeAlias(type_alias) => ModuleDefinitionId::TypeAlias(type_alias.id),
+            Self::GlobalAssertStatement(global_assert_statement) => {
+                ModuleDefinitionId::GlobalAssertStatement(global_assert_statement.id)
+            },
+        }
+    }
+
+    #[must_use]
     pub const fn as_def_with_body_id(&self) -> Option<DefinitionWithBodyId> {
         match *self {
             Self::Function(function) => Some(DefinitionWithBodyId::Function(function.id)),
@@ -851,6 +871,7 @@ impl Module {
                     }
                 },
             }
+            check_expression_errors(db, accumulator, &item);
             check_type_errors(db, accumulator, &item);
         }
 
@@ -922,6 +943,26 @@ fn validate_identifiers(
     }
 }
 
+fn check_expression_errors(
+    db: &dyn HirDatabase,
+    accumulator: &mut Vec<AnyDiagnostic>,
+    item: &ModuleDef,
+) {
+    let (_, signature_map) =
+        ExpressionStore::with_source_map(db, ExpressionStoreOwnerId::Signature(item.as_def_id()));
+    for diagnostic in signature_map.diagnostics() {
+        accumulator.push(any_diag_from_expression_store_diagnostic(diagnostic));
+    }
+
+    if let Some(definition) = item.as_def_with_body_id() {
+        let (_, body_map) =
+            ExpressionStore::with_source_map(db, ExpressionStoreOwnerId::Body(definition));
+        for diagnostic in body_map.diagnostics() {
+            accumulator.push(any_diag_from_expression_store_diagnostic(diagnostic));
+        }
+    }
+}
+
 fn check_type_errors(
     db: &dyn HirDatabase,
     accumulator: &mut Vec<AnyDiagnostic>,
@@ -929,8 +970,10 @@ fn check_type_errors(
 ) {
     if let Some(definition) = item.as_def_with_body_id() {
         let file = definition.file_id(db);
-        let (_, signature_map) =
-            ExpressionStore::with_source_map(db, ExpressionStoreOwnerId::Signature(definition));
+        let (_, signature_map) = ExpressionStore::with_source_map(
+            db,
+            ExpressionStoreOwnerId::Signature(definition.into()),
+        );
         let (_, source_map) = Body::with_source_map(db, definition);
         let infer = InferenceResult::of(db, definition);
         for diagnostic in infer.diagnostics() {

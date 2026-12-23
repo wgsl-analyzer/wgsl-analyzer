@@ -1,7 +1,7 @@
 use std::{fmt, ops};
 
 use salsa::{Durability, Setter as _};
-use syntax::{Edition, ExtensionsConfig};
+use syntax::Edition;
 
 use crate::{
     SourceDatabase, SourceRootId,
