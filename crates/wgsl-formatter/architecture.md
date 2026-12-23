@@ -16,7 +16,6 @@ They are split into a "context", a "parse" and a "format" section.
 An example of a `gen_*` function:
 
 ```rust
-use dprint_core_macros::sc;
 use syntax::SyntaxKind;
 use syntax::{AstNode as _, ast};
 use wgsl_formatter::{
@@ -26,6 +25,7 @@ use wgsl_formatter::{
     print_item_buffer::{
         PrintItemBuffer,
         spacing_request::{Request, RequestItem},
+        string_container::sc,
     },
     reporting::FormatDocumentResult,
 };
