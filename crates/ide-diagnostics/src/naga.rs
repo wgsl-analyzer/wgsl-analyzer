@@ -1,27 +1,17 @@
-use std::{error, range::Range};
+use std::{error::Error, range::Range};
 
 use base_db::{EditionedFileId, FileRange};
 use hir::{HirDatabase, diagnostics::AnyDiagnostic};
+use naga::{
+    Module, Span, WithSpan,
+    front::wgsl::{ParseError, parse_str},
+    valid::{Capabilities, ValidationError, ValidationFlags, Validator},
+};
 use rowan::{TextRange, TextSize};
 
 use crate::DiagnosticsConfig;
 
-type Module = naga::Module;
-type ParseError = naga::front::wgsl::ParseError;
-type ValidationError = naga::WithSpan<naga::valid::ValidationError>;
-
-fn parse(source: &str) -> Result<Module, ParseError> {
-    naga::front::wgsl::parse_str(source)
-}
-
-fn validate(module: &Module) -> Result<(), Box<ValidationError>> {
-    let flags = naga::valid::ValidationFlags::all();
-    let capabilities = naga::valid::Capabilities::all();
-    let mut validator = naga::valid::Validator::new(flags, capabilities);
-    validator.validate(module).map(drop)
-}
-
-impl NagaError for naga::front::wgsl::ParseError {
+impl NagaError for ParseError {
     fn spans(&self) -> Box<dyn Iterator<Item = (Option<Range<usize>>, String)> + '_> {
         Box::new(
             self.labels()
@@ -35,7 +25,7 @@ impl NagaError for naga::front::wgsl::ParseError {
     }
 }
 
-impl NagaError for naga::WithSpan<naga::valid::ValidationError> {
+impl NagaError for WithSpan<ValidationError> {
     fn spans(&self) -> Box<dyn Iterator<Item = (Option<Range<usize>>, String)> + '_> {
         Box::new(
             self.spans()
@@ -48,11 +38,11 @@ impl NagaError for naga::WithSpan<naga::valid::ValidationError> {
     }
 }
 
-fn to_range(span: naga::Span) -> Option<Range<usize>> {
+fn to_range(span: Span) -> Option<Range<usize>> {
     span.to_range().map(Range::from)
 }
 
-pub(crate) trait NagaError: error::Error {
+pub(crate) trait NagaError: Error {
     fn spans(&self) -> Box<dyn Iterator<Item = (Option<Range<usize>>, String)> + '_>;
     fn location(&self) -> Option<Range<usize>>;
 }
@@ -109,12 +99,18 @@ pub(crate) fn naga_diagnostics(
     let source: &str = db.file_text(file_id.file_id(db)).text(db);
     let full_range = TextRange::up_to(TextSize::of(source));
 
-    match parse(source) {
+    match parse_str(source) {
         Ok(module) => {
             if !config.naga_validation_enabled {
                 return;
             }
-            if let Err(error) = validate(&module) {
+            if let Err(error) = {
+                let module: &Module = &module;
+                let flags = ValidationFlags::all();
+                let capabilities = Capabilities::all();
+                let mut validator = Validator::new(flags, capabilities);
+                validator.validate(module).map(drop)
+            } {
                 emit(db, &*error, file_id, full_range, accumulator);
             }
         },
@@ -127,7 +123,7 @@ pub(crate) fn naga_diagnostics(
     }
 }
 
-fn error_message_cause_chain(error: &dyn error::Error) -> String {
+fn error_message_cause_chain(error: &dyn Error) -> String {
     let mut message = error.to_string();
 
     let mut error = error.source();
