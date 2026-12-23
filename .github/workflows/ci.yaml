@@ -104,7 +104,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [
+          ubuntu-latest,
+          # disabled so long as the os-specific code is vendored from r-a and these increase CI time significantly
+          # they should remain enabled in the weekly check matrix
+          # windows-latest,
+          # macos-latest
+          ]
 
     steps:
       - name: Check out repository
