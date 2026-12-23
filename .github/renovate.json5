@@ -14,10 +14,10 @@
 		"D-Trivial",
 		"S-Ready-to-Review",
 	],
-	schedule: ["* 8 * * *"],
+	schedule: ["* 8 * * 1"],
 	lockFileMaintenance: {
 		enabled: true,
-		schedule: ["* 16 * * *"],
+		schedule: ["* 16 * * 6"],
 	},
 	minimumReleaseAge: "7 days",
 	postUpdateOptions: ["pnpmDedupe"],
@@ -64,9 +64,10 @@
 			addLabels: ["A-Build-System"],
 		},
 		{
-			description: "Group CodeQL updates",
+			description: "Group CodeQL major updates",
 			matchManagers: ["github-actions"],
 			matchPackageNames: ["/^github\\/codeql-action\\//"],
+			matchUpdateTypes: ["major"],
 			groupName: "codeql-action",
 		},
 		{
