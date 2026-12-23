@@ -147,7 +147,7 @@ fn unexpected_return_value() {
     check_diagnostics(
         "fn foo() { return 0; }",
         expect![[r#"
-            18..19 wgsl-analyzer Error 33: unexpected return value of type `integer` in function with no return type
+            18..19 wgsl-analyzer Error 33: unexpected return value of type `integer`
         "#]],
     );
 }
@@ -207,8 +207,8 @@ fn precedence_sequence_allowed() {
     check_diagnostics(
         "fn foo() { let x = true == true & true; }",
         expect![[r#"
+            19..31 wgsl-analyzer Error 19: mixing '==' and '&' requires parenthesis `()`
             19..38 wesl-rs Error 22: cannot use binary operator `&` with operands `bool` and `bool`
-            19..31 wgsl-analyzer Error 19: & sequences may only have unary operands. More complex operands must be this with parenthesized `()`
         "#]],
     );
 }
@@ -218,7 +218,23 @@ fn precedence_sequence_disallowed() {
     check_diagnostics(
         "fn foo() { let x = true == true == true; }",
         expect![[r#"
-            19..31 wgsl-analyzer Error 19: == expressions may only have unary operands. More complex operands must be this with parenthesized `()`
+            19..31 wgsl-analyzer Error 19: mixing '==' and '==' requires parenthesis `()`
+        "#]],
+    );
+}
+
+#[test]
+fn precedence_mixed_disallowed() {
+    check_diagnostics(
+        "
+        const x = 1 & 2 ^ 3 | 4;
+        const y = 1 + 2 << 3 >= 4;
+        ",
+        expect![[r#"
+            10..15 wgsl-analyzer Error 19: mixing '&' and '^' requires parenthesis `()`
+            10..19 wgsl-analyzer Error 19: mixing '^' and '|' requires parenthesis `()`
+            35..40 wgsl-analyzer Error 19: mixing '+' and '<<' requires parenthesis `()`
+            35..45 wgsl-analyzer Error 19: mixing '<<' and '>=' requires parenthesis `()`
         "#]],
     );
 }
