@@ -2891,3 +2891,23 @@ fn matrix_vector_pointers() {
         "#]],
     );
 }
+
+#[test]
+fn infer_literals_64() {
+    check_infer(
+        "
+enable wgpu_f64, wgpu_int64;
+const a: f64 = 3.0lf;
+const b: u64 = 4lu;
+const c: i64 = 4li;
+",
+        expect![[r#"
+            35..36 'a': f64
+            44..49 '3.0lf': f64
+            57..58 'b': u64
+            66..69 '4lu': u64
+            77..78 'c': i64
+            86..89 '4li': i64
+        "#]],
+    );
+}
