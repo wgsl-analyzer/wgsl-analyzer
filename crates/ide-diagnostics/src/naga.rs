@@ -3,7 +3,6 @@ use std::{error, range::Range};
 use base_db::{EditionedFileId, FileRange};
 use hir::{HirDatabase, diagnostics::AnyDiagnostic};
 use rowan::{TextRange, TextSize};
-use serde::de::value;
 
 use crate::DiagnosticsConfig;
 

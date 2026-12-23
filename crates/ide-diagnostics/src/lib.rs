@@ -1,25 +1,24 @@
 //! Diagnostics rendering and fixits.
 
+#![warn(unused)]
+
 mod naga;
 #[cfg(test)]
 mod tests;
 mod tint;
 
-use std::{error, fmt::Display};
+use std::fmt::Display;
 
-use base_db::{EditionedFileId, FileRange, Lookup as _, TextRange};
+use base_db::{EditionedFileId, FileRange, TextRange};
 use hir::{
-    HirDatabase, Semantics,
+    Semantics,
     diagnostics::{AnyDiagnostic, Severity},
 };
 use hir_def::original_file_range;
-use hir_ty::ty::{
-    self,
-    pretty::{pretty_fn, pretty_type},
-};
+use hir_ty::ty::{self, pretty::pretty_type};
 use ide_db::RootDatabase;
 use itertools::Itertools as _;
-use paths::{AbsPathBuf, Utf8PathBuf};
+use paths::Utf8PathBuf;
 use rowan::NodeOrToken;
 use syntax::{AstNode as _, Edition};
 use vfs::FileId;
@@ -39,6 +38,7 @@ pub struct DiagnosticsConfig {
 }
 
 impl DiagnosticsConfig {
+    #[cfg(test)]
     const NONE: Self = Self {
         enabled: false,
         semantic_enabled: false,
@@ -182,7 +182,6 @@ pub fn semantic_diagnostics(
     file_id: FileId,
 ) -> Vec<Diagnostic> {
     let file_id = EditionedFileId::from_file(db, file_id);
-    let parse = file_id.parse(db);
 
     let mut diagnostics = Vec::new();
 
@@ -348,7 +347,7 @@ pub fn semantic_diagnostics(
                     message
                 },
                 AnyDiagnostic::TintValidationError {
-                    file_id,
+                    file_id: _,
                     range,
                     message,
                     severity,
@@ -628,20 +627,4 @@ pub fn full_diagnostics(
     let semanatic_diagnostics = semantic_diagnostics(db, config, file_id);
     result.extend(semanatic_diagnostics);
     result
-}
-
-fn error_message_cause_chain(error: &dyn error::Error) -> String {
-    let mut message = error.to_string();
-
-    let mut error = error.source();
-    if error.is_some() {
-        message.push_str(": ");
-    }
-
-    while let Some(source) = error {
-        message.push_str(&source.to_string());
-        error = source.source();
-    }
-
-    message
 }

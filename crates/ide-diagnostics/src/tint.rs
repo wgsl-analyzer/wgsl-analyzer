@@ -3,17 +3,15 @@ use std::{
     io::Write as _,
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    range::Range,
 };
 
 use base_db::{EditionedFileId, SourceDatabase as _};
 use hir::diagnostics::{AnyDiagnostic, Severity};
 use ide_db::{FxHashMap, RootDatabase, line_index};
 use line_index::{LineCol, LineIndex};
-use paths::{Utf8Path, Utf8PathBuf};
+use paths::Utf8Path;
 use rowan::{TextRange, TextSize};
 use serde::Deserialize;
-use vfs::{AbsPath, AbsPathBuf};
 
 use crate::DiagnosticsConfig;
 
@@ -165,7 +163,6 @@ pub enum TintDiagnosticSeverity {
 #[derive(Debug)]
 pub enum TintCommandError {
     Io(std::io::Error),
-    Tint { stderr: String },
     Deserialize(serde_json::Error),
 }
 
@@ -176,7 +173,6 @@ impl Display for TintCommandError {
     ) -> std::fmt::Result {
         match self {
             Self::Io(error) => write!(formatter, "failed to execute Tint: {error}"),
-            Self::Tint { stderr } => write!(formatter, "Tint error: {stderr}"),
             Self::Deserialize(error) => {
                 write!(formatter, "could not deserialize Tint output: {error}")
             },
@@ -186,7 +182,6 @@ impl Display for TintCommandError {
 
 #[cfg(test)]
 mod tests {
-    use core::assert_matches;
     use std::fmt::Write as _;
 
     use expect_test::{Expect, expect};
@@ -220,7 +215,7 @@ mod tests {
             let byte_range = range
                 .to_range(&line_index)
                 .unwrap_or_else(TextRange::default);
-            writeln!(actual, "{byte_range:?} {severity_text}: {message}");
+            writeln!(actual, "{byte_range:?} {severity_text}: {message}").unwrap();
         }
 
         expect.assert_eq(&actual);

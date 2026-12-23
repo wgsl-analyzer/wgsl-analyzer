@@ -2,7 +2,6 @@ use std::fmt::Write as _;
 
 use expect_test::{Expect, expect};
 use ide_db::RootDatabase;
-use itertools::Itertools;
 use test_fixture::WithFixture as _;
 
 use crate::{Diagnostic, DiagnosticsConfig, Severity};
@@ -92,7 +91,8 @@ fn check_diagnostics_with_config(
             actual,
             "{range:?} {source} {severity_text} {}: {message}",
             code.as_str()
-        );
+        )
+        .unwrap();
     }
     expect.assert_eq(&actual);
 }
