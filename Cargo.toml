@@ -65,7 +65,7 @@ flate2 = { version = "1.1.11", default-features = false, features = ["runtime_de
 glob = { version = "0.3.4", default-features = false }
 indexmap = { version = "2.15.0", default-features = false }
 itertools = { version = "0.15.0", default-features = false, features = ["use_alloc"] }
-jemallocator = { package = "tikv-jemallocator", version = "0.7.0" }
+jemallocator = { package = "tikv-jemallocator", version = "0.8.0" }
 jod-thread = { version = "1.0.0", default-features = false }
 lelwel = { version = "0.10.4", default-features = false }
 libc = { version = "0.2.191", default-features = false }
