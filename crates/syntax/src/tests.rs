@@ -488,7 +488,7 @@ fn increment_decrement_statements() {
     };
     assert_eq!(
         increment_statement.increment_decrement(),
-        Some(ast::IncrementDecrement::Increment)
+        Some(ast::operators::IncrementDecrement::Increment)
     );
     let Statement::IncrementDecrementStatement(decrement_statement) = statements.next().unwrap()
     else {
@@ -496,7 +496,7 @@ fn increment_decrement_statements() {
     };
     assert_eq!(
         decrement_statement.increment_decrement(),
-        Some(ast::IncrementDecrement::Decrement)
+        Some(ast::operators::IncrementDecrement::Decrement)
     );
 }
 

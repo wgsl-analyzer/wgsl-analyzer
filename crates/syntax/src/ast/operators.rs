@@ -130,6 +130,24 @@ pub enum AssignmentOperator {
     XorEqual,
 }
 
+impl AssignmentOperator {
+    #[must_use]
+    pub const fn symbol(self) -> &'static str {
+        match self {
+            Self::PlusEqual => "+=",
+            Self::TimesEqual => "*=",
+            Self::MinusEqual => "-=",
+            Self::DivisionEqual => "/=",
+            Self::ShiftLeftAssign => "<<=",
+            Self::ShiftRightAssign => ">>=",
+            Self::ModuloEqual => "%=",
+            Self::AndEqual => "&=",
+            Self::OrEqual => "|=",
+            Self::XorEqual => "^=",
+        }
+    }
+}
+
 impl From<AssignmentOperator> for BinaryOperation {
     fn from(operator: AssignmentOperator) -> Self {
         match operator {
@@ -145,6 +163,21 @@ impl From<AssignmentOperator> for BinaryOperation {
             AssignmentOperator::AndEqual => Self::Arithmetic(ArithmeticOperation::BitwiseAnd),
             AssignmentOperator::OrEqual => Self::Arithmetic(ArithmeticOperation::BitwiseOr),
             AssignmentOperator::XorEqual => Self::Arithmetic(ArithmeticOperation::BitwiseXor),
+        }
+    }
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub enum IncrementDecrement {
+    Increment,
+    Decrement,
+}
+impl IncrementDecrement {
+    #[must_use]
+    pub const fn symbol(self) -> &'static str {
+        match self {
+            Self::Increment => "++",
+            Self::Decrement => "--",
         }
     }
 }
