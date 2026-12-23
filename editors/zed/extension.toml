@@ -3,7 +3,7 @@ name = "WGSL/WESL"
 version = "0.0.3"
 schema_version = 1
 authors = ["Lucas de Linhares <lucasdelinhares@gmail.com>"]
-description = "Supports grammar for WGSL, WESL as well as best-effort support for Bevy (naga_oil) extensions and uses the wgsl-analyzer LSP"
+description = "Supports grammar for WGSL, WESL, and some (deprecated) support for naga_oil using the wgsl-analyzer language server"
 repository = "https://github.com/wgsl-analyzer/wgsl-analyzer"
 path = "editors/zed"
 

@@ -1,41 +1,29 @@
 //! Diagnostics rendering and fixits.
 
+#![warn(unused)]
+
 mod naga;
 #[cfg(test)]
 mod tests;
 mod tint;
 
-use std::{error, fmt::Display};
+use std::fmt::Display;
 
-use base_db::{EditionedFileId, FileRange, Lookup as _, TextRange};
+use base_db::{EditionedFileId, FileRange, TextRange};
 use hir::{
-    HirDatabase, Semantics,
+    Semantics,
     diagnostics::{AnyDiagnostic, Severity},
 };
 use hir_def::original_file_range;
-use hir_ty::ty::{
-    self,
-    pretty::{pretty_fn, pretty_type},
-};
+use hir_ty::ty::{self, pretty::pretty_type};
 use ide_db::RootDatabase;
 use itertools::Itertools as _;
-use paths::{AbsPathBuf, Utf8PathBuf};
+use paths::Utf8PathBuf;
 use rowan::NodeOrToken;
 use syntax::{AstNode as _, Edition};
 use vfs::FileId;
 
-use crate::{
-    naga::{Naga29, Naga30, Naga31, naga_diagnostics},
-    tint::tint_diagnostics,
-};
-
-#[derive(Clone, Copy, Debug, Default)]
-pub enum NagaVersion {
-    Naga29,
-    Naga30,
-    #[default]
-    Naga31,
-}
+use crate::{naga::naga_diagnostics, tint::tint_diagnostics};
 
 #[derive(Clone, Debug)]
 pub struct DiagnosticsConfig {
@@ -45,19 +33,18 @@ pub struct DiagnosticsConfig {
     pub parse_enabled: bool,
     pub naga_parsing_enabled: bool,
     pub naga_validation_enabled: bool,
-    pub naga_version: NagaVersion,
     pub tint_enabled: bool,
     pub tint_path: Option<Utf8PathBuf>,
 }
 
 impl DiagnosticsConfig {
+    #[cfg(test)]
     const NONE: Self = Self {
         enabled: false,
         semantic_enabled: false,
         parse_enabled: false,
         naga_parsing_enabled: false,
         naga_validation_enabled: false,
-        naga_version: NagaVersion::Naga29, // no const default :(
         tint_enabled: false,
         tint_path: None,
     };
@@ -71,7 +58,6 @@ impl Default for DiagnosticsConfig {
             parse_enabled: true,
             naga_parsing_enabled: true,
             naga_validation_enabled: true,
-            naga_version: NagaVersion::default(),
             tint_enabled: false,
             tint_path: None,
         }
@@ -196,7 +182,6 @@ pub fn semantic_diagnostics(
     file_id: FileId,
 ) -> Vec<Diagnostic> {
     let file_id = EditionedFileId::from_file(db, file_id);
-    let parse = file_id.parse(db);
 
     let mut diagnostics = Vec::new();
 
@@ -210,17 +195,7 @@ pub fn semantic_diagnostics(
 
     let edition = file_id.edition(db);
     if edition == Edition::Wgsl && (config.naga_parsing_enabled || config.naga_validation_enabled) {
-        match &config.naga_version {
-            NagaVersion::Naga29 => {
-                naga_diagnostics::<Naga29>(db, file_id, config, &mut diagnostics);
-            },
-            NagaVersion::Naga30 => {
-                naga_diagnostics::<Naga30>(db, file_id, config, &mut diagnostics);
-            },
-            NagaVersion::Naga31 => {
-                naga_diagnostics::<Naga31>(db, file_id, config, &mut diagnostics);
-            },
-        }
+        naga_diagnostics(db, file_id, config, &mut diagnostics);
     }
 
     if edition == Edition::Wgsl && config.tint_enabled {
@@ -379,7 +354,7 @@ pub fn semantic_diagnostics(
                     message
                 },
                 AnyDiagnostic::TintValidationError {
-                    file_id,
+                    file_id: _,
                     range,
                     message,
                     severity,
@@ -678,20 +653,4 @@ pub fn full_diagnostics(
     let semanatic_diagnostics = semantic_diagnostics(db, config, file_id);
     result.extend(semanatic_diagnostics);
     result
-}
-
-fn error_message_cause_chain(error: &dyn error::Error) -> String {
-    let mut message = error.to_string();
-
-    let mut error = error.source();
-    if error.is_some() {
-        message.push_str(": ");
-    }
-
-    while let Some(source) = error {
-        message.push_str(&source.to_string());
-        error = source.source();
-    }
-
-    message
 }
