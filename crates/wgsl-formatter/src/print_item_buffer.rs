@@ -1,5 +1,6 @@
 //! The working structure that the generator functions emit formatted text into.
 pub(crate) mod spacing_request;
+pub(crate) mod string_container;
 
 use dprint_core::formatting::{Anchor, Info, PrintItem, PrintItems, Signal};
 
@@ -60,7 +61,7 @@ use crate::print_item_buffer::spacing_request::Request;
 /// All formatting should go through this struct, which keeps track of said requests, that can be issued
 /// using [`Self::request`].
 /// Requests are kept in a state where they can be merged with incoming requests until either [`Self::apply_end_request`] is called,
-/// or a non-mergeable item (like a String or [`dprint_core_macros::sc!`]) is pushed, at which point the request is resolved and
+/// or a non-mergeable item (like a String or [`string_container::sc!`]) is pushed, at which point the request is resolved and
 /// its result is pushed to the output.
 ///
 /// Take a look at the [`Request`] documentation for more details on how requests are resolved.
@@ -142,18 +143,19 @@ impl PrintItemBuffer {
     ///
     /// ```rust,ignore
     /// # use crate::wgsl_formatter::print_item_buffer::spacing_request::{Request, RequestItem};
+    /// # use crate::wgsl_formatter::print_item_buffer::string_container::sc;
     /// # use crate::wgsl_formatter::print_item_buffer::PrintItemBuffer;
     /// let formatted = dprint_core::formatting::format(
     ///     || {
     ///         let mut formatted = PrintItemBuffer::default();
-    ///         formatted.push_sc(dprint_core_macros::sc!("|"));
+    ///         formatted.push_sc(sc!("|"));
     ///         formatted.request(Request::expect(RequestItem::Space));
     ///         formatted.request(Request::expect(RequestItem::Space));
-    ///         formatted.push_sc(dprint_core_macros::sc!("|"));
+    ///         formatted.push_sc(sc!("|"));
     ///         formatted.request(Request::expect(RequestItem::Space));
     ///         formatted.apply_end_request();
     ///         formatted.request(Request::expect(RequestItem::Space));
-    ///         formatted.push_sc(dprint_core_macros::sc!("|"));
+    ///         formatted.push_sc(sc!("|"));
     ///         formatted.finish()
     ///     },
     ///     dprint_core::formatting::PrintOptions {
@@ -271,7 +273,7 @@ impl PrintItemBuffer {
 
     /// Applies trailing requests and pushes a string to the buffer whose content is known at compile time.
     ///
-    /// To obtain a [`dprint_core::formatting::StringContainer`] use [`dprint_core_macros::sc!`].
+    /// To obtain a [`dprint_core::formatting::StringContainer`] use [`string_container::sc!`].
     /// If you need to push a string whose content is not known at compile time, use [`Self::push_string`].
     pub(crate) fn push_sc(
         &mut self,

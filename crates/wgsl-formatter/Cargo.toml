@@ -21,7 +21,6 @@ name = "large_file"
 
 [dependencies]
 dprint-core = { workspace = true, features = ["formatting"] }
-dprint-core-macros.workspace = true
 itertools.workspace = true
 rowan.workspace = true
 serde = { workspace = true, optional = true }

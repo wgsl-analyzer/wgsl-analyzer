@@ -1,4 +1,3 @@
-use dprint_core_macros::sc;
 use itertools::Itertools as _;
 use rowan::{NodeOrToken, SyntaxToken};
 use syntax::{
@@ -18,6 +17,7 @@ use crate::{
     print_item_buffer::{
         PrintItemBuffer,
         spacing_request::{Request, RequestItem},
+        string_container::sc,
     },
     reporting::FormatDocumentResult,
 };

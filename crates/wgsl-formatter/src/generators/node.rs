@@ -1,7 +1,6 @@
 //! Formatting the trivia of a [`NodeWithTrivia`] and dispatching to the correct generator for its content.
 //!
 //! The entry point to formatting [`NodeWithTrivia`]s is [`gen_node_with_trivia`].
-use dprint_core_macros::sc;
 use rowan::NodeOrToken;
 use syntax::{AstNode as _, SyntaxKind, SyntaxNode, SyntaxToken, ast};
 
@@ -82,6 +81,7 @@ use crate::{
     print_item_buffer::{
         PrintItemBuffer,
         spacing_request::{Request, RequestItem},
+        string_container::sc,
     },
     reporting::{FormatDocumentError, FormatDocumentResult},
     trivia::{NodeTriviaItem, NodeWithTrivia, NodeWithTriviaContent},
