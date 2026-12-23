@@ -94,11 +94,10 @@ fn format_file(
     let start = Instant::now();
     let options = wgslfmt_options.to_formatting_options();
 
-    let parsed = parser::parse_entrypoint_with_capabilities(
+    let parsed = parser::parse_entrypoint(
         &source,
         parser::ParseEntryPoint::File,
         parser::Edition::LATEST,
-        parser::Capabilities::default(),
     );
 
     if !parsed.errors().is_empty() {

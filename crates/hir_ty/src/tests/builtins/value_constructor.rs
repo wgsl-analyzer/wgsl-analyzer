@@ -1,9 +1,8 @@
 #![expect(clippy::too_many_lines, reason = "snapshot test data")]
 
 use expect_test::expect;
-use syntax::Capabilities;
 
-use crate::tests::{check_infer, check_infer_with_capabilities};
+use crate::tests::check_infer;
 
 #[test]
 fn array() {
@@ -86,38 +85,32 @@ fn foo() {
 
 #[test]
 fn u64() {
-    check_infer_with_capabilities(
-        Capabilities {
-            shader_int64: true,
-            ..Default::default()
-        },
+    check_infer(
         "
+enable wgpu_int64;
 fn foo() {
     u64(1);
 }
 ",
         expect![[r#"
-            15..21 'u64(1)': u64
-            19..20 '1': integer
+            34..40 'u64(1)': u64
+            38..39 '1': integer
         "#]],
     );
 }
 
 #[test]
 fn i64() {
-    check_infer_with_capabilities(
-        Capabilities {
-            shader_int64: true,
-            ..Default::default()
-        },
+    check_infer(
         "
+enable wgpu_int64;
 fn foo() {
     i64(1);
 }
 ",
         expect![[r#"
-            15..21 'i64(1)': i64
-            19..20 '1': integer
+            34..40 'i64(1)': i64
+            38..39 '1': integer
         "#]],
     );
 }
@@ -1817,13 +1810,9 @@ fn foo() {
 
 #[test]
 fn vec2t() {
-    check_infer_with_capabilities(
-        Capabilities {
-            shader_int64: true,
-            ..Default::default()
-        },
+    check_infer(
         "
-enable f16;
+enable f16, wgpu_int64;
 fn foo() {
     vec2<bool>(bool());
     vec2<i32>(i32());
@@ -1835,20 +1824,20 @@ fn foo() {
 }
 ",
         expect![[r#"
-            27..45 'vec2<b...ool())': vec2<bool>
-            38..44 'bool()': bool
-            51..67 'vec2<i...i32())': vec2<i32>
-            61..66 'i32()': i32
-            73..89 'vec2<u...u32())': vec2<u32>
-            83..88 'u32()': u32
-            95..111 'vec2<f...f32())': vec2<f32>
-            105..110 'f32()': f32
-            117..133 'vec2<f...f16())': vec2<f16>
-            127..132 'f16()': f16
-            139..155 'vec2<u...u64())': vec2<u64>
-            149..154 'u64()': u64
-            161..177 'vec2<i...i64())': vec2<i64>
-            171..176 'i64()': i64
+            39..57 'vec2<b...ool())': vec2<bool>
+            50..56 'bool()': bool
+            63..79 'vec2<i...i32())': vec2<i32>
+            73..78 'i32()': i32
+            85..101 'vec2<u...u32())': vec2<u32>
+            95..100 'u32()': u32
+            107..123 'vec2<f...f32())': vec2<f32>
+            117..122 'f32()': f32
+            129..145 'vec2<f...f16())': vec2<f16>
+            139..144 'f16()': f16
+            151..167 'vec2<u...u64())': vec2<u64>
+            161..166 'u64()': u64
+            173..189 'vec2<i...i64())': vec2<i64>
+            183..188 'i64()': i64
         "#]],
     );
 }

@@ -222,6 +222,9 @@ pub enum ExpressionStoreDiagnostic {
     MissingF64Extension {
         node: InFile<AstPointer<ast::Expression>>,
     },
+    MissingInt64Extension {
+        node: InFile<AstPointer<ast::Expression>>,
+    },
 }
 impl ExpressionStoreDiagnostic {
     const fn from_parse_literal_error(

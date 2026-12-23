@@ -170,6 +170,9 @@ pub struct ExtensionsConfig {
     /// Enables `f64` 64-bit float support in WGSL, native only.
     pub wgpu_f64: bool,
 
+    /// Enables `i64` and `u64` integer support in WGSL, native only.
+    pub wgpu_int64: bool,
+
     // TODO: actually implement https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1409
     /// Enables the `draw_index` builtin. Not currently part of the WGSL spec but probably will be at some point.
     pub draw_index: bool,
@@ -294,6 +297,7 @@ wgsl_extensions!(EnableExtension,
     PerVertex => per_vertex,
     WgpuInt16 => wgpu_int16,
     WgpuF64 => wgpu_f64,
+    WgpuInt64 => wgpu_int64,
     DrawIndex => draw_index,
 );
 
@@ -334,6 +338,7 @@ impl ExtensionsConfig {
             EnableExtension::PerVertex => self.per_vertex = true,
             EnableExtension::WgpuInt16 => self.wgpu_int16 = true,
             EnableExtension::WgpuF64 => self.wgpu_f64 = true,
+            EnableExtension::WgpuInt64 => self.wgpu_int64 = true,
             EnableExtension::DrawIndex => self.draw_index = true,
         }
     }
@@ -383,13 +388,4 @@ impl ExtensionsConfig {
             },
         }
     }
-}
-
-// TODO: implement this in the frontend and add more https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1421
-// these should be moved, see https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1431
-#[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Capabilities {
-    // naga capabilities
-    pub shader_int64: bool,
-    pub early_depth_test: bool,
 }

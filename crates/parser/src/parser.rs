@@ -8,7 +8,7 @@
 )]
 use std::{fmt, str::FromStr};
 
-use edition::{Capabilities, Edition, EnableExtension, ExtensionsConfig, LanguageExtension};
+use edition::{Edition, EnableExtension, ExtensionsConfig, LanguageExtension};
 use logos::Logos as _;
 use rowan::GreenNodeBuilder;
 
@@ -35,7 +35,6 @@ pub struct ParserContext<'source> {
     edition: Edition,
     translation_unit_state: TranslationUnitState,
     extensions: &'source mut ExtensionsConfig,
-    capabilities: Capabilities,
 
     /// The most recently completed `attribute_list`.
     /// Set by `create_node_attribute_list`.
@@ -71,11 +70,10 @@ pub(crate) fn to_range(span: Span) -> rowan::TextRange {
 }
 
 #[must_use]
-pub fn parse_entrypoint_with_capabilities(
+pub fn parse_entrypoint(
     input: &str,
     entrypoint: ParseEntryPoint,
     edition: Edition,
-    capabilities: Capabilities,
 ) -> Parse {
     let mut diagnostics = Vec::new();
     let mut extensions = ExtensionsConfig::default();
@@ -86,7 +84,6 @@ pub fn parse_entrypoint_with_capabilities(
             edition,
             translation_unit_state: TranslationUnitState::default(),
             extensions: &mut extensions,
-            capabilities,
             last_attribute_list: None,
         },
     );

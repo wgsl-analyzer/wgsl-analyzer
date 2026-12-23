@@ -21,8 +21,8 @@ mod view_syntax_tree;
 use std::panic;
 
 use base_db::{
-    CapabilitiesInput, EditionedFileId, FilePosition, FileRange, FileSet, RangeInfo,
-    SourceDatabase as _, SourceRoot, TextRange, change::Change, input::SourceRootId,
+    EditionedFileId, FilePosition, FileRange, FileSet, RangeInfo, SourceDatabase as _, SourceRoot,
+    TextRange, change::Change, input::SourceRootId,
 };
 use ide_completion::{CompletionConfig, item::CompletionItem};
 use ide_db::line_index;
@@ -30,7 +30,7 @@ use ide_diagnostics::{Diagnostic, DiagnosticsConfig};
 pub use line_index::{LineCol, LineIndex};
 use rustc_hash::FxHashMap;
 use salsa::{Cancelled, Database as _};
-use syntax::{Capabilities, Parse, SyntaxNode};
+use syntax::{Parse, SyntaxNode};
 use triomphe::Arc;
 use vfs::{FileId, VfsPath};
 use wgsl_formatter::FormattingOptions;
@@ -149,13 +149,6 @@ impl AnalysisHost {
         lru_capacities: &FxHashMap<Box<str>, u16>,
     ) {
         self.db.update_lru_capacities(lru_capacities);
-    }
-
-    pub fn update_capabilities(
-        &mut self,
-        capabilities: Capabilities,
-    ) {
-        CapabilitiesInput::update_capabilities(&mut self.db, capabilities);
     }
 
     /// Returns a snapshot of the current state, which you can query for

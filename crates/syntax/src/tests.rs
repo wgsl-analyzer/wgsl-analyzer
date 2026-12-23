@@ -8,9 +8,8 @@ use parser::Edition;
 use crate::{
     AstNode, HasAttributes as _, HasName as _, Parse,
     ast::{
-        self, Attribute, CaseToken, Directive, EnableDirective, EnableExtension,
-        EnableExtensionName, Expression, FunctionCall, Item, LanguageExtension, LiteralToken,
-        Statement, SwitchBodyCase, SwitchCaseSelector, UnknownExtension,
+        self, Attribute, CaseToken, Directive, EnableDirective, EnableExtensionName, Expression,
+        FunctionCall, Item, LiteralToken, Statement, SwitchBodyCase, SwitchCaseSelector,
         operators::{ArithmeticOperation, BinaryOperation, UnaryOperator},
     },
     parse,
@@ -331,38 +330,21 @@ fn enable_extension_names() {
         ",
         expect!["error at 312..328: unknown extension: `unknown_nonsense`"],
     );
-    let items = vec![
-        Ok(EnableExtension::F16),
-        Ok(EnableExtension::ClipDistances),
-        Ok(EnableExtension::DualSourceBlending),
-        Ok(EnableExtension::Subgroups),
-        Ok(EnableExtension::PrimitiveIndex),
-        Ok(EnableExtension::SubgroupSizeControl),
-        Ok(EnableExtension::WgpuMeshShader),
-        Ok(EnableExtension::WgpuRayQuery),
-        Ok(EnableExtension::WgpuRayQueryVertexReturn),
-        Ok(EnableExtension::WgpuRayTracingPipelines),
-        Ok(EnableExtension::WgpuInt16),
-        Ok(EnableExtension::WgpuCooperativeMatrix),
-        Ok(EnableExtension::PerVertex),
-        Ok(EnableExtension::DrawIndex),
-        Ok(EnableExtension::WgpuBindingArray),
-        Err(UnknownExtension),
-    ];
-    let map = parsed
-        .tree()
-        .directives()
-        .flat_map(|directive| {
-            match directive {
-                Directive::EnableDirective(enable_directive) => {
-                    enable_directive.enable_extensions()
-                },
-                _ => panic!("wrong directive kind"),
-            }
-            .map(|enable_extension_name| enable_extension_name.extension())
-        })
-        .collect::<Vec<_>>();
-    assert_eq!(map, items);
+    assert!(parsed.extensions().f16);
+    assert!(parsed.extensions().clip_distances);
+    assert!(parsed.extensions().dual_source_blending);
+    assert!(parsed.extensions().subgroups);
+    assert!(parsed.extensions().primitive_index);
+    assert!(parsed.extensions().subgroup_size_control);
+    assert!(parsed.extensions().wgpu_mesh_shader);
+    assert!(parsed.extensions().wgpu_ray_query);
+    assert!(parsed.extensions().wgpu_ray_query_vertex_return);
+    assert!(parsed.extensions().wgpu_ray_tracing_pipeline);
+    assert!(parsed.extensions().wgpu_int16);
+    assert!(parsed.extensions().wgpu_cooperative_matrix);
+    assert!(parsed.extensions().per_vertex);
+    assert!(parsed.extensions().draw_index);
+    assert!(parsed.extensions().wgpu_binding_array);
 }
 
 #[test]
@@ -373,36 +355,19 @@ fn language_extension_names() {
         ",
         expect!["error at 339..367: unknown extension: `the_extension_does_not_exist`"],
     );
-    let items = vec![
-        Ok(LanguageExtension::ReadonlyAndReadwriteStorageTextures),
-        Ok(LanguageExtension::Packed4x8IntegerDotProduct),
-        Ok(LanguageExtension::UnrestrictedPointerParameters),
-        Ok(LanguageExtension::PointerCompositeAccess),
-        Ok(LanguageExtension::UniformBufferStandardLayout),
-        Ok(LanguageExtension::SubgroupId),
-        Ok(LanguageExtension::SubgroupUniformity),
-        Ok(LanguageExtension::TextureAndSamplerLet),
-        Ok(LanguageExtension::TextureFormatsTier1),
-        Ok(LanguageExtension::LinearIndexing),
-        Ok(LanguageExtension::ImmediateAddressSpace),
-        Ok(LanguageExtension::BufferView),
-        Ok(LanguageExtension::SwizzleAssignment),
-        Err(UnknownExtension),
-    ];
-    let map = parsed
-        .tree()
-        .directives()
-        .flat_map(|directive| {
-            match directive {
-                Directive::RequiresDirective(requires_directive) => {
-                    requires_directive.require_extensions()
-                },
-                _ => panic!("wrong directive kind"),
-            }
-            .map(|language_extension_name| language_extension_name.extension())
-        })
-        .collect::<Vec<_>>();
-    assert_eq!(map, items);
+    assert!(parsed.extensions().readonly_and_readwrite_storage_textures);
+    assert!(parsed.extensions().packed_4x8_integer_dot_product);
+    assert!(parsed.extensions().unrestricted_pointer_parameters);
+    assert!(parsed.extensions().pointer_composite_access);
+    assert!(parsed.extensions().uniform_buffer_standard_layout);
+    assert!(parsed.extensions().subgroup_id);
+    assert!(parsed.extensions().subgroup_uniformity);
+    assert!(parsed.extensions().texture_and_sampler_let);
+    assert!(parsed.extensions().texture_formats_tier1);
+    assert!(parsed.extensions().linear_indexing);
+    assert!(parsed.extensions().immediate_address_space);
+    assert!(parsed.extensions().buffer_view);
+    assert!(parsed.extensions().swizzle_assignment);
 }
 
 #[test]

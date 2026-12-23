@@ -179,7 +179,14 @@ impl ExprCollector<'_> {
             },
             wgsl_types::inst::LiteralInstance::I64(_)
             | wgsl_types::inst::LiteralInstance::U64(_) => {
-                // TODO: Implement int64 https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1570
+                if !self.extensions.wgpu_int64 {
+                    self.push_diagnostic(ExpressionStoreDiagnostic::MissingInt64Extension {
+                        node: InFile::new(
+                            self.file,
+                            AstPointer::new(&ast::Expression::Literal(literal_node)),
+                        ),
+                    });
+                }
             },
             wgsl_types::inst::LiteralInstance::F64(_) => {
                 if !self.extensions.wgpu_f64 {

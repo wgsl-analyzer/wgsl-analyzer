@@ -47,12 +47,7 @@ impl GlobalState {
         config: Config,
     ) {
         let _p = tracing::info_span!("GlobalState::update_configuration").entered();
-        let old_config = mem::replace(&mut self.config, Arc::new(config));
-
-        if self.config.capabilities() != old_config.capabilities() {
-            self.analysis_host
-                .update_capabilities(self.config.capabilities());
-        }
+        let _old_config = mem::replace(&mut self.config, Arc::new(config));
     }
 
     pub(crate) fn current_status(&self) -> lsp::extensions::ServerStatusParameters {
