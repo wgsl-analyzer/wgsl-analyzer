@@ -4,6 +4,7 @@ pub use syntax::ast::operators::*;
 use wgsl_types::inst::LiteralInstance;
 
 use crate::{
+    attributes::{AttributeId, AttributeList},
     body::BindingId,
     item_tree::Name,
     type_specifier::{IdentExpression, TypeSpecifierId},
@@ -68,7 +69,7 @@ pub enum Expression {
     },
     Call {
         ident_expression: IdentExpression,
-        arguments: Vec<ExpressionId>,
+        arguments: Box<[ExpressionId]>,
     },
     Index {
         left_side: ExpressionId,
@@ -84,10 +85,11 @@ pub type StatementId = Idx<Statement>;
 pub enum Statement {
     Missing,
     Compound {
-        statements: Vec<StatementId>,
+        attributes: AttributeList,
+        statements: Box<[StatementId]>,
     },
     ConditionalCompound {
-        statements: Vec<StatementId>,
+        statements: Box<[StatementId]>,
     },
     Let {
         binding_id: BindingId,
@@ -103,7 +105,7 @@ pub enum Statement {
         binding_id: BindingId,
         type_ref: Option<TypeSpecifierId>,
         initializer: Option<ExpressionId>,
-        template_parameters: Vec<ExpressionId>,
+        template_parameters: Box<[ExpressionId]>,
     },
     Return {
         expression: Option<ExpressionId>,
@@ -125,27 +127,32 @@ pub enum Statement {
         operator: IncrementDecrement,
     },
     If {
+        attributes: AttributeList,
         condition: ExpressionId,
         block: StatementId,
-        else_if_blocks: Vec<StatementId>,
+        else_if_blocks: Box<[StatementId]>,
         else_block: Option<StatementId>,
     },
     For {
+        attributes: AttributeList,
         initializer: Option<StatementId>,
         condition: Option<ExpressionId>,
         continuing_part: Option<StatementId>,
         block: StatementId,
     },
     While {
+        attributes: AttributeList,
         condition: ExpressionId,
         block: StatementId,
     },
     Switch {
+        attributes: AttributeList,
         expression: ExpressionId,
-        case_blocks: Vec<(Vec<SwitchCaseSelector>, StatementId)>,
+        case_blocks: Box<[(Box<[SwitchCaseSelector]>, StatementId)]>,
     },
     Loop {
-        body: StatementId,
+        attributes: AttributeList,
+        block: StatementId,
     },
     Discard,
     Break,

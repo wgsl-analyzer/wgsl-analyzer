@@ -4,6 +4,7 @@ use triomphe::Arc;
 
 use crate::{
     HasSource as _,
+    attributes::{Attribute, AttributeId, AttributeList},
     db::{
         FunctionId, GlobalAssertStatementId, GlobalConstantId, GlobalVariableId, OverrideId,
         StructId, TypeAliasId,
@@ -30,14 +31,16 @@ pub type LocalParameterId = Idx<ParamData>;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct FunctionSignature {
+    pub attributes: AttributeList,
     pub name: Name,
     pub store: Arc<ExpressionStore>,
     pub parameters: Arena<ParamData>,
-    pub return_type: Option<TypeSpecifierId>,
+    pub return_type: Option<(AttributeList, TypeSpecifierId)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParamData {
+    pub attributes: AttributeList,
     pub name: Name,
     pub r#type: TypeSpecifierId,
 }
@@ -73,6 +76,8 @@ pub type LocalFieldId = Idx<FieldData>;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct StructSignature {
+    /// WESL specific attributes for the struct.
+    pub attributes: AttributeList,
     pub name: Name,
     pub store: Arc<ExpressionStore>,
     pub fields: Arena<FieldData>,
@@ -80,6 +85,7 @@ pub struct StructSignature {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FieldData {
+    pub attributes: AttributeList,
     pub name: Name,
     pub r#type: TypeSpecifierId,
 }
@@ -163,6 +169,7 @@ impl TypeAliasSignature {
 /// The signature of a global variable.
 #[derive(Debug, PartialEq, Eq)]
 pub struct VariableSignature {
+    pub attributes: AttributeList,
     pub name: Name,
     pub store: Arc<ExpressionStore>,
     pub r#type: Option<TypeSpecifierId>,
@@ -221,6 +228,7 @@ impl ConstantSignature {
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct OverrideSignature {
+    pub attributes: AttributeList,
     pub name: Name,
     pub store: Arc<ExpressionStore>,
     pub r#type: Option<TypeSpecifierId>,

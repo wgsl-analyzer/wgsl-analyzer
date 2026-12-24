@@ -4,6 +4,7 @@ use base_db::{Intern as _, Lookup as _};
 use either::Either;
 use hir_def::{
     HasSource as _,
+    attributes::AttributeList,
     body::{BindingId, Body, scope::ExprScopes},
     db::{DefinitionWithBodyId, ModuleDefinitionId, StructId},
     expression::{
@@ -513,7 +514,7 @@ impl<'db> InferenceContext<'db> {
             );
             self.set_binding_type(binding_id, parameter_type);
         }
-        let r#type = function_data.return_type.map(|type_ref| {
+        let r#type = function_data.return_type.map(|(_, type_ref)| {
             self.lower_type(type_ref, &self.resolver.clone(), &function_data.store)
         });
         self.return_type = r#type.unwrap_or_else(|| self.error_type());
@@ -580,6 +581,19 @@ impl<'db> InferenceContext<'db> {
         }
     }
 
+    fn infer_attributes(
+        &mut self,
+        attributes: AttributeList,
+        store: &ExpressionStore,
+    ) {
+        for attribute_id in attributes.iter() {
+            let attribute = &store[attribute_id];
+            for expression in &attribute.parameters {
+                self.infer_expression(*expression, store);
+            }
+        }
+    }
+
     #[expect(clippy::too_many_lines, reason = "match with many small cases")]
     fn infer_statement(
         &mut self,
@@ -590,7 +604,11 @@ impl<'db> InferenceContext<'db> {
         let resolver = self.resolver_for_statement(statement);
 
         match &body.statements[statement] {
-            Statement::Compound { statements } | Statement::ConditionalCompound { statements } => {
+            Statement::Compound {
+                attributes: _,
+                statements,
+            }
+            | Statement::ConditionalCompound { statements } => {
                 for statement in statements {
                     self.infer_statement(*statement, body, return_type);
                 }
@@ -824,11 +842,13 @@ impl<'db> InferenceContext<'db> {
                 }
             },
             Statement::If {
+                attributes,
                 condition,
                 block,
                 else_if_blocks,
                 else_block,
             } => {
+                self.infer_attributes(*attributes, body);
                 self.infer_statement(*block, body, return_type);
                 for else_if_block in else_if_blocks {
                     self.infer_statement(*else_if_block, body, return_type);
@@ -842,7 +862,12 @@ impl<'db> InferenceContext<'db> {
                     body,
                 );
             },
-            Statement::While { condition, block } => {
+            Statement::While {
+                attributes,
+                condition,
+                block,
+            } => {
+                self.infer_attributes(*attributes, body);
                 self.infer_statement(*block, body, return_type);
                 self.infer_expression_expect(
                     *condition,
@@ -851,9 +876,11 @@ impl<'db> InferenceContext<'db> {
                 );
             },
             Statement::Switch {
+                attributes,
                 expression,
                 case_blocks,
             } => {
+                self.infer_attributes(*attributes, body);
                 let selector_type = self
                     .infer_expression(*expression, body)
                     .loaded(self.db)
@@ -899,11 +926,13 @@ impl<'db> InferenceContext<'db> {
                 }
             },
             Statement::For {
+                attributes,
                 initializer,
                 condition,
                 continuing_part,
                 block,
             } => {
+                self.infer_attributes(*attributes, body);
                 if let Some(init) = initializer {
                     self.infer_statement(*init, body, return_type);
                 }
@@ -921,8 +950,9 @@ impl<'db> InferenceContext<'db> {
 
                 self.infer_statement(*block, body, return_type);
             },
-            Statement::Loop { body: loop_body } => {
-                self.infer_statement(*loop_body, body, return_type);
+            Statement::Loop { attributes, block } => {
+                self.infer_attributes(*attributes, body);
+                self.infer_statement(*block, body, return_type);
             },
             Statement::Assert { expression } => {
                 self.infer_expression_expect(

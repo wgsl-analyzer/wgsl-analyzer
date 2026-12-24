@@ -143,7 +143,7 @@ fn function_type(
     let mut type_context = TypeLoweringContext::new(db, &resolver, extensions, &data.store);
     let return_type = data
         .return_type
-        .map(|type_reference| type_context.lower_type(type_reference));
+        .map(|(_, type_reference)| type_context.lower_type(type_reference));
 
     let parameters = data
         .parameters
