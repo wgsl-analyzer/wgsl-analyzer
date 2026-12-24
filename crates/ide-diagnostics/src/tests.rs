@@ -541,6 +541,57 @@ loop {
 }
 
 #[test]
+fn invalid_expression_in_unknown_attribute() {
+    check_diagnostics(
+        "
+fn foo() {
+  const a = 3u;
+  const b = 4i;
+  @unknown_attribute(a + b)
+  {
+    const c = a + b;
+  }
+  @unknown_attribute(a + b)
+  if true { }
+}
+",
+        expect![[r#"
+            64..69 wesl-rs Error 22: cannot use binary operator `+` with operands `u32` and `i32`
+            89..94 wesl-rs Error 22: cannot use binary operator `+` with operands `u32` and `i32`
+            121..126 wesl-rs Error 22: cannot use binary operator `+` with operands `u32` and `i32`
+        "#]],
+    );
+}
+
+#[test]
+fn invalid_expression_in_workgroup_attribute() {
+    check_diagnostics(
+        "
+@compute @workgroup_size(8, floor(4i), 1i + 2u)
+fn sorter() { }
+",
+        expect![[r#"
+            28..37 wesl-rs Error 22: `floor` argument must be a float scalar or vector
+            39..46 wesl-rs Error 22: cannot use binary operator `+` with operands `i32` and `u32`
+        "#]],
+    );
+}
+
+#[test]
+fn invalid_expression_in_alignment_attribute() {
+    // TODO: This should emit diagnostics, see: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1707
+    check_diagnostics(
+        "
+struct Foo {
+  a: f32,
+  @align(16u - 0i) b: f32 
+}
+",
+        expect![""],
+    );
+}
+
+#[test]
 fn task_payload_incompatible() {
     check_diagnostics(
         "

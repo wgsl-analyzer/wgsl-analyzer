@@ -353,6 +353,7 @@ impl<'db> InferenceContext<'db> {
         variable: &VariableSignature,
         body: &Body,
     ) -> Option<Type> {
+        self.infer_attributes(variable.attributes, &variable.store);
         let r#type = variable
             .r#type
             .map(|r#type| self.lower_type(r#type, &self.resolver.clone(), &variable.store));
@@ -493,6 +494,7 @@ impl<'db> InferenceContext<'db> {
         override_data: &OverrideSignature,
         body: &Body,
     ) -> Option<Type> {
+        self.infer_attributes(override_data.attributes, &override_data.store);
         let r#type = override_data
             .r#type
             .map(|r#type| self.lower_type(r#type, &self.resolver.clone(), &override_data.store));
@@ -506,7 +508,9 @@ impl<'db> InferenceContext<'db> {
         function_data: &FunctionSignature,
         body: &Body,
     ) -> Option<Type> {
+        self.infer_attributes(function_data.attributes, &function_data.store);
         for ((_, parameter), &binding_id) in function_data.parameters.iter().zip(&body.parameters) {
+            self.infer_attributes(parameter.attributes, &function_data.store);
             let parameter_type = self.lower_type(
                 parameter.r#type,
                 &self.resolver.clone(),
@@ -514,7 +518,8 @@ impl<'db> InferenceContext<'db> {
             );
             self.set_binding_type(binding_id, parameter_type);
         }
-        let r#type = function_data.return_type.map(|(_, type_ref)| {
+        let r#type = function_data.return_type.map(|(attributes, type_ref)| {
+            self.infer_attributes(attributes, &function_data.store);
             self.lower_type(type_ref, &self.resolver.clone(), &function_data.store)
         });
         self.return_type = r#type.unwrap_or_else(|| self.error_type());
@@ -569,7 +574,6 @@ impl<'db> InferenceContext<'db> {
         let ModuleDefinitionId::Function(function) = self.owner else {
             return self.resolver.clone();
         };
-
         let expression_scopes = ExprScopes::of(self.db, DefinitionWithBodyId::Function(function));
 
         if let Some(scope_id) = expression_scopes.scope_for_statement(statement) {
@@ -605,10 +609,15 @@ impl<'db> InferenceContext<'db> {
 
         match &body.statements[statement] {
             Statement::Compound {
-                attributes: _,
+                attributes,
                 statements,
-            }
-            | Statement::ConditionalCompound { statements } => {
+            } => {
+                self.infer_attributes(*attributes, body);
+                for statement in statements {
+                    self.infer_statement(*statement, body, return_type);
+                }
+            },
+            Statement::ConditionalCompound { statements } => {
                 for statement in statements {
                     self.infer_statement(*statement, body, return_type);
                 }

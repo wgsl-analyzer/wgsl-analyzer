@@ -83,10 +83,12 @@ fn field_types(
     let extensions = file_id.extensions(db);
 
     let mut type_context = TypeLoweringContext::new(db, &resolver, extensions, &data.store);
-
+    // TODO: Implement this, see: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1707
+    // type_context.infer_attributes(data.attributes, &data.store);
     let mut diagnostics = vec![];
     let mut map = ArenaMap::default();
     for (index, field) in data.fields.iter() {
+        // type_context.infer_attributes(field.attributes, &data.store);
         let r#type = type_context.lower_type(field.r#type);
         diagnostics.extend(
             type_context
