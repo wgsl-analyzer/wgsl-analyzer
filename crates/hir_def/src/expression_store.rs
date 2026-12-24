@@ -15,7 +15,7 @@ use syntax::{
 };
 
 use crate::{
-    InFile,
+    attributes::{Attribute, AttributeId},
     body::Body,
     db::{DefinitionWithBodyId, ModuleDefinitionId},
     expression::{Expression, ExpressionId},
@@ -26,6 +26,7 @@ use crate::{
     type_specifier::{
         IdentExpression, IdentExpressionId, IdentOrTypeId, TypeSpecifier, TypeSpecifierId,
     },
+    InFile,
 };
 
 #[derive(PartialEq, Eq, Debug)]
@@ -37,6 +38,7 @@ pub struct ExpressionStore {
     pub exprs: Arena<Expression>,
     pub types: Arena<TypeSpecifier>,
     pub idents: Arena<IdentExpression>,
+    pub attributes: Arena<Attribute>,
     /// Used for signatures and for bodies.
     /// For example, a `const foo: vec3<f32> = vec3f(1,2,3);` will have two stores.
     /// One for the `const foo: vec3<f32>` part and another one for `vec3f(1,2,3);`.
@@ -63,10 +65,7 @@ impl Index<ExpressionId> for ExpressionStore {
     type Output = Expression;
 
     #[inline]
-    fn index(
-        &self,
-        index: ExpressionId,
-    ) -> &Expression {
+    fn index(&self, index: ExpressionId) -> &Expression {
         &self.exprs[index]
     }
 }
@@ -75,10 +74,7 @@ impl Index<TypeSpecifierId> for ExpressionStore {
     type Output = TypeSpecifier;
 
     #[inline]
-    fn index(
-        &self,
-        index: TypeSpecifierId,
-    ) -> &TypeSpecifier {
+    fn index(&self, index: TypeSpecifierId) -> &TypeSpecifier {
         &self.types[index]
     }
 }
@@ -87,41 +83,44 @@ impl Index<IdentExpressionId> for ExpressionStore {
     type Output = IdentExpression;
 
     #[inline]
-    fn index(
-        &self,
-        index: IdentExpressionId,
-    ) -> &IdentExpression {
+    fn index(&self, index: IdentExpressionId) -> &IdentExpression {
         &self.idents[index]
     }
 }
 
+impl Index<AttributeId> for ExpressionStore {
+    type Output = Attribute;
+
+    #[inline]
+    fn index(&self, index: AttributeId) -> &Attribute {
+        &self.attributes[index]
+    }
+}
+
 impl ExpressionStore {
-    pub fn of(
-        db: &dyn SourceDatabase,
-        owner: ExpressionStoreOwnerId,
-    ) -> &Self {
+    pub fn of(db: &dyn SourceDatabase, owner: ExpressionStoreOwnerId) -> &Self {
         match owner {
             ExpressionStoreOwnerId::Signature(ModuleDefinitionId::Function(id)) => {
                 &FunctionSignature::of(db, id).store
-            },
+            }
             ExpressionStoreOwnerId::Signature(ModuleDefinitionId::GlobalVariable(id)) => {
                 &VariableSignature::of(db, id).store
-            },
+            }
             ExpressionStoreOwnerId::Signature(ModuleDefinitionId::GlobalConstant(id)) => {
                 &ConstantSignature::of(db, id).store
-            },
+            }
             ExpressionStoreOwnerId::Signature(ModuleDefinitionId::Override(id)) => {
                 &OverrideSignature::of(db, id).store
-            },
+            }
             ExpressionStoreOwnerId::Signature(ModuleDefinitionId::Struct(id)) => {
                 &StructSignature::of(db, id).store
-            },
+            }
             ExpressionStoreOwnerId::Signature(ModuleDefinitionId::TypeAlias(id)) => {
                 &TypeAliasSignature::of(db, id).store
-            },
+            }
             ExpressionStoreOwnerId::Signature(ModuleDefinitionId::GlobalAssertStatement(id)) => {
                 &AssertStatementSignature::of(db, id).store
-            },
+            }
             ExpressionStoreOwnerId::Body(definition) => &Body::of(db, definition).store,
         }
     }
@@ -134,35 +133,35 @@ impl ExpressionStore {
             ExpressionStoreOwnerId::Signature(ModuleDefinitionId::Function(id)) => {
                 let (data, source_map) = FunctionSignature::with_source_map(db, id);
                 (&data.store, source_map)
-            },
+            }
             ExpressionStoreOwnerId::Signature(ModuleDefinitionId::GlobalVariable(id)) => {
                 let (data, source_map) = VariableSignature::with_source_map(db, id);
                 (&data.store, source_map)
-            },
+            }
             ExpressionStoreOwnerId::Signature(ModuleDefinitionId::GlobalConstant(id)) => {
                 let (data, source_map) = ConstantSignature::with_source_map(db, id);
                 (&data.store, source_map)
-            },
+            }
             ExpressionStoreOwnerId::Signature(ModuleDefinitionId::Override(id)) => {
                 let (data, source_map) = OverrideSignature::with_source_map(db, id);
                 (&data.store, source_map)
-            },
+            }
             ExpressionStoreOwnerId::Signature(ModuleDefinitionId::Struct(id)) => {
                 let (data, source_map) = StructSignature::with_source_map(db, id);
                 (&data.store, source_map)
-            },
+            }
             ExpressionStoreOwnerId::Signature(ModuleDefinitionId::TypeAlias(id)) => {
                 let (data, source_map) = TypeAliasSignature::with_source_map(db, id);
                 (&data.store, source_map)
-            },
+            }
             ExpressionStoreOwnerId::Signature(ModuleDefinitionId::GlobalAssertStatement(id)) => {
                 let (data, source_map) = AssertStatementSignature::with_source_map(db, id);
                 (&data.store, source_map)
-            },
+            }
             ExpressionStoreOwnerId::Body(definition) => {
                 let (body, source_map) = Body::with_source_map(db, definition);
                 (&body.store, source_map.expression_source_map())
-            },
+            }
         }
     }
 }
@@ -185,10 +184,7 @@ pub struct ExpressionSourceMap {
 }
 
 impl PartialEq for ExpressionSourceMap {
-    fn eq(
-        &self,
-        other: &Self,
-    ) -> bool {
+    fn eq(&self, other: &Self) -> bool {
         // we only need to compare one of the two mappings
         // as the other is a reverse mapping and thus will compare
         // the same as normal mapping
@@ -215,6 +211,8 @@ pub struct ExpressionStoreBuilder {
     exprs: Arena<Expression>,
     types: Arena<TypeSpecifier>,
     idents: Arena<IdentExpression>,
+    attributes: Arena<Attribute>,
+
     store_source: ExpressionStoreSource,
 
     expression_map: FxHashMap<AstPointer<ast::Expression>, ExpressionId>,
@@ -272,6 +270,7 @@ impl ExpressionStoreBuilder {
             mut exprs,
             mut types,
             mut idents,
+            mut attributes,
             store_source,
             mut expression_map,
             mut expression_map_back,
@@ -284,6 +283,7 @@ impl ExpressionStoreBuilder {
         exprs.shrink_to_fit();
         types.shrink_to_fit();
         idents.shrink_to_fit();
+        attributes.shrink_to_fit();
         expression_map.shrink_to_fit();
         expression_map_back.shrink_to_fit();
         type_map.shrink_to_fit();
@@ -296,6 +296,7 @@ impl ExpressionStoreBuilder {
                 exprs,
                 types,
                 idents,
+                attributes,
                 store_source,
             },
             ExpressionSourceMap {
@@ -313,10 +314,7 @@ impl ExpressionStoreBuilder {
 
 impl ExpressionSourceMap {
     #[must_use]
-    pub fn lookup_expression(
-        &self,
-        source: &AstPointer<ast::Expression>,
-    ) -> Option<ExpressionId> {
+    pub fn lookup_expression(&self, source: &AstPointer<ast::Expression>) -> Option<ExpressionId> {
         self.expression_map.get(source).copied()
     }
 

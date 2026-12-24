@@ -76,9 +76,10 @@ fn field_types(
 
     let mut result = InferenceResult::new(TypeKind::Error.intern(db));
     let inference = ExpressionInferenceContext::new(db, file_id, &data.store);
-
+    inference.infer_attributes(data.attributes, &resolver, &mut result);
     let mut map = ArenaMap::default();
     for (index, field) in data.fields.iter() {
+        inference.infer_attributes(field.attributes, &resolver, &mut result);
         let r#type = inference.lower_type(field.r#type, &resolver, &mut result);
         map.insert(index, r#type);
     }
@@ -117,7 +118,7 @@ fn function_type(
     let inference = ExpressionInferenceContext::new(db, file_id, &data.store);
     let return_type = data
         .return_type
-        .map(|type_reference| inference.lower_type(type_reference, &resolver, &mut result));
+        .map(|(_, type_reference)| inference.lower_type(type_reference, &resolver, &mut result));
 
     let parameters = data
         .parameters

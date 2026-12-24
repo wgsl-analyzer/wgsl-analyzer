@@ -1,7 +1,9 @@
-use std::iter;
+use std::{iter, ops::Deref, range::Range};
 
 use base_db::{Lookup as _, SourceDatabase};
 use either::Either;
+use la_arena::{Arena, Idx, IdxRange};
+use std::ops::Index;
 use syntax::{
     HasAttributes,
     ast::{self, AttributeKind},
@@ -21,150 +23,49 @@ use crate::{
 // TODO: Properly model the attributes (not all of them have expressions)
 // https://github.com/wgsl-analyzer/wgsl-analyzer/issues/614
 // For example, `@builtin(position)`, `@compute`
-#[derive(PartialEq, Eq, Clone, Debug)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Attribute {
     pub name: Name,
-    pub parameters: Vec<ExpressionId>,
+    pub parameters: Box<[ExpressionId]>,
 }
 
-// For example, @group(0) @location(0)
-#[derive(PartialEq, Eq, Debug)]
-pub struct AttributeList {
-    pub attributes: Vec<Attribute>,
-    pub store: Arc<ExpressionStore>,
-}
+pub type AttributeId = Idx<Attribute>;
+/// Points at a list of attributes for an item (e.g., function, struct, compound statement).
+///
+/// Arenas do not allow for removing elements, so we can use a range.
+/// Wrapper type, until `la_arena` updates to new range types, see: <https://github.com/rust-lang/rust-analyzer/issues/23895>.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct AttributeList(Range<AttributeId>);
 
 impl AttributeList {
     #[must_use]
-    pub fn has(
-        &self,
-        name: &str,
-    ) -> bool {
-        self.attributes
-            .iter()
-            .any(|attribute| attribute.name.as_str() == name)
+    pub const fn new(
+        start: AttributeId,
+        end: AttributeId,
+    ) -> Self {
+        Self(Range { start, end })
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = AttributeId> {
+        IdxRange::from(*self)
     }
 }
 
-impl AttributeList {
-    pub fn from_src<T: HasAttributes>(
-        db: &dyn SourceDatabase,
-        source: &InFile<T>,
-    ) -> (Self, ExpressionSourceMap) {
-        let mut collector =
-            ExprCollector::new(db, source.file_id, ExpressionStoreSource::Signature);
-        let attributes = if let Some(attributes) = source.value.attributes() {
-            attributes
-                .map(|attribute| Attribute {
-                    name: attribute
-                        .name()
-                        .map_or_else(Name::missing, |attribute| Name::from(attribute.text())),
-                    parameters: get_attribute_parameters(&mut collector, &attribute),
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
-        let (store, source_map) = collector.finish();
-        (
-            Self {
-                attributes,
-                store: Arc::new(store),
-            },
-            source_map,
-        )
-    }
-
-    #[must_use]
-    pub fn empty() -> (Self, ExpressionSourceMap) {
-        (
-            Self {
-                attributes: Vec::new(),
-                store: Arc::new(ExpressionStore::default()),
-            },
-            ExpressionSourceMap::default(),
-        )
+impl From<IdxRange<Attribute>> for AttributeList {
+    fn from(range: IdxRange<Attribute>) -> Self {
+        Self::new(range.start(), range.end())
     }
 }
 
-#[expect(clippy::min_ident_chars, reason = "function.tar.gz")]
-fn get_attribute_parameters(
-    collector: &mut ExprCollector<'_>,
-    attribute: &ast::Attribute,
-) -> Vec<la_arena::Idx<crate::expression::Expression>> {
-    match attribute.kind() {
-        // their arguments are not expressions
-        AttributeKind::Diagnostic | AttributeKind::Builtin | AttributeKind::Interpolate => {
-            Vec::new()
-        },
-        AttributeKind::Align
-        | AttributeKind::Binding
-        | AttributeKind::BlendSrc
-        | AttributeKind::Const
-        | AttributeKind::Group
-        | AttributeKind::Id
-        | AttributeKind::Invariant
-        | AttributeKind::Location
-        | AttributeKind::MustUse
-        | AttributeKind::Size
-        | AttributeKind::SubgroupSize
-        | AttributeKind::WorkgroupSize
-        | AttributeKind::Entrypoint(_)
-        | AttributeKind::Conditional(_)
-        | AttributeKind::Other => attribute
-            .arguments()
-            .map(|p| p.arguments().map(|e| collector.collect_expression(e)))
-            .map_or_else(|| Either::Left(iter::empty()), Either::Right)
-            .collect(),
+impl From<AttributeList> for IdxRange<Attribute> {
+    fn from(list: AttributeList) -> Self {
+        Self::new(list.0.into())
     }
 }
 
-#[derive(PartialEq, Eq, Hash, Clone, Debug, salsa::Supertype)]
-pub enum AttributeDefId {
-    Struct(StructId),
-    // Field(FieldId),
-    Function(FunctionId),
-    GlobalVariable(GlobalVariableId),
-}
-
-#[derive(PartialEq, Eq, Debug)]
-pub struct AttributesWithOwner {
-    pub attribute_list: AttributeList,
-    pub owner: AttributeDefId,
-}
-#[expect(
-    clippy::drop_non_drop,
-    reason = "Clippy has a false positive for the salsa::tracked macro, see: https://github.com/rust-lang/rust-clippy/issues/16753"
-)]
-#[salsa::tracked]
-impl AttributesWithOwner {
-    #[salsa::tracked(returns(deref))]
-    pub fn of(
-        db: &dyn SourceDatabase,
-        definition: AttributeDefId,
-    ) -> Arc<Self> {
-        Self::with_source_map(db, definition).0.clone()
-    }
-
-    #[salsa::tracked(returns(ref))]
-    pub fn with_source_map(
-        db: &dyn SourceDatabase,
-        definition: AttributeDefId,
-    ) -> (Arc<Self>, Arc<ExpressionSourceMap>) {
-        let (attributes, source_map) = match definition {
-            AttributeDefId::Struct(id) => AttributeList::from_src(db, &id.lookup(db).source(db)),
-            AttributeDefId::Function(id) => AttributeList::from_src(db, &id.lookup(db).source(db)),
-            AttributeDefId::GlobalVariable(id) => {
-                AttributeList::from_src(db, &id.lookup(db).source(db))
-            },
-        };
-
-        (
-            Arc::new(Self {
-                attribute_list: attributes,
-                owner: definition,
-            }),
-            Arc::new(source_map),
-        )
+impl Default for AttributeList {
+    fn default() -> Self {
+        let zero = Idx::<Attribute>::from_raw(la_arena::RawIdx::from_u32(0));
+        Self::new(zero, zero)
     }
 }

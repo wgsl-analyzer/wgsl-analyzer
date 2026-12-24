@@ -440,7 +440,7 @@ ast_enum! {
 }
 
 impl HasAttributes for Item {
-    fn attributes(&self) -> Option<AstChildren<Attribute>> {
+    fn attributes(&self) -> Option<AttributeList> {
         match self {
             Self::ImportStatement(item) => item.attributes(),
             Self::FunctionDeclaration(item) => item.attributes(),
@@ -537,14 +537,9 @@ ast_node! {
 
 ast_node! {
     ReturnType:
+    attributes: Option<AttributeList>;
     arrow_token: Option<SyntaxToken Arrow>;
     r#type: Option<TypeSpecifier>;
-}
-
-impl HasAttributes for ReturnType {
-    fn attributes(&self) -> Option<AstChildren<self::Attribute>> {
-        inner_attributes(self)
-    }
 }
 
 ast_node! {
@@ -760,13 +755,6 @@ impl Attribute {
     pub fn is_conditional_compilation(&self) -> bool {
         matches!(self.kind(), AttributeKind::Conditional(_))
     }
-}
-
-fn inner_attributes<T: AstNode>(node: &T) -> Option<AstChildren<Attribute>> {
-    if let Some(attr_list) = crate::support::child::<AttributeList>(node.syntax()) {
-        return Some(attr_list.attributes());
-    }
-    None
 }
 
 ast_node! {
