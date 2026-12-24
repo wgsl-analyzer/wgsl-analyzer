@@ -38,14 +38,19 @@ fn function_infer(
     let resolver = Resolver::new(db, id.lookup(db).file_id);
     let signature = FunctionSignature::of(db, id);
     let inference = ExpressionInferenceContext::new(db, resolver.file_id(), &signature.store);
+    inference.infer_attributes(signature.attributes, &resolver, &mut result);
     let parameters = signature
         .parameters
         .iter()
-        .map(|(_, parameter)| inference.lower_type(parameter.r#type, &resolver, &mut result))
+        .map(|(_, parameter)| {
+            inference.infer_attributes(parameter.attributes, &resolver, &mut result);
+            inference.lower_type(parameter.r#type, &resolver, &mut result)
+        })
         .collect();
-    let r#type = signature
-        .return_type
-        .map(|type_ref| inference.lower_type(type_ref, &resolver, &mut result));
+    let r#type = signature.return_type.map(|(attributes, type_ref)| {
+        inference.infer_attributes(attributes, &resolver, &mut result);
+        inference.lower_type(type_ref, &resolver, &mut result)
+    });
 
     FunctionInference {
         inference: result,

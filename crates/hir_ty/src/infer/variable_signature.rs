@@ -43,6 +43,7 @@ fn variable_infer(
     let resolver = Resolver::new(db, id.lookup(db).file_id);
     let signature = VariableSignature::of(db, id);
     let inference = ExpressionInferenceContext::new(db, resolver.file_id(), &signature.store);
+    inference.infer_attributes(signature.attributes, &resolver, &mut result);
     let (address_space, access_mode) = infer_variable_template(
         &signature.template_parameters,
         &inference,

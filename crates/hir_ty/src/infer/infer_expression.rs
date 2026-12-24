@@ -2,6 +2,7 @@ use std::num::NonZeroU32;
 
 use base_db::{EditionedFileId, Intern as _, Lookup as _};
 use hir_def::{
+    attributes::AttributeList,
     body::BindingId,
     db::{GlobalConstantId, GlobalVariableId, OverrideId, StructId},
     expression::{BinaryOperation, Expression, ExpressionId, UnaryOperator},
@@ -1192,6 +1193,20 @@ impl<'db> ExpressionInferenceContext<'db> {
             self.error_type()
         } else {
             r#type
+        }
+    }
+
+    pub fn infer_attributes(
+        &self,
+        attributes: AttributeList,
+        resolver: &Resolver<'_>,
+        result: &mut InferenceResult,
+    ) {
+        for attribute_id in attributes.iter() {
+            let attribute = &self.store[attribute_id];
+            for expression in &attribute.parameters {
+                self.infer_expression(*expression, resolver, result);
+            }
         }
     }
 

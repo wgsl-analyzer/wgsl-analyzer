@@ -406,7 +406,6 @@ impl<'db> InferenceContext<'db> {
         let ModuleDefinitionId::Function(function) = self.owner else {
             return self.resolver.clone();
         };
-
         let expression_scopes = ExprScopes::of(self.db, DefinitionWithBodyId::Function(function));
 
         if let Some(scope_id) = expression_scopes.scope_for_statement(statement) {
@@ -430,7 +429,16 @@ impl<'db> InferenceContext<'db> {
         let inference = ExpressionInferenceContext::new(self.db, resolver.file_id(), &body.store);
 
         match &body.statements[statement] {
-            Statement::Compound { statements } | Statement::ConditionalCompound { statements } => {
+            Statement::Compound {
+                attributes,
+                statements,
+            } => {
+                inference.infer_attributes(*attributes, &resolver, &mut self.result);
+                for statement in statements {
+                    self.infer_statement(*statement, body, return_type);
+                }
+            },
+            Statement::ConditionalCompound { statements } => {
                 for statement in statements {
                     self.infer_statement(*statement, body, return_type);
                 }
@@ -648,10 +656,12 @@ impl<'db> InferenceContext<'db> {
                 }
             },
             Statement::If {
+                attributes,
                 condition,
                 then_block,
                 else_block,
             } => {
+                inference.infer_attributes(*attributes, &resolver, &mut self.result);
                 self.infer_statement(*then_block, body, return_type);
                 if let Some(else_block) = else_block {
                     self.infer_statement(*else_block, body, return_type);
@@ -663,7 +673,12 @@ impl<'db> InferenceContext<'db> {
                     &mut self.result,
                 );
             },
-            Statement::While { condition, block } => {
+            Statement::While {
+                attributes,
+                condition,
+                block,
+            } => {
+                inference.infer_attributes(*attributes, &resolver, &mut self.result);
                 self.infer_statement(*block, body, return_type);
                 inference.infer_expression_expect(
                     *condition,
@@ -673,9 +688,11 @@ impl<'db> InferenceContext<'db> {
                 );
             },
             Statement::Switch {
+                attributes,
                 expression,
                 case_blocks,
             } => {
+                inference.infer_attributes(*attributes, &resolver, &mut self.result);
                 let selector_type = inference
                     .infer_expression(*expression, &resolver, &mut self.result)
                     .loaded(self.db)
@@ -714,11 +731,13 @@ impl<'db> InferenceContext<'db> {
                 }
             },
             Statement::For {
+                attributes,
                 initializer,
                 condition,
                 continuing_part,
                 block,
             } => {
+                inference.infer_attributes(*attributes, &resolver, &mut self.result);
                 if let Some(init) = initializer {
                     self.infer_statement(*init, body, return_type);
                 }
@@ -740,8 +759,9 @@ impl<'db> InferenceContext<'db> {
 
                 self.infer_statement(*block, body, return_type);
             },
-            Statement::Loop { body: loop_body } => {
-                self.infer_statement(*loop_body, body, return_type);
+            Statement::Loop { attributes, block } => {
+                inference.infer_attributes(*attributes, &resolver, &mut self.result);
+                self.infer_statement(*block, body, return_type);
             },
             Statement::Assert { expression } => {
                 inference.infer_expression_expect(

@@ -33,7 +33,12 @@ fn override_infer(
     id: OverrideId,
 ) -> OverrideInference {
     let signature_inference = override_signature_infer_query(db, id);
-    let result = signature_inference.inference.clone();
+    let mut result = signature_inference.inference.clone();
+
+    let resolver = Resolver::new(db, id.lookup(db).file_id);
+    let signature = OverrideSignature::of(db, id);
+    let inference = ExpressionInferenceContext::new(db, resolver.file_id(), &signature.store);
+    inference.infer_attributes(signature.attributes, &resolver, &mut result);
 
     // Some signatures are missing a return type. Infer it with the body.
     let return_type = if let Some(r#type) = signature_inference.return_type {

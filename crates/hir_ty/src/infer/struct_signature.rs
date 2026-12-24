@@ -38,8 +38,10 @@ fn struct_infer(
     let resolver = Resolver::new(db, id.lookup(db).file_id);
     let signature = StructSignature::of(db, id);
     let inference = ExpressionInferenceContext::new(db, resolver.file_id(), &signature.store);
+    inference.infer_attributes(signature.attributes, &resolver, &mut result);
     let mut fields = ArenaMap::default();
     for (index, field) in signature.fields.iter() {
+        inference.infer_attributes(field.attributes, &resolver, &mut result);
         let r#type = inference.lower_type(field.r#type, &resolver, &mut result);
         fields.insert(index, r#type);
     }
