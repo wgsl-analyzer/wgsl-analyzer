@@ -7,8 +7,10 @@ use rustc_hash::FxHashMap;
 
 use super::{BindingId, Body};
 use crate::{
+    attributes::AttributeList,
     db::DefinitionWithBodyId,
     expression::{ExpressionId, Statement, StatementId, SwitchCaseSelector},
+    expression_store::ExpressionStore,
     item_tree::Name,
 };
 
@@ -218,7 +220,10 @@ fn compute_statement_scopes(
     let statement = &body.statements[statement_id];
 
     match statement {
-        Statement::Compound { statements } => {
+        Statement::Compound {
+            attributes: _,
+            statements,
+        } => {
             let new_scope = scopes.new_block_scope(scope);
             scopes.set_scope_statement(statement_id, new_scope);
             scope = compute_compound_statement_scopes(statements, body, scopes, new_scope);
@@ -273,11 +278,13 @@ fn compute_statement_scopes(
             compute_expression_scopes(*expression, body, scopes, scope);
         },
         Statement::If {
+            attributes,
             condition,
             block,
             else_if_blocks,
             else_block,
         } => {
+            compute_attribute_scopes(*attributes, body, scopes, scope);
             compute_expression_scopes(*condition, body, scopes, scope);
             compute_statement_scopes(*block, body, scopes, scope);
             for else_if_block in else_if_blocks {
@@ -288,9 +295,11 @@ fn compute_statement_scopes(
             }
         },
         Statement::Switch {
+            attributes,
             expression,
             case_blocks,
         } => {
+            compute_attribute_scopes(*attributes, body, scopes, scope);
             compute_expression_scopes(*expression, body, scopes, scope);
 
             for (selectors, case) in case_blocks {
@@ -305,11 +314,13 @@ fn compute_statement_scopes(
             }
         },
         Statement::For {
+            attributes,
             initializer,
             condition,
             continuing_part,
             block,
         } => {
+            compute_attribute_scopes(*attributes, body, scopes, scope);
             let mut new_scope = scope;
             if let Some(init) = initializer {
                 new_scope = compute_statement_scopes(*init, body, scopes, new_scope);
@@ -323,8 +334,17 @@ fn compute_statement_scopes(
             }
             compute_statement_scopes(*block, body, scopes, new_scope);
         },
-        Statement::While { condition, block } => {
+        Statement::While {
+            attributes,
+            condition,
+            block,
+        } => {
+            compute_attribute_scopes(*attributes, body, scopes, scope);
             compute_expression_scopes(*condition, body, scopes, scope);
+            compute_statement_scopes(*block, body, scopes, scope);
+        },
+        Statement::Loop { attributes, block } => {
+            compute_attribute_scopes(*attributes, body, scopes, scope);
             compute_statement_scopes(*block, body, scopes, scope);
         },
         Statement::Return { expression } => {
@@ -336,21 +356,37 @@ fn compute_statement_scopes(
             compute_expression_scopes(*condition, body, scopes, scope);
         },
         Statement::Missing | Statement::Discard | Statement::Break | Statement::Continue => {},
-        Statement::Continuing { block } | Statement::Loop { body: block } => {
+        Statement::Continuing { block } => {
             compute_statement_scopes(*block, body, scopes, scope);
         },
     }
     scope
 }
 
+fn compute_attribute_scopes(
+    attributes: AttributeList,
+    store: &ExpressionStore,
+    scopes: &mut ExprScopes,
+    scope: ScopeId,
+) {
+    for attribute_id in attributes.iter() {
+        for expression in &store[attribute_id].parameters {
+            scopes.set_scope_expression(*expression, scope);
+            store[*expression].walk_child_expressions(|child| {
+                compute_expression_scopes(child, store, scopes, scope);
+            });
+        }
+    }
+}
+
 fn compute_expression_scopes(
     expression: ExpressionId,
-    body: &Body,
+    store: &ExpressionStore,
     scopes: &mut ExprScopes,
     scope: ScopeId,
 ) {
     scopes.set_scope_expression(expression, scope);
-    body.store[expression].walk_child_expressions(|child| {
-        compute_expression_scopes(child, body, scopes, scope);
+    store[expression].walk_child_expressions(|child| {
+        compute_expression_scopes(child, store, scopes, scope);
     });
 }

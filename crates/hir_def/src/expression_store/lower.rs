@@ -1,13 +1,14 @@
 use base_db::{EditionedFileId, SourceDatabase};
 use la_arena::Arena;
 use syntax::{
-    AstNode as _, ExtensionsConfig, HasName as _, HasTemplateParameters as _, ast,
-    pointer::AstPointer,
+    AstNode as _, ExtensionsConfig, HasAttributes as _, HasName as _, HasTemplateParameters as _,
+    ast, pointer::AstPointer,
 };
 use triomphe::Arc;
 
 use crate::{
     InFile,
+    attributes::{self, Attribute, AttributeId, AttributeList},
     expression::{Expression, ExpressionId, Literal},
     expression_store::{
         ExpressionSourceMap, ExpressionStoreBuilder, ExpressionStoreDiagnostic,
@@ -241,13 +242,78 @@ impl ExprCollector<'_> {
     pub fn collect_template_parameters(
         &mut self,
         template_parameters: Option<ast::TemplateList>,
-    ) -> Vec<ExpressionId> {
-        template_parameters.map_or_else(Vec::new, |template_parameters| {
+    ) -> Box<[ExpressionId]> {
+        if let Some(template_parameters) = template_parameters {
             template_parameters
                 .parameters()
                 .map(|expression| self.collect_expression(expression))
                 .collect()
-        })
+        } else {
+            Box::new([])
+        }
+    }
+
+    pub fn collect_attributes_opt(
+        &mut self,
+        attributes: Option<ast::AttributeList>,
+    ) -> AttributeList {
+        if let Some(attributes) = attributes {
+            self.collect_attributes(&attributes)
+        } else {
+            AttributeList::default()
+        }
+    }
+
+    pub fn collect_attributes(
+        &mut self,
+        attributes: &ast::AttributeList,
+    ) -> AttributeList {
+        let attributes = attributes
+            .attributes()
+            .map(|attribute| self.collect_attribute(&attribute))
+            .collect::<Vec<_>>();
+        self.alloc_attributes(attributes)
+    }
+
+    fn collect_attribute(
+        &mut self,
+        attribute: &ast::Attribute,
+    ) -> Attribute {
+        let name = attribute
+            .name()
+            .map_or_else(Name::missing, |attribute| Name::from(attribute.text()));
+
+        let parameters: Box<[_]> = match attribute.kind() {
+            // TODO: Hmmmm their arguments are not expressions
+            ast::AttributeKind::Diagnostic
+            | ast::AttributeKind::Builtin
+            | ast::AttributeKind::Interpolate => Box::new([]),
+            ast::AttributeKind::Align
+            | ast::AttributeKind::Binding
+            | ast::AttributeKind::BlendSrc
+            | ast::AttributeKind::Const
+            | ast::AttributeKind::Group
+            | ast::AttributeKind::Id
+            | ast::AttributeKind::Invariant
+            | ast::AttributeKind::Location
+            | ast::AttributeKind::MustUse
+            | ast::AttributeKind::Size
+            | ast::AttributeKind::SubgroupSize
+            | ast::AttributeKind::WorkgroupSize
+            | ast::AttributeKind::Entrypoint(_)
+            | ast::AttributeKind::Conditional(_)
+            | ast::AttributeKind::Other => {
+                if let Some(arguments) = attribute.arguments() {
+                    arguments
+                        .arguments()
+                        .map(|argument| self.collect_expression(argument))
+                        .collect()
+                } else {
+                    Box::new([])
+                }
+            },
+        };
+        Attribute { name, parameters }
     }
 
     pub fn collect_function_param_list(
@@ -257,9 +323,14 @@ impl ExprCollector<'_> {
         function_param_list
             .parameters()
             .map(|parameter| {
-                let r#type = self.collect_type_specifier_opt(parameter.r#type());
+                let attributes = self.collect_attributes_opt(parameter.attributes());
                 let name = parameter.name().map_or_else(Name::missing, Name::from);
-                ParamData { name, r#type }
+                let r#type = self.collect_type_specifier_opt(parameter.r#type());
+                ParamData {
+                    attributes,
+                    name,
+                    r#type,
+                }
             })
             .collect()
     }
@@ -282,6 +353,13 @@ impl ExprCollector<'_> {
         let id = self.make_type_specifier(type_specifier, Ok(source.clone()));
         self.store.type_map.insert(source, id);
         id
+    }
+
+    fn alloc_attributes<II: IntoIterator<Item = Attribute>>(
+        &mut self,
+        attributes: II,
+    ) -> AttributeList {
+        AttributeList::from(self.store.attributes.alloc_many(attributes))
     }
 
     fn make_expression(
@@ -312,7 +390,7 @@ impl ExprCollector<'_> {
         self.make_type_specifier(
             TypeSpecifier {
                 path: Path::missing(),
-                template_parameters: vec![],
+                template_parameters: Box::new([]),
             },
             Err(SyntheticSyntax),
         )
@@ -358,20 +436,22 @@ pub(crate) fn lower_function(
     let name = as_name_opt(function.value.name());
 
     let mut collector = ExprCollector::new(db, function.file_id, ExpressionStoreSource::Signature);
+    let attributes = collector.collect_attributes_opt(function.value.attributes());
     let parameters = function
         .value
         .parameter_list()
         .map_or_else(Arena::new, |parameters| {
             collector.collect_function_param_list(&parameters)
         });
-    let return_type = function
-        .value
-        .return_type()
-        .and_then(|r#type| r#type.r#type())
-        .map(|r#type| collector.collect_type_specifier(&r#type));
+    let return_type = function.value.return_type().and_then(|return_type| {
+        let attributes = collector.collect_attributes_opt(return_type.attributes());
+        let r#type = collector.collect_type_specifier(&return_type.r#type()?);
+        Some((attributes, r#type))
+    });
 
     let (store, source_map) = collector.finish();
     let specifier = FunctionSignature {
+        attributes,
         name,
         store: Arc::new(store),
         parameters,
@@ -391,9 +471,11 @@ pub(crate) fn lower_struct(
         struct_declaration.file_id,
         ExpressionStoreSource::Signature,
     );
+    let attributes = collector.collect_attributes_opt(struct_declaration.value.attributes());
     let mut fields = Arena::new();
     if let Some(body) = struct_declaration.value.body() {
         fields.alloc_many(body.fields().map(|field| FieldData {
+            attributes: collector.collect_attributes_opt(field.attributes()),
             name: as_name_opt(field.name()),
             r#type: collector.collect_type_specifier_opt(field.r#type()),
         }));
@@ -401,6 +483,7 @@ pub(crate) fn lower_struct(
 
     let (store, source_map) = collector.finish();
     let specifier = StructSignature {
+        attributes,
         name,
         store: Arc::new(store),
         fields,
@@ -438,6 +521,7 @@ pub(crate) fn lower_variable(
         global_variable.file_id,
         ExpressionStoreSource::Signature,
     );
+    let attributes = collector.collect_attributes_opt(global_variable.value.attributes());
     let r#type = global_variable
         .value
         .r#type()
@@ -455,6 +539,7 @@ pub(crate) fn lower_variable(
 
     let (store, source_map) = collector.finish();
     let specifier = VariableSignature {
+        attributes,
         name,
         store: Arc::new(store),
         r#type,
@@ -516,6 +601,7 @@ pub(crate) fn lower_override(
         global_override.file_id,
         ExpressionStoreSource::Signature,
     );
+    let attributes = collector.collect_attributes_opt(global_override.value.attributes());
     let r#type = global_override
         .value
         .r#type()
@@ -523,6 +609,7 @@ pub(crate) fn lower_override(
 
     let (store, source_map) = collector.finish();
     let specifier = OverrideSignature {
+        attributes,
         name,
         store: Arc::new(store),
         r#type,

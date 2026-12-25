@@ -6,6 +6,7 @@ use syntax::{
 
 use super::{Binding, BindingId, Body, BodySourceMap, SyntheticSyntax};
 use crate::{
+    attributes::{self, Attribute, AttributeId, AttributeList},
     expression::{ExpressionId, Statement, StatementId, SwitchCaseSelector},
     expression_store::{ExpressionStoreSource, lower::ExprCollector},
     item_tree::Name,
@@ -191,13 +192,15 @@ impl Collector<'_> {
         &mut self,
         compound_statement: &ast::CompoundStatement,
     ) -> StatementId {
+        let attributes = self.collect_attributes_opt(compound_statement.attributes());
         let statements = compound_statement
             .statements()
             .filter_map(|statement| self.collect_statement(&statement))
             .collect();
-        self.body
-            .statements
-            .alloc(Statement::Compound { statements })
+        self.body.statements.alloc(Statement::Compound {
+            attributes,
+            statements,
+        })
     }
 
     fn collect_conditional_compound_statement(
@@ -231,14 +234,14 @@ impl Collector<'_> {
                     .r#type()
                     .map(|type_specifier| self.expressions.collect_type_specifier(&type_specifier));
 
-                let template_parameters =
+                let template_parameters: Box<[_]> =
                     if let Some(template_parameters) = variable_statement.template_parameters() {
                         template_parameters
                             .parameters()
                             .map(|expression| self.collect_expression(expression))
                             .collect()
                     } else {
-                        Vec::new()
+                        Box::new([])
                     };
 
                 Statement::Variable {
@@ -281,7 +284,9 @@ impl Collector<'_> {
             },
             ast::Statement::CompoundStatement(compound_statement) => {
                 if let Some(mut attributes) = statement.attributes()
-                    && attributes.any(|attribute| attribute.is_conditional_compilation())
+                    && attributes
+                        .attributes()
+                        .any(|attribute| attribute.is_conditional_compilation())
                 {
                     return Some(self.collect_conditional_compound_statement(compound_statement));
                 }
@@ -324,6 +329,7 @@ impl Collector<'_> {
                 }
             },
             ast::Statement::IfStatement(if_statement) => {
+                let attributes = self.collect_attributes_opt(if_statement.attributes());
                 let condition = self.collect_expression_opt(
                     if_statement
                         .if_block()
@@ -342,6 +348,7 @@ impl Collector<'_> {
                     .else_block()
                     .map(|block| self.collect_compound_statement_opt(block.block()));
                 Statement::If {
+                    attributes,
                     condition,
                     block,
                     else_if_blocks,
@@ -349,14 +356,15 @@ impl Collector<'_> {
                 }
             },
             ast::Statement::SwitchStatement(statement) => {
+                let attributes = self.collect_attributes_opt(statement.attributes());
                 let expression = self.collect_expression_opt(statement.expression());
 
-                let case_blocks = match statement.block() {
+                let case_blocks: Box<[_]> = match statement.block() {
                     Some(block) => block
                         .cases()
                         .map(|case| {
-                            let selectors = case.selectors().map_or_else(Vec::new, |selectors| {
-                                selectors
+                            let selectors: Box<[_]> = match case.selectors() {
+                                Some(selectors) => selectors
                                     .exprs()
                                     .map(|expression| match expression {
                                         ast::SwitchCaseSelector::Expression(expression) => {
@@ -368,21 +376,24 @@ impl Collector<'_> {
                                             SwitchCaseSelector::Default
                                         },
                                     })
-                                    .collect()
-                            });
+                                    .collect(),
+                                None => Box::new([]),
+                            };
                             let block = self.collect_compound_statement_opt(case.block());
                             (selectors, block)
                         })
                         .collect(),
-                    None => Vec::default(),
+                    None => Box::new([]),
                 };
 
                 Statement::Switch {
+                    attributes,
                     expression,
                     case_blocks,
                 }
             },
             ast::Statement::ForStatement(for_statement) => {
+                let attributes = self.collect_attributes_opt(for_statement.attributes());
                 let initializer = for_statement
                     .initializer()
                     .and_then(|initializer| self.collect_statement(&initializer));
@@ -396,6 +407,7 @@ impl Collector<'_> {
                 let block = self.collect_compound_statement_opt(for_statement.block());
 
                 Statement::For {
+                    attributes,
                     initializer,
                     condition,
                     continuing_part,
@@ -403,9 +415,14 @@ impl Collector<'_> {
                 }
             },
             ast::Statement::WhileStatement(while_statement) => {
+                let attributes = self.collect_attributes_opt(while_statement.attributes());
                 let condition = self.collect_expression_opt(while_statement.condition());
                 let block = self.collect_compound_statement_opt(while_statement.block());
-                Statement::While { condition, block }
+                Statement::While {
+                    attributes,
+                    condition,
+                    block,
+                }
             },
             ast::Statement::AssertStatement(assert_statement) => Statement::Assert {
                 expression: self.collect_expression_opt(assert_statement.expression()),
@@ -429,8 +446,12 @@ impl Collector<'_> {
                 Statement::FunctionCall { expression }
             },
             ast::Statement::LoopStatement(statement) => {
+                let attributes = self.collect_attributes_opt(statement.attributes());
                 let body = self.collect_compound_statement_opt(statement.block());
-                Statement::Loop { body }
+                Statement::Loop {
+                    attributes,
+                    block: body,
+                }
             },
         };
 
@@ -450,6 +471,13 @@ impl Collector<'_> {
         expression: Option<ast::Expression>,
     ) -> ExpressionId {
         self.expressions.collect_expression_opt(expression)
+    }
+
+    fn collect_attributes_opt(
+        &mut self,
+        attributes: Option<ast::AttributeList>,
+    ) -> AttributeList {
+        self.expressions.collect_attributes_opt(attributes)
     }
 
     fn allocate_statement(

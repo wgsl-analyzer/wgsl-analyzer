@@ -176,7 +176,7 @@ fn function_attribute() {
     let Item::FunctionDeclaration(func) = parsed.tree().items().next().unwrap() else {
         panic!("expected function");
     };
-    let diagnostic_attribute = func.attributes().unwrap().next().unwrap();
+    let diagnostic_attribute = func.attributes().unwrap().attributes().next().unwrap();
     assert_eq!(
         diagnostic_attribute
             .arguments()
@@ -199,7 +199,7 @@ fn other_attribute() {
     let Item::FunctionDeclaration(func) = parsed.tree().items().next().unwrap() else {
         panic!("expected function");
     };
-    let other_attribute = func.attributes().unwrap().next().unwrap();
+    let other_attribute = func.attributes().unwrap().attributes().next().unwrap();
     assert_eq!(other_attribute.name().unwrap().text(), "nonexistent");
     match other_attribute
         .arguments()
@@ -252,7 +252,7 @@ fn struct_translate_attribute() {
     let Item::StructDeclaration(r#struct) = parsed.tree().items().next().unwrap() else {
         panic!("expected struct")
     };
-    let if_attribute = r#struct.attributes().unwrap().next().unwrap();
+    let if_attribute = r#struct.attributes().unwrap().attributes().next().unwrap();
     assert_eq!(if_attribute.name().unwrap().text(), "if");
 }
 
@@ -268,7 +268,7 @@ fn assert_translate_attribute() {
     let Item::AssertStatement(assert) = parsed.tree().items().next().unwrap() else {
         panic!("expected assert statement")
     };
-    let if_attribute = assert.attributes().unwrap().next().unwrap();
+    let if_attribute = assert.attributes().unwrap().attributes().next().unwrap();
     assert_eq!(if_attribute.name().unwrap().text(), "if");
 }
 
@@ -285,7 +285,12 @@ fn diagnostic_translate_attribute() {
     else {
         panic!("expected diagnostic directive")
     };
-    let if_attribute = diagnostic.attributes().unwrap().next().unwrap();
+    let if_attribute = diagnostic
+        .attributes()
+        .unwrap()
+        .attributes()
+        .next()
+        .unwrap();
     assert_eq!(if_attribute.name().unwrap().text(), "if");
 }
 
@@ -301,7 +306,7 @@ fn type_translate_attribute() {
     let Item::TypeAliasDeclaration(enable) = parsed.tree().items().next().unwrap() else {
         panic!("expected type alias declaration")
     };
-    let if_attribute = enable.attributes().unwrap().next().unwrap();
+    let if_attribute = enable.attributes().unwrap().attributes().next().unwrap();
     assert_eq!(if_attribute.name().unwrap().text(), "if");
 }
 
