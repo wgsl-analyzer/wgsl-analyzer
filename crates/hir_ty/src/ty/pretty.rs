@@ -9,7 +9,7 @@ use super::{Type, TypeKind};
 use crate::{
     db::HirDatabase,
     function::FunctionDetails,
-    infer::{TypeExpectation, TypeExpectationInner},
+    infer::{TypeExpectation, TypeOrValueExpectation, ValueExpectation},
     ty::{ArraySize, ScalarType, TextureKind},
 };
 
@@ -23,53 +23,70 @@ pub enum TypeVerbosity {
 
 pub fn pretty_type_expectation(
     db: &dyn HirDatabase,
-    r#type: TypeExpectation,
+    expectation: TypeExpectation,
 ) -> String {
-    pretty_type_expectation_with_verbosity(db, r#type, TypeVerbosity::default())
+    pretty_type_expectation_with_verbosity(db, expectation, TypeVerbosity::default())
 }
 
 pub fn pretty_type_expectation_with_verbosity(
     db: &dyn HirDatabase,
-    r#type: TypeExpectation,
+    expectation: TypeExpectation,
     verbosity: TypeVerbosity,
 ) -> String {
     let mut str = String::new();
 
-    match r#type {
-        TypeExpectation::Type(r#type) => {
-            _ = write_type_expectation_inner(db, r#type, false, &mut str, verbosity);
+    match expectation {
+        TypeExpectation::Exact(r#type) => {
+            _ = write_type(db, r#type, &mut str, verbosity);
+        },
+        TypeExpectation::IntegerScalar => {
+            _ = write!(&mut str, "i32 or u32");
+            // ideally this would list all types, such as i64 if the wgpu_int64 extension is enabled
+            // see: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1691
+        },
+        TypeExpectation::IntegerIndex => {
+            _ = write!(&mut str, "i32 or u32");
         },
         TypeExpectation::Any => _ = write!(&mut str, "any"),
     }
     str
 }
 
-fn write_type_expectation_inner(
-    db: &dyn HirDatabase,
-    inner: TypeExpectationInner,
-    or_vec: bool,
-    buffer: &mut String,
-    verbosity: TypeVerbosity,
-) -> fmt::Result {
-    match inner {
-        TypeExpectationInner::Exact(r#type) => {
-            write_type(db, r#type, buffer, verbosity)?;
-            if or_vec {
-                write!(buffer, " or vecN<")?;
-                write_type(db, r#type, buffer, verbosity)?;
-                write!(buffer, ">")?;
-            }
-        },
-        TypeExpectationInner::IntegerScalar => {
-            write!(buffer, "i32 or u32")?;
-            // ideally this would list all types, such as i64 if the wgpu_int64 extension is enabled
-            // see: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1691
-        },
-        TypeExpectationInner::IntegerIndex => {
-            write!(buffer, "i32 or u32")?;
-        },
+pub fn pretty_value_expectation_with_verbosity(
+    _db: &dyn HirDatabase,
+    expectation: ValueExpectation,
+    _verbosity: TypeVerbosity,
+) -> String {
+    let mut str = String::new();
+
+    match expectation {
+        ValueExpectation::IntegerScalar => _ = write!(&mut str, "integer"),
     }
-    Ok(())
+    str
+}
+
+pub fn pretty_type_or_value_expectation(
+    db: &dyn HirDatabase,
+    expectation: TypeOrValueExpectation,
+) -> String {
+    pretty_type_or_value_expectation_with_verbosity(db, expectation, TypeVerbosity::default())
+}
+
+pub fn pretty_type_or_value_expectation_with_verbosity(
+    db: &dyn HirDatabase,
+    expectation: TypeOrValueExpectation,
+    verbosity: TypeVerbosity,
+) -> String {
+    match expectation {
+        TypeOrValueExpectation::Type(type_expectation) => {
+            pretty_type_expectation_with_verbosity(db, type_expectation, verbosity)
+        },
+        TypeOrValueExpectation::Enumerant(enumerant_kind) => enumerant_kind.to_string(),
+        TypeOrValueExpectation::Value(value_expectation) => {
+            pretty_value_expectation_with_verbosity(db, value_expectation, verbosity)
+        },
+        TypeOrValueExpectation::Any => "any".to_owned(),
+    }
 }
 
 pub fn pretty_type(

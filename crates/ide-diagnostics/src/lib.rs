@@ -634,6 +634,44 @@ pub fn semantic_diagnostics(
                         frange.range,
                     )
                 },
+                AnyDiagnostic::FunctionCallMissing { expression } => {
+                    let source = expression.value.to_node(&root);
+                    let frange = original_file_range(db, expression.file_id, source.syntax());
+                    Diagnostic::new(
+                        DiagnosticCode("39"),
+                        "function call is missing the `(arguments)`".to_owned(),
+                        frange.range,
+                    )
+                },
+                AnyDiagnostic::TemplateMismatch {
+                    expression,
+                    expected,
+                    actual,
+                } => {
+                    let source = expression.value.to_node(&root);
+                    let frange = original_file_range(db, expression.file_id, source.syntax());
+                    let expected_pretty =
+                        ty::pretty::pretty_type_or_value_expectation(db, expected);
+                    let actual_pretty = actual;
+                    Diagnostic::new(
+                        DiagnosticCode("40"),
+                        format!("expected `{expected_pretty}`, found `{actual_pretty}`"),
+                        frange.range,
+                    )
+                },
+                AnyDiagnostic::MissingTemplateArgument { expression } => {
+                    let source = expression.value.to_node(&root);
+                    let frange = original_file_range(db, expression.file_id, source.syntax());
+                    Diagnostic::new(
+                        DiagnosticCode("41"),
+                        "missing template argument".to_owned(),
+                        frange.range,
+                    )
+                },
+                AnyDiagnostic::ResolutionDiagnostic {
+                    expression,
+                    diagnostic,
+                } => todo!("this duplicates some error reporting"),
             }
         })
         .collect()

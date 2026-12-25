@@ -5,6 +5,7 @@ use std::{borrow::Cow, fmt, hash, num::NonZeroU32};
 use base_db::{Intern as _, Lookup as _, impl_intern_key, impl_intern_lookup};
 use hir_def::{db::StructId, item_tree::Name};
 use wgsl_types::{
+    inst::LiteralInstance,
     syntax::{AccessMode, AddressSpace, TexelFormat},
     tplt::AccelerationStructureTags,
     ty::SamplerType,
@@ -889,6 +890,38 @@ pub enum ArraySize {
 
 impl ArraySize {
     pub const MAX: NonZeroU32 = NonZeroU32::MAX;
+}
+
+impl TryFrom<LiteralInstance> for ArraySize {
+    type Error = ();
+
+    fn try_from(value: LiteralInstance) -> Result<Self, Self::Error> {
+        match value {
+            LiteralInstance::I32(number) => u32::try_from(number)
+                .and_then(NonZeroU32::try_from)
+                .map_err(|_| ())
+                .map(ArraySize::Constant),
+            LiteralInstance::U32(number) => NonZeroU32::try_from(number)
+                .map_err(|_| ())
+                .map(ArraySize::Constant),
+            LiteralInstance::AbstractInt(number) | LiteralInstance::I64(number) => {
+                // skips handling array<E, 1li>() or array<E, 99999999999999999999999999>()
+                u32::try_from(number)
+                    .and_then(NonZeroU32::try_from)
+                    .map_err(|_| ())
+                    .map(ArraySize::Constant)
+            },
+            LiteralInstance::U64(number) => u32::try_from(number)
+                .and_then(NonZeroU32::try_from)
+                .map_err(|_| ())
+                .map(ArraySize::Constant),
+            LiteralInstance::Bool(_)
+            | LiteralInstance::AbstractFloat(_)
+            | LiteralInstance::F32(_)
+            | LiteralInstance::F16(_)
+            | LiteralInstance::F64(_) => Err(()),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

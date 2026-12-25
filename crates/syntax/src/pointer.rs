@@ -156,6 +156,26 @@ impl<Node: AstNode> AstPointer<Node> {
             _type: PhantomData,
         })
     }
+
+    pub fn wrap_left<Right>(self) -> AstPointer<either::Either<Node, Right>>
+    where
+        either::Either<Node, Right>: AstNode,
+    {
+        AstPointer {
+            raw: self.raw,
+            _type: PhantomData,
+        }
+    }
+
+    pub fn wrap_right<Left>(self) -> AstPointer<either::Either<Left, Node>>
+    where
+        either::Either<Left, Node>: AstNode,
+    {
+        AstPointer {
+            raw: self.raw,
+            _type: PhantomData,
+        }
+    }
 }
 
 impl<Node: AstNode> From<AstPointer<Node>> for SyntaxNodePointer {

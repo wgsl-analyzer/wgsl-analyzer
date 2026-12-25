@@ -71,15 +71,13 @@ impl ExprScopes {
 
         scopes.add_param_bindings(body, root, &body.parameters);
 
-        if let Some(statement) = body.root {
-            match statement {
-                Either::Left(statement) => {
-                    compute_statement_scopes(statement, body, &mut scopes, root);
-                },
-                Either::Right(expression) => {
-                    compute_expression_scopes(expression, body, &mut scopes, root);
-                },
-            }
+        match body.root {
+            Either::Left(statement) => {
+                compute_statement_scopes(statement, body, &mut scopes, root);
+            },
+            Either::Right(expression) => {
+                compute_expression_scopes(expression, body, &mut scopes, root);
+            },
         }
 
         scopes

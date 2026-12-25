@@ -24,7 +24,7 @@ pub struct Binding {
     pub name: Name,
 }
 
-#[derive(Default, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Body {
     pub store: ExpressionStore,
     pub attributes: Arena<Attribute>,
@@ -36,7 +36,7 @@ pub struct Body {
     // for functions
     pub parameters: Vec<BindingId>,
 
-    pub root: Option<Either<StatementId, ExpressionId>>,
+    pub root: Either<StatementId, ExpressionId>,
 }
 
 impl std::ops::Deref for Body {

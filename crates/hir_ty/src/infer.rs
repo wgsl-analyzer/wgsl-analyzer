@@ -1,3 +1,9 @@
+pub mod builtin;
+pub mod eval;
+pub mod generics;
+pub mod infer_expression;
+mod wgsl_converter;
+
 use std::{num::NonZeroU32, ops::Index};
 
 use base_db::{Intern as _, Lookup as _};
@@ -7,8 +13,8 @@ use hir_def::{
     body::{BindingId, Body, scope::ExprScopes},
     db::{DefinitionWithBodyId, ModuleDefinitionId, StructId},
     expression::{
-        BinaryOperation, Expression, ExpressionId, Statement, StatementId, SwitchCaseSelector,
-        UnaryOperator,
+        BinaryOperation, Expression, ExpressionId, ExpressionOrType, Statement, StatementId,
+        SwitchCaseSelector, UnaryOperator,
     },
     expression_store::{ExpressionStore, ExpressionStoreSource},
     item_tree::Name,
@@ -25,7 +31,7 @@ use rustc_hash::FxHashMap;
 use syntax::ExtensionsConfig;
 use wgsl_types::{
     inst::LiteralInstance,
-    syntax::{AccessMode, AddressSpace, Enumerant},
+    syntax::{AccessMode, AddressSpace, Enumerant, EnumerantKind},
     tplt::TpltParam,
     ty::Ty as _,
 };
@@ -90,8 +96,7 @@ fn infer_query(
             context.infer_body(body, return_type, AbstractHandling::Concretize);
         },
         DefinitionWithBodyId::GlobalAssertStatement(_global_assert_statement) => {
-            let expression = body.root.and_then(Either::right);
-            if let Some(expression) = expression {
+            if let Either::Right(expression) = body.root {
                 let expected_type =
                     TypeExpectation::from_type(TypeKind::Scalar(ScalarType::Bool).intern(db));
                 context.infer_expression_expect(expression, expected_type, &body.store);
@@ -176,6 +181,31 @@ impl InferenceResult {
             field_resolutions: FxHashMap::default(),
             error_type,
         }
+    }
+    fn set_expression_type(
+        &mut self,
+        expression: ExpressionId,
+        r#type: Type,
+    ) {
+        self.type_of_expression.insert(expression, r#type);
+    }
+    fn set_field_resolution(
+        &mut self,
+        expression: ExpressionId,
+        field: FieldId,
+    ) {
+        self.field_resolutions.insert(expression, field);
+    }
+
+    fn push_diagnostic(
+        &mut self,
+        source: ExpressionStoreSource,
+        diagnostic: InferenceDiagnosticKind,
+    ) {
+        self.diagnostics.push(InferenceDiagnostic {
+            source,
+            kind: diagnostic,
+        });
     }
 
     #[must_use]
@@ -378,7 +408,7 @@ impl<'db> InferenceContext<'db> {
         }
 
         // Pointers and References are runtime, cannot be used to init a module level var
-        if let Some(Either::Right(initializer)) = body.root
+        if let Either::Right(initializer) = body.root
             && matches!(
                 self.return_type.kind(self.db),
                 TypeKind::Reference(_) | TypeKind::Pointer(_)
@@ -528,10 +558,10 @@ impl<'db> InferenceContext<'db> {
         abstract_handling: AbstractHandling,
     ) {
         match body.root {
-            Some(Either::Left(statement)) => {
+            Either::Left(statement) => {
                 self.infer_statement(statement, body, return_type);
             },
-            Some(Either::Right(expression)) => {
+            Either::Right(expression) => {
                 let r#type =
                     self.infer_initializer(body, Some(expression), return_type, abstract_handling);
 
@@ -539,7 +569,6 @@ impl<'db> InferenceContext<'db> {
                     self.bind_return_type(Some(r#type), body);
                 }
             },
-            None => (),
         }
     }
 
@@ -776,9 +805,7 @@ impl<'db> InferenceContext<'db> {
                         InferenceDiagnosticKind::TypeMismatch {
                             expression: *right_side,
                             actual: r#type,
-                            expected: TypeExpectation::Type(TypeExpectationInner::Exact(
-                                left_inner,
-                            )),
+                            expected: TypeExpectation::Exact(left_inner),
                         },
                     );
                 }
@@ -810,7 +837,7 @@ impl<'db> InferenceContext<'db> {
                 };
 
                 if self
-                    .expect_type_inner(left_inner, TypeExpectationInner::IntegerScalar)
+                    .expect_type_inner(left_inner, TypeExpectation::IntegerScalar)
                     .is_err()
                 {
                     self.push_diagnostic(
@@ -818,7 +845,7 @@ impl<'db> InferenceContext<'db> {
                         InferenceDiagnosticKind::TypeMismatch {
                             expression: *expression,
                             actual: left_inner,
-                            expected: TypeExpectation::Type(TypeExpectationInner::IntegerScalar),
+                            expected: TypeExpectation::IntegerScalar,
                         },
                     );
                 }
@@ -860,7 +887,7 @@ impl<'db> InferenceContext<'db> {
                         body.store_source,
                         InferenceDiagnosticKind::TypeMismatch {
                             expression: *expression,
-                            expected: TypeExpectation::Type(TypeExpectationInner::IntegerScalar),
+                            expected: TypeExpectation::IntegerScalar,
                             actual: selector_type,
                         },
                     );
@@ -882,9 +909,7 @@ impl<'db> InferenceContext<'db> {
                                     body.store_source,
                                     InferenceDiagnosticKind::TypeMismatch {
                                         expression: *case_selector_expression,
-                                        expected: TypeExpectation::Type(
-                                            TypeExpectationInner::IntegerScalar,
-                                        ),
+                                        expected: TypeExpectation::IntegerScalar,
                                         actual: case_selector_type,
                                     },
                                 );
@@ -998,10 +1023,14 @@ impl<'db> InferenceContext<'db> {
     fn expect_type_inner(
         &self,
         r#type: Type,
-        expectation: TypeExpectationInner,
+        expectation: TypeExpectation,
     ) -> Result<(), ()> {
+        // Avoid emitting duplicate errors
+        if r#type.is_err(self.db) {
+            return Ok(());
+        }
         match expectation {
-            TypeExpectationInner::Exact(expected_type) => {
+            TypeExpectation::Exact(expected_type) => {
                 if expected_type.kind(self.db) == TypeKind::Error
                     || r#type.is_convertible_to(expected_type, self.db)
                 {
@@ -1010,7 +1039,7 @@ impl<'db> InferenceContext<'db> {
                     Err(())
                 }
             },
-            TypeExpectationInner::IntegerScalar => {
+            TypeExpectation::IntegerScalar => {
                 if let TypeKind::Scalar(
                     ScalarType::I32 | ScalarType::U32 | ScalarType::I64 | ScalarType::U64,
                 ) = r#type.kind(self.db).unref(self.db).as_ref()
@@ -1020,7 +1049,7 @@ impl<'db> InferenceContext<'db> {
                     Err(())
                 }
             },
-            TypeExpectationInner::IntegerIndex => {
+            TypeExpectation::IntegerIndex => {
                 if let TypeKind::Scalar(
                     ScalarType::I32 | ScalarType::U32 | ScalarType::AbstractInt,
                 ) = r#type.kind(self.db).unref(self.db).as_ref()
@@ -1030,6 +1059,7 @@ impl<'db> InferenceContext<'db> {
                     Err(())
                 }
             },
+            TypeExpectation::Any => Ok(()),
         }
     }
 
@@ -1040,22 +1070,15 @@ impl<'db> InferenceContext<'db> {
         store: &ExpressionStore,
     ) -> Type {
         let r#type = self.infer_expression(expression, store);
-        match expected {
-            TypeExpectation::Type(expected_type) => {
-                if !r#type.is_err(self.db)
-                    && self.expect_type_inner(r#type, expected_type) != Ok(())
-                {
-                    self.push_diagnostic(
-                        store.store_source,
-                        InferenceDiagnosticKind::TypeMismatch {
-                            expression,
-                            actual: r#type,
-                            expected,
-                        },
-                    );
-                }
-            },
-            TypeExpectation::Any => {},
+        if self.expect_type_inner(r#type, expected) != Ok(()) {
+            self.push_diagnostic(
+                store.store_source,
+                InferenceDiagnosticKind::TypeMismatch {
+                    expression,
+                    actual: r#type,
+                    expected,
+                },
+            );
         }
         r#type
     }
@@ -1107,7 +1130,7 @@ impl<'db> InferenceContext<'db> {
                         store.store_source,
                         InferenceDiagnosticKind::TypeMismatch {
                             expression: *index,
-                            expected: TypeExpectation::Type(TypeExpectationInner::IntegerIndex),
+                            expected: TypeExpectation::IntegerIndex,
                             actual: index_type,
                         },
                     );
@@ -1365,7 +1388,7 @@ impl<'db> InferenceContext<'db> {
                         InferenceDiagnosticKind::TypeMismatch {
                             expression: actual_expression,
                             actual: actual_type,
-                            expected: TypeExpectation::Type(TypeExpectationInner::Exact(expected)),
+                            expected: TypeExpectation::Exact(expected),
                         },
                     );
                 }
@@ -1510,7 +1533,7 @@ impl<'db> InferenceContext<'db> {
                 self.push_diagnostic(
                     store.store_source,
                     InferenceDiagnosticKind::UnexpectedLoweredKind {
-                        expression,
+                        expression: ExpressionOrType::Expression(expression),
                         expected: LoweredKind::Variable,
                         actual: lowered.kind(),
                         path: ident_expression.path.clone(),
@@ -1781,7 +1804,7 @@ impl<'db> InferenceContext<'db> {
                 self.push_diagnostic(
                     store.store_source,
                     InferenceDiagnosticKind::UnexpectedLoweredKind {
-                        expression: function_call_expression,
+                        expression: ExpressionOrType::Expression(function_call_expression),
                         expected: LoweredKind::Function,
                         actual: lowered.kind(),
                         path: callee.path.clone(),
@@ -1930,9 +1953,7 @@ impl<'db> InferenceContext<'db> {
                     store.store_source,
                     InferenceDiagnosticKind::TypeMismatch {
                         expression: *argument_expression,
-                        expected: TypeExpectation::Type(TypeExpectationInner::Exact(
-                            array_type.inner,
-                        )),
+                        expected: TypeExpectation::Exact(array_type.inner),
                         actual: *argument_type,
                     },
                 );
@@ -2076,9 +2097,7 @@ impl<'db> InferenceContext<'db> {
                     store.store_source,
                     InferenceDiagnosticKind::TypeMismatch {
                         expression: *argument_expression,
-                        expected: TypeExpectation::Type(TypeExpectationInner::Exact(
-                            first_argument_type,
-                        )),
+                        expected: TypeExpectation::Exact(first_argument_type),
                         actual: *argument_type,
                     },
                 );
@@ -2383,21 +2402,35 @@ enum AbstractHandling {
 }
 
 #[derive(PartialEq, Eq, Debug, Clone, Copy)]
-pub enum TypeExpectationInner {
+pub enum TypeExpectation {
     Exact(Type),
     IntegerScalar,
     IntegerIndex,
-}
-
-#[derive(PartialEq, Eq, Debug, Clone, Copy)]
-pub enum TypeExpectation {
-    Type(TypeExpectationInner),
     Any,
 }
 
 impl TypeExpectation {
     const fn from_type(r#type: Type) -> Self {
-        Self::Type(TypeExpectationInner::Exact(r#type))
+        Self::Exact(r#type)
+    }
+}
+
+#[derive(PartialEq, Eq, Debug, Clone, Copy)]
+pub enum ValueExpectation {
+    IntegerScalar,
+}
+
+#[derive(PartialEq, Eq, Debug, Clone, Copy)]
+pub enum TypeOrValueExpectation {
+    Type(TypeExpectation),
+    Enumerant(EnumerantKind),
+    Value(ValueExpectation),
+    Any,
+}
+
+impl TypeOrValueExpectation {
+    const fn from_type(r#type: Type) -> Self {
+        Self::Type(TypeExpectation::Exact(r#type))
     }
 }
 

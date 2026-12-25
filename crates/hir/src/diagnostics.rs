@@ -1,6 +1,7 @@
 pub mod global_variable;
 
 use base_db::{EditionedFileId, FileRange, TextRange};
+use either::Either;
 use hir_def::{
     HasSource as _, InFile,
     expression::BinaryOperation,
@@ -50,6 +51,12 @@ pub enum AnyDiagnostic {
         name: Name,
     },
 
+    // TODO: This duplicates the module system errors above
+    ResolutionDiagnostic {
+        expression: InFile<AstPointer<Either<ast::Expression, ast::TypeSpecifier>>>,
+        diagnostic: hir_def::resolver::ResolutionDiagnostic,
+    },
+
     // Type checking errors
     AssignmentNotAReference {
         left_side: InFile<AstPointer<ast::Expression>>,
@@ -80,6 +87,9 @@ pub enum AnyDiagnostic {
         expression: InFile<AstPointer<ast::Expression>>,
         n_expected: usize,
         n_actual: usize,
+    },
+    FunctionCallMissing {
+        expression: InFile<AstPointer<ast::Expression>>,
     },
     StoreTypeMustBeStorable {
         expression: InFile<AstPointer<ast::Expression>>,
@@ -132,6 +142,14 @@ pub enum AnyDiagnostic {
         name: Name,
         range: TextRange,
     },
+    TemplateMismatch {
+        expression: InFile<AstPointer<ast::Expression>>,
+        expected: hir_ty::infer::TypeOrValueExpectation,
+        actual: String,
+    },
+    MissingTemplateArgument {
+        expression: InFile<AstPointer<Either<ast::Expression, ast::TypeSpecifier>>>,
+    },
     UnexpectedTemplateArgument {
         expression: InFile<AstPointer<ast::Expression>>,
     },
@@ -145,7 +163,7 @@ pub enum AnyDiagnostic {
         range: TextRange,
     },
     ExpectedLoweredKind {
-        expression: InFile<AstPointer<ast::Expression>>,
+        expression: InFile<AstPointer<Either<ast::Expression, ast::TypeSpecifier>>>,
         expected: LoweredKind,
         actual: LoweredKind,
         path: Path,
@@ -167,7 +185,7 @@ pub enum AnyDiagnostic {
         literal: InFile<AstPointer<ast::Literal>>,
     },
     MissingEnableExtension {
-        expression: InFile<AstPointer<ast::Expression>>,
+        expression: InFile<AstPointer<Either<ast::Expression, ast::TypeSpecifier>>>,
         enable_extension: EnableExtension,
     },
 }
@@ -185,7 +203,8 @@ impl AnyDiagnostic {
     #[rustfmt::skip]
     pub const fn file_id(&self) -> EditionedFileId {
         match self {
-            Self::AssignmentNotAReference { left_side, actual: _  } | Self::AssignmentNotWritable { left_side  } => {
+            Self::AssignmentNotAReference { left_side, actual: _  }
+            | Self::AssignmentNotWritable { left_side  } => {
                 left_side.file_id
             },
 
@@ -194,21 +213,27 @@ impl AnyDiagnostic {
             | Self::ArrayAccessInvalidType { expression, r#type: _  }
             | Self::NotConstructible { expression, r#type: _ }
             | Self::FunctionCallArgCountMismatch { expression, n_expected: _, n_actual: _  }
+            | Self::FunctionCallMissing { expression }
             | Self::StoreTypeMustBeStorable { expression, actual: _  }
             | Self::NoConstructor { expression, r#type: _, parameters: _  }
             | Self::NoOverload { expression, name: _, parameters: _ }
             | Self::PrecedenceParensRequired { expression, operation_a: _, operation_b: _ }
             | Self::UnexpectedTemplateArgument { expression }
+            | Self::TemplateMismatch { expression, expected:_, actual:_ }
             | Self::WgslError { expression, message: _ }
             | Self::InvalidIdentExpression { expression, error: _ }
             | Self::UnexpectedReturnValue { expression, actual: _ }
             | Self::InvalidAddressOf { expression }
-            | Self::UnexpectedRuntimeInitializer { expression }
-            | Self::ExpectedLoweredKind { expression, actual: _, expected: _, path: _  }
-            | Self::MissingEnableExtension { expression, enable_extension :_}=> {
+            | Self::UnexpectedRuntimeInitializer { expression } => {
                 expression.file_id
             },
 
+            Self::MissingTemplateArgument { expression }
+            | Self::ExpectedLoweredKind { expression, expected: _, actual: _ , path: _ }
+            | Self::ResolutionDiagnostic { expression, diagnostic: _}
+            | Self::MissingEnableExtension { expression, enable_extension: _ } => {
+                expression.file_id
+            },
             Self::InvalidLiteralOverflow { literal }
             | Self::InvalidInexactLiteral { literal } => {
                 literal.file_id
@@ -279,6 +304,29 @@ pub(crate) fn to_any_diagnostic(
                 actual: *actual,
             }
         },
+        InferenceDiagnosticKind::TemplateMismatch {
+            expression,
+            expected,
+            actual,
+        } => {
+            let pointer = source_map.expression_to_source(*expression).ok()?.clone();
+            let source = InFile::new(file_id, pointer);
+            AnyDiagnostic::TemplateMismatch {
+                expression: source,
+                expected: *expected,
+                actual: actual.clone(),
+            }
+        },
+        InferenceDiagnosticKind::MissingTemplateArgument { expression } => {
+            let pointer = source_map.expression_or_type_to_source(*expression).ok()?;
+            let source = InFile::new(file_id, pointer);
+            AnyDiagnostic::MissingTemplateArgument { expression: source }
+        },
+        InferenceDiagnosticKind::UnexpectedTemplateArgument { expression } => {
+            let pointer = source_map.expression_to_source(*expression).ok()?.clone();
+            let source = InFile::new(file_id, pointer);
+            AnyDiagnostic::UnexpectedTemplateArgument { expression: source }
+        },
         InferenceDiagnosticKind::NoSuchField {
             expression,
             name,
@@ -321,19 +369,6 @@ pub(crate) fn to_any_diagnostic(
                 parameters: parameters.clone(),
             }
         },
-        InferenceDiagnosticKind::NoOverload {
-            expression,
-            parameters,
-            name,
-        } => {
-            let pointer = source_map.expression_to_source(*expression).ok()?.clone();
-            let source = InFile::new(file_id, pointer);
-            AnyDiagnostic::NoOverload {
-                expression: source,
-                name: name.clone(),
-                parameters: parameters.clone(),
-            }
-        },
         InferenceDiagnosticKind::FunctionCallArgCountMismatch {
             expression,
             n_expected,
@@ -345,6 +380,24 @@ pub(crate) fn to_any_diagnostic(
                 expression: source,
                 n_expected: *n_expected,
                 n_actual: *n_actual,
+            }
+        },
+        InferenceDiagnosticKind::FunctionCallMissing { expression } => {
+            let pointer = source_map.expression_to_source(*expression).ok()?.clone();
+            let source = InFile::new(file_id, pointer);
+            AnyDiagnostic::FunctionCallMissing { expression: source }
+        },
+        InferenceDiagnosticKind::NoOverload {
+            expression,
+            parameters,
+            name,
+        } => {
+            let pointer = source_map.expression_to_source(*expression).ok()?.clone();
+            let source = InFile::new(file_id, pointer);
+            AnyDiagnostic::NoOverload {
+                expression: source,
+                name: name.clone(),
+                parameters: parameters.clone(),
             }
         },
         InferenceDiagnosticKind::InvalidType {
@@ -375,10 +428,13 @@ pub(crate) fn to_any_diagnostic(
             name: name.clone(),
             range: *range,
         },
-        InferenceDiagnosticKind::UnexpectedTemplateArgument { expression } => {
+        InferenceDiagnosticKind::StoreTypeMustBeStorable { actual, expression } => {
             let pointer = source_map.expression_to_source(*expression).ok()?.clone();
             let source = InFile::new(file_id, pointer);
-            AnyDiagnostic::UnexpectedTemplateArgument { expression: source }
+            AnyDiagnostic::StoreTypeMustBeStorable {
+                expression: source,
+                actual: *actual,
+            }
         },
         InferenceDiagnosticKind::WgslError {
             expression,
@@ -397,20 +453,12 @@ pub(crate) fn to_any_diagnostic(
             actual,
             path,
         } => {
-            let pointer = source_map.expression_to_source(*expression).ok()?.clone();
+            let pointer = source_map.expression_or_type_to_source(*expression).ok()?;
             let source = InFile::new(file_id, pointer);
             AnyDiagnostic::ExpectedLoweredKind {
                 expression: source,
                 path: path.clone(),
                 expected: *expected,
-                actual: *actual,
-            }
-        },
-        InferenceDiagnosticKind::StoreTypeMustBeStorable { actual, expression } => {
-            let pointer = source_map.expression_to_source(*expression).ok()?.clone();
-            let source = InFile::new(file_id, pointer);
-            AnyDiagnostic::StoreTypeMustBeStorable {
-                expression: source,
                 actual: *actual,
             }
         },
@@ -432,6 +480,28 @@ pub(crate) fn to_any_diagnostic(
             let source = InFile::new(file_id, pointer);
             AnyDiagnostic::UnexpectedRuntimeInitializer { expression: source }
         },
+        InferenceDiagnosticKind::ResolutionDiagnostic {
+            expression,
+            diagnostic,
+        } => {
+            let pointer = source_map.expression_or_type_to_source(*expression).ok()?;
+            let source = InFile::new(file_id, pointer);
+            AnyDiagnostic::ResolutionDiagnostic {
+                expression: source,
+                diagnostic: diagnostic.clone(),
+            }
+        },
+        InferenceDiagnosticKind::MissingEnableExtension {
+            expression,
+            extension,
+        } => {
+            let pointer = source_map.expression_or_type_to_source(*expression).ok()?;
+            let source = InFile::new(file_id, pointer);
+            AnyDiagnostic::MissingEnableExtension {
+                expression: source,
+                enable_extension: *extension,
+            }
+        },
     })
 }
 
@@ -451,19 +521,19 @@ pub(crate) fn any_diag_from_expression_store_diagnostic(
         },
         ExpressionStoreDiagnostic::MissingF16Extension { node } => {
             AnyDiagnostic::MissingEnableExtension {
-                expression: node.clone(),
+                expression: node.clone().map(AstPointer::wrap_left),
                 enable_extension: EnableExtension::F16,
             }
         },
         ExpressionStoreDiagnostic::MissingF64Extension { node } => {
             AnyDiagnostic::MissingEnableExtension {
-                expression: node.clone(),
+                expression: node.clone().map(AstPointer::wrap_left),
                 enable_extension: EnableExtension::WgpuF64,
             }
         },
         ExpressionStoreDiagnostic::MissingInt64Extension { node } => {
             AnyDiagnostic::MissingEnableExtension {
-                expression: node.clone(),
+                expression: node.clone().map(AstPointer::wrap_left),
                 enable_extension: EnableExtension::WgpuInt64,
             }
         },

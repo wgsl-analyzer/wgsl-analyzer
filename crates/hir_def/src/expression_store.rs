@@ -6,6 +6,7 @@ mod precedence;
 use std::ops::Index;
 
 use base_db::SourceDatabase;
+use either::Either;
 use la_arena::{Arena, ArenaMap};
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::{
@@ -17,7 +18,7 @@ use crate::{
     InFile,
     body::Body,
     db::{DefinitionWithBodyId, ModuleDefinitionId},
-    expression::{Expression, ExpressionId},
+    expression::{Expression, ExpressionId, ExpressionOrType},
     signature::{
         AssertStatementSignature, ConstantSignature, FunctionSignature, OverrideSignature,
         StructSignature, TypeAliasSignature, VariableSignature,
@@ -305,6 +306,20 @@ impl ExpressionSourceMap {
         expression: TypeSpecifierId,
     ) -> Result<&AstPointer<ast::TypeSpecifier>, &SyntheticSyntax> {
         self.type_map_back[expression].as_ref()
+    }
+
+    pub fn expression_or_type_to_source(
+        &self,
+        expression_or_type: ExpressionOrType,
+    ) -> Result<AstPointer<Either<ast::Expression, ast::TypeSpecifier>>, &SyntheticSyntax> {
+        match expression_or_type {
+            ExpressionOrType::Expression(expression) => self
+                .expression_to_source(expression)
+                .map(|value| value.clone().wrap_left()),
+            ExpressionOrType::Type(ty) => self
+                .type_specifier_to_source(ty)
+                .map(|value| value.clone().wrap_right()),
+        }
     }
 
     #[must_use]

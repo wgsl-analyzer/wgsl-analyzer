@@ -1,11 +1,13 @@
 use hir_def::{
-    expression::ExpressionId,
+    expression::{ExpressionId, ExpressionOrType},
     expression_store::{ExpressionStoreSource, path::Path},
     item_tree::Name,
+    resolver::ResolutionDiagnostic,
 };
+use syntax::EnableExtension;
 
 use crate::{
-    infer::TypeExpectation,
+    infer::{TypeExpectation, TypeOrValueExpectation},
     lower::{LoweredKind, TypeLoweringError},
     ty::Type,
 };
@@ -30,6 +32,18 @@ pub enum InferenceDiagnosticKind {
         expected: TypeExpectation,
         actual: Type,
     },
+    TemplateMismatch {
+        expression: ExpressionId,
+        expected: TypeOrValueExpectation,
+        // TODO: Temporary hack until I fix the struct instances
+        actual: String, //TypeOrValue,
+    },
+    MissingTemplateArgument {
+        expression: ExpressionOrType,
+    },
+    UnexpectedTemplateArgument {
+        expression: ExpressionId,
+    },
     NoSuchField {
         expression: ExpressionId,
         name: Name,
@@ -43,24 +57,23 @@ pub enum InferenceDiagnosticKind {
         expression: ExpressionId,
         r#type: Type,
     },
-    FunctionCallArgCountMismatch {
-        expression: ExpressionId,
-        n_expected: usize,
-        n_actual: usize,
-    },
     NoConstructor {
         expression: ExpressionId,
         r#type: Type,
         parameters: Vec<Type>,
     },
+    FunctionCallArgCountMismatch {
+        expression: ExpressionId,
+        n_expected: usize,
+        n_actual: usize,
+    },
+    FunctionCallMissing {
+        expression: ExpressionId,
+    },
     NoOverload {
         expression: ExpressionId,
         name: Name,
         parameters: Vec<Type>,
-    },
-    StoreTypeMustBeStorable {
-        expression: ExpressionId,
-        actual: Type,
     },
     InvalidType {
         error: TypeLoweringError,
@@ -69,15 +82,17 @@ pub enum InferenceDiagnosticKind {
         name: Name,
         range: base_db::TextRange,
     },
-    UnexpectedTemplateArgument {
+    StoreTypeMustBeStorable {
         expression: ExpressionId,
+        actual: Type,
     },
+
     WgslError {
         expression: ExpressionId,
         message: String,
     },
     UnexpectedLoweredKind {
-        expression: ExpressionId,
+        expression: ExpressionOrType,
         expected: LoweredKind,
         actual: LoweredKind,
         path: Path,
@@ -91,5 +106,13 @@ pub enum InferenceDiagnosticKind {
     },
     UnexpectedRuntimeInitializer {
         expression: ExpressionId,
+    },
+    ResolutionDiagnostic {
+        expression: ExpressionOrType,
+        diagnostic: ResolutionDiagnostic,
+    },
+    MissingEnableExtension {
+        expression: ExpressionOrType,
+        extension: EnableExtension,
     },
 }

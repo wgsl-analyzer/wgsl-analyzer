@@ -1,11 +1,13 @@
 use base_db::{EditionedFileId, SourceDatabase};
 use either::Either;
+use la_arena::Arena;
 use syntax::{
     HasAttributes as _, HasName as _, HasTemplateParameters as _, ast, pointer::AstPointer,
 };
 
 use super::{Binding, BindingId, Body, BodySourceMap, SyntheticSyntax};
 use crate::{
+    attributes::Attribute,
     expression::{ExpressionId, Statement, StatementId, SwitchCaseSelector},
     expression_store::{ExpressionStoreSource, lower::ExprCollector},
     item_tree::Name,
@@ -55,7 +57,9 @@ pub(super) fn lower_override_declaration(
 struct Collector<'db> {
     expressions: ExprCollector<'db>,
     db: &'db dyn SourceDatabase,
-    body: Body,
+    attributes: Arena<Attribute>,
+    statements: Arena<Statement>,
+    bindings: Arena<Binding>,
     source_map: BodySourceMap,
 }
 
@@ -67,7 +71,9 @@ impl Collector<'_> {
         Collector {
             expressions: ExprCollector::new(db, file_id, ExpressionStoreSource::Body),
             db,
-            body: Body::default(),
+            attributes: Arena::default(),
+            statements: Arena::default(),
+            bindings: Arena::default(),
             source_map: BodySourceMap::default(),
         }
     }
@@ -77,85 +83,72 @@ impl Collector<'_> {
         param_list: Option<ast::FunctionParameters>,
         body: Option<ast::CompoundStatement>,
     ) -> (Body, BodySourceMap) {
-        self.collect_function_param_list(param_list);
-
-        self.body.root = body
-            .map(|body| self.collect_compound_statement(&body))
-            .map(Either::Left);
-        (self.body.store, self.source_map.expressions) = self.expressions.finish();
-
-        (self.body, self.source_map)
-    }
-
-    fn collect_function_param_list(
-        &mut self,
-        param_list: Option<ast::FunctionParameters>,
-    ) {
+        let mut parameters = Vec::new();
         if let Some(param_list) = param_list {
             for parameter in param_list.parameters() {
                 let binding_id = self.collect_name_opt(parameter.name());
-                self.body.parameters.push(binding_id);
+                parameters.push(binding_id);
             }
         }
+        let root = Either::Left(self.collect_compound_statement_opt(body));
+
+        self.finish(None, parameters, root)
     }
 
     fn collect_global_variable_declaration(
         mut self,
         declaration: &ast::VariableDeclaration,
     ) -> (Body, BodySourceMap) {
-        self.body.root = declaration
-            .init()
-            .map(|expression| self.collect_expression(expression))
-            .map(Either::Right);
+        let root = Either::Right(self.collect_expression_opt(declaration.init()));
+        let main_binding = declaration.name().map(|binding| self.collect_name(binding));
 
-        self.body.main_binding = declaration.name().map(|binding| self.collect_name(binding));
-        (self.body.store, self.source_map.expressions) = self.expressions.finish();
-
-        (self.body, self.source_map)
+        self.finish(main_binding, Vec::new(), root)
     }
 
     fn collect_global_constant_declaration(
         mut self,
         declaration: &ast::ConstantDeclaration,
     ) -> (Body, BodySourceMap) {
-        self.body.root = declaration
-            .init()
-            .map(|expression| self.collect_expression(expression))
-            .map(Either::Right);
-
-        self.body.main_binding = declaration.name().map(|binding| self.collect_name(binding));
-        (self.body.store, self.source_map.expressions) = self.expressions.finish();
-
-        (self.body, self.source_map)
+        let root = Either::Right(self.collect_expression_opt(declaration.init()));
+        let main_binding = declaration.name().map(|binding| self.collect_name(binding));
+        self.finish(main_binding, Vec::new(), root)
     }
 
     fn collect_global_assert_statement(
         mut self,
         declaration: &ast::AssertStatement,
     ) -> (Body, BodySourceMap) {
-        self.body.root = declaration
-            .expression()
-            .map(|expression| self.collect_expression(expression))
-            .map(Either::Right);
-
-        (self.body.store, self.source_map.expressions) = self.expressions.finish();
-
-        (self.body, self.source_map)
+        let root = Either::Right(self.collect_expression_opt(declaration.expression()));
+        self.finish(None, Vec::new(), root)
     }
 
     fn collect_override_declaration(
         mut self,
         declaration: &ast::OverrideDeclaration,
     ) -> (Body, BodySourceMap) {
-        self.body.root = declaration
-            .init()
-            .map(|expression| self.collect_expression(expression))
-            .map(Either::Right);
+        let root = Either::Right(self.collect_expression_opt(declaration.init()));
+        let main_binding = declaration.name().map(|binding| self.collect_name(binding));
+        self.finish(main_binding, Vec::new(), root)
+    }
 
-        self.body.main_binding = declaration.name().map(|binding| self.collect_name(binding));
-        (self.body.store, self.source_map.expressions) = self.expressions.finish();
-
-        (self.body, self.source_map)
+    fn finish(
+        mut self,
+        main_binding: Option<BindingId>,
+        parameters: Vec<BindingId>,
+        root: Either<StatementId, ExpressionId>,
+    ) -> (Body, BodySourceMap) {
+        let (store, expression_source_map) = self.expressions.finish();
+        self.source_map.expressions = expression_source_map;
+        let body = Body {
+            store,
+            attributes: self.attributes,
+            statements: self.statements,
+            bindings: self.bindings,
+            main_binding,
+            parameters,
+            root,
+        };
+        (body, self.source_map)
     }
 
     fn collect_name(
@@ -195,9 +188,7 @@ impl Collector<'_> {
             .statements()
             .filter_map(|statement| self.collect_statement(&statement))
             .collect();
-        self.body
-            .statements
-            .alloc(Statement::Compound { statements })
+        self.statements.alloc(Statement::Compound { statements })
     }
 
     fn collect_conditional_compound_statement(
@@ -208,8 +199,7 @@ impl Collector<'_> {
             .statements()
             .filter_map(|statement| self.collect_statement(&statement))
             .collect();
-        self.body
-            .statements
+        self.statements
             .alloc(Statement::ConditionalCompound { statements })
     }
 
@@ -486,7 +476,7 @@ impl Collector<'_> {
         statement: Statement,
         source: Result<AstPointer<ast::Statement>, SyntheticSyntax>,
     ) -> StatementId {
-        let id = self.body.statements.alloc(statement);
+        let id = self.statements.alloc(statement);
         self.source_map.statement_map_back.insert(id, source);
         id
     }
@@ -506,7 +496,7 @@ impl Collector<'_> {
         binding: Binding,
         source: Result<AstPointer<ast::Name>, SyntheticSyntax>,
     ) -> BindingId {
-        let id = self.body.bindings.alloc(binding);
+        let id = self.bindings.alloc(binding);
         self.source_map.binding_map_back.insert(id, source);
         id
     }

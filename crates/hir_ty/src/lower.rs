@@ -347,11 +347,8 @@ impl Lowered {
     #[must_use]
     pub const fn kind(&self) -> LoweredKind {
         match self {
-            Self::Type(_) | Self::ConstructibleTypeGenerator(_)
-            // | Self::BuiltinConstructor(_, _)
-            => {
-                LoweredKind::Type
-            },
+            Self::Type(_) => LoweredKind::Type,
+            Self::ConstructibleTypeGenerator(_) /*| Self::BuiltinConstructor(_, _) */ => LoweredKind::TypeGenerator,
             Self::Function(_) | Self::BuiltinFunction(_, _) => LoweredKind::Function,
             Self::GlobalConstant(_) | Self::BuiltinDeclaration(_, _) => LoweredKind::Constant,
             Self::GlobalVariable(_) => LoweredKind::Variable,
@@ -365,6 +362,7 @@ impl Lowered {
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum LoweredKind {
     Type,
+    TypeGenerator,
     Function,
     Constant,
     Variable,
@@ -380,6 +378,7 @@ impl std::fmt::Display for LoweredKind {
     ) -> fmt::Result {
         match self {
             Self::Type => write!(f, "type"),
+            Self::TypeGenerator => write!(f, "type generator"),
             Self::Function => write!(f, "function"),
             Self::Constant => write!(f, "constant"),
             Self::Variable => write!(f, "variable"),
