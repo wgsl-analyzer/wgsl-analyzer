@@ -130,8 +130,7 @@ where
 
         for character in string.chars() {
             if !buffer.is_empty() && buffer != "'" && character.is_uppercase() && !last_upper {
-                words.push(buffer);
-                buffer = String::new();
+                words.push(std::mem::take(&mut buffer));
             }
 
             last_upper = character.is_uppercase();
