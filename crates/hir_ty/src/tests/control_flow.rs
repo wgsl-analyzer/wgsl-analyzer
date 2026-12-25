@@ -16,6 +16,10 @@ fn if_chain_conditions() {
         ",
         expect![[r#"
             18..23 'false': bool
+            40..41 '1': integer
+            40..46 '1 == 1': bool
+            45..46 '1': integer
+            63..68 'false': bool
         "#]],
     );
 }

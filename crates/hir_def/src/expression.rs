@@ -126,8 +126,7 @@ pub enum Statement {
     },
     If {
         condition: ExpressionId,
-        block: StatementId,
-        else_if_blocks: Vec<StatementId>,
+        then_block: StatementId,
         else_block: Option<StatementId>,
     },
     For {

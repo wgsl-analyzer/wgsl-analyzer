@@ -274,15 +274,11 @@ fn compute_statement_scopes(
         },
         Statement::If {
             condition,
-            block,
-            else_if_blocks,
+            then_block,
             else_block,
         } => {
             compute_expression_scopes(*condition, body, scopes, scope);
-            compute_statement_scopes(*block, body, scopes, scope);
-            for else_if_block in else_if_blocks {
-                compute_statement_scopes(*else_if_block, body, scopes, scope);
-            }
+            compute_statement_scopes(*then_block, body, scopes, scope);
             if let Some(else_block) = else_block {
                 compute_statement_scopes(*else_block, body, scopes, scope);
             }
