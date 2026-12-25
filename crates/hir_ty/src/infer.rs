@@ -90,8 +90,7 @@ fn infer_query(
             context.infer_body(body, return_type, AbstractHandling::Concretize);
         },
         DefinitionWithBodyId::GlobalAssertStatement(_global_assert_statement) => {
-            let expression = body.root.and_then(Either::right);
-            if let Some(expression) = expression {
+            if let Either::Right(expression) = body.root {
                 let expected_type =
                     TypeExpectation::from_type(TypeKind::Scalar(ScalarType::Bool).intern(db));
                 context.infer_expression_expect(expression, expected_type, &body.store);
@@ -378,7 +377,7 @@ impl<'db> InferenceContext<'db> {
         }
 
         // Pointers and References are runtime, cannot be used to init a module level var
-        if let Some(Either::Right(initializer)) = body.root
+        if let Either::Right(initializer) = body.root
             && matches!(
                 self.return_type.kind(self.db),
                 TypeKind::Reference(_) | TypeKind::Pointer(_)
@@ -528,10 +527,10 @@ impl<'db> InferenceContext<'db> {
         abstract_handling: AbstractHandling,
     ) {
         match body.root {
-            Some(Either::Left(statement)) => {
+            Either::Left(statement) => {
                 self.infer_statement(statement, body, return_type);
             },
-            Some(Either::Right(expression)) => {
+            Either::Right(expression) => {
                 let r#type =
                     self.infer_initializer(body, Some(expression), return_type, abstract_handling);
 
@@ -539,7 +538,6 @@ impl<'db> InferenceContext<'db> {
                     self.bind_return_type(Some(r#type), body);
                 }
             },
-            None => (),
         }
     }
 
