@@ -5708,6 +5708,10 @@ fn execute(
             48617..48637 'vec2f(..., 0.0)': vec2<f32>
             48623..48631 'cos_half': f32
             48633..48636 '0.0': float
+            48659..48661 'op': ptr<storage, Op, read>
+            48659..48664 'op.id': ref<storage, u32, read>
+            48659..48676 'op.id ...ID_RYY': bool
+            48668..48676 'OPID_RYY': u32
             48760..48761 's': f32
             48764..48766 'op': ptr<storage, Op, read>
             48764..48774 'op.unitary': ref<storage, array<vec2<f32>, 16>, read>
@@ -5894,6 +5898,11 @@ fn execute(
             51685..51695 'op.unitary': ref<storage, array<vec2<f32>, 16>, read>
             51685..51698 'op.unitary[1]': ref<storage, vec2<f32>, read>
             51696..51697 '1': integer
+            51715..51719 'rand': f32
+            51715..51733 'rand <...+ p_y)': bool
+            51723..51726 'p_x': f32
+            51723..51732 'p_x + p_y': f32
+            51729..51732 'p_y': f32
             51815..51819 'shot': ptr<storage, ShotData, read_write>
             51815..51827 'shot.unitary': ref<storage, array<vec2<f32>, 16>, read_write>
             51815..51830 'shot.unitary[0]': ref<storage, vec2<f32>, read_write>
@@ -5928,6 +5937,13 @@ fn execute(
             51974..51984 'op.unitary': ref<storage, array<vec2<f32>, 16>, read>
             51974..51987 'op.unitary[1]': ref<storage, vec2<f32>, read>
             51985..51986 '1': integer
+            52004..52008 'rand': f32
+            52004..52028 'rand <...+ p_z)': bool
+            52012..52015 'p_x': f32
+            52012..52021 'p_x + p_y': f32
+            52012..52027 'p_x + p_y + p_z': f32
+            52018..52021 'p_y': f32
+            52024..52027 'p_z': f32
             52084..52088 'shot': ptr<storage, ShotData, read_write>
             52084..52096 'shot.unitary': ref<storage, array<vec2<f32>, 16>, read_write>
             52084..52099 'shot.unitary[0]': ref<storage, vec2<f32>, read_write>
@@ -6178,6 +6194,9 @@ fn execute(
             55936..55945 'old_row_0': array<vec2<f32>, 4>
             55959..55967 'op_row_3': ref<function, array<vec2<f32>, 4>, read_write>
             55970..55979 'old_row_1': array<vec2<f32>, 4>
+            56000..56007 'q1_term': ref<function, i32, read_write>
+            56000..56012 'q1_term == 3': bool
+            56011..56012 '3': integer
             56071..56080 'old_row_0': array<vec2<f32>, 4>
             56083..56091 'op_row_0': ref<function, array<vec2<f32>, 4>, read_write>
             56109..56118 'old_row_1': array<vec2<f32>, 4>
@@ -6192,6 +6211,9 @@ fn execute(
             56236..56245 'old_row_0': array<vec2<f32>, 4>
             56259..56267 'op_row_3': ref<function, array<vec2<f32>, 4>, read_write>
             56270..56279 'old_row_1': array<vec2<f32>, 4>
+            56300..56307 'q1_term': ref<function, i32, read_write>
+            56300..56312 'q1_term == 2': bool
+            56311..56312 '2': integer
             56363..56371 'op_row_2': ref<function, array<vec2<f32>, 4>, read_write>
             56374..56390 'rowNeg...row_2)': array<vec2<f32>, 4>
             56381..56389 'op_row_2': ref<function, array<vec2<f32>, 4>, read_write>
@@ -6213,6 +6235,9 @@ fn execute(
             56722..56731 'old_row_0': array<vec2<f32>, 4>
             56745..56753 'op_row_3': ref<function, array<vec2<f32>, 4>, read_write>
             56756..56765 'old_row_2': array<vec2<f32>, 4>
+            56786..56793 'q2_term': ref<function, i32, read_write>
+            56786..56798 'q2_term == 3': bool
+            56797..56798 '3': integer
             56857..56866 'old_row_0': array<vec2<f32>, 4>
             56869..56877 'op_row_0': ref<function, array<vec2<f32>, 4>, read_write>
             56895..56904 'old_row_2': array<vec2<f32>, 4>
@@ -6227,6 +6252,9 @@ fn execute(
             57022..57031 'old_row_0': array<vec2<f32>, 4>
             57045..57053 'op_row_3': ref<function, array<vec2<f32>, 4>, read_write>
             57056..57065 'old_row_2': array<vec2<f32>, 4>
+            57086..57093 'q2_term': ref<function, i32, read_write>
+            57086..57098 'q2_term == 2': bool
+            57097..57098 '2': integer
             57149..57157 'op_row_1': ref<function, array<vec2<f32>, 4>, read_write>
             57160..57176 'rowNeg...row_1)': array<vec2<f32>, 4>
             57167..57175 'op_row_1': ref<function, array<vec2<f32>, 4>, read_write>
@@ -6341,6 +6369,9 @@ fn execute(
             59059..59061 'o0': array<vec2<f32>, 4>
             59066..59071 'row_3': ref<function, array<vec2<f32>, 4>, read_write>
             59074..59076 'o1': array<vec2<f32>, 4>
+            59097..59101 'term': u32
+            59097..59107 'term == 3u': bool
+            59105..59107 '3u': u32
             59136..59138 'o0': array<vec2<f32>, 4>
             59141..59146 'row_0': ref<function, array<vec2<f32>, 4>, read_write>
             59152..59154 'o1': array<vec2<f32>, 4>
@@ -6376,6 +6407,9 @@ fn execute(
             59597..59599 'o0': array<vec2<f32>, 4>
             59604..59609 'row_3': ref<function, array<vec2<f32>, 4>, read_write>
             59612..59614 'o2': array<vec2<f32>, 4>
+            59635..59639 'term': u32
+            59635..59645 'term == 3u': bool
+            59643..59645 '3u': u32
             59674..59676 'o0': array<vec2<f32>, 4>
             59679..59684 'row_0': ref<function, array<vec2<f32>, 4>, read_write>
             59690..59692 'o2': array<vec2<f32>, 4>
@@ -6568,6 +6602,9 @@ fn execute(
             63177..63192 'vec2f(0.0, 0.0)': vec2<f32>
             63183..63186 '0.0': float
             63188..63191 '0.0': float
+            63214..63218 'term': [error]
+            63214..63223 'term == 3': [error]
+            63222..63223 '3': integer
             63280..63429 'set_1q... 0.0))': [error]
             63303..63311 'shot_idx': u32
             63313..63327 'survivor_is_q2': [error]
@@ -7531,6 +7568,9 @@ fn execute(
             77452..77482 'params..._start': i32
             77452..77496 'params..._index': i32
             77485..77496 'entry_index': ref<function, i32, read_write>
+            77519..77530 'entry_index': ref<function, i32, read_write>
+            77519..77545 'entry_..._index': bool
+            77533..77545 'target_index': i32
             77821..77830 'amp_entry': vec2<f32>
             77840..77851 'stateVector': ref<storage, array<vec2<f32>>, read_write>
             77840..77897 'stateV...index]': ref<storage, vec2<f32>, read_write>
@@ -7686,6 +7726,9 @@ fn execute(
             81203..81228 'paulis...sition': u32
             81216..81228 'bit_position': u32
             81232..81236 '0x7u': u32
+            81253..81265 'bit_position': u32
+            81253..81272 'bit_po...>= 32u': bool
+            81269..81272 '32u': u32
             81291..81333 '(pauli...& 0x7u': u32
             81292..81301 'paulis_hi': u32
             81292..81325 'paulis...- 32u)': u32
@@ -7790,6 +7833,7 @@ fn execute(
             83358..83362 'shot': ptr<storage, ShotData, read_write>
             83358..83378 'shot.q...1_mask': ref<storage, u32, read_write>
             83382..83392 'qubit_mask': u32
+            83417..83422 'was_1': bool
             83442..83446 'shot': ptr<storage, ShotData, read_write>
             83442..83462 'shot.q...1_mask': ref<storage, u32, read_write>
             83466..83477 '~qubit_mask': u32
@@ -10572,6 +10616,10 @@ fn execute(
             148481..148494 'vec2f(c, 0.0)': vec2<f32>
             148487..148488 'c': f32
             148490..148493 '0.0': float
+            148526..148528 'op': ptr<storage, Op, read>
+            148526..148531 'op.id': ref<storage, u32, read>
+            148526..148542 'op.id ...PID_RY': bool
+            148535..148542 'OPID_RY': u32
             148646..148650 'shot': ptr<storage, ShotData, read_write>
             148646..148658 'shot.unitary': ref<storage, array<vec2<f32>, 16>, read_write>
             148646..148661 'shot.unitary[0]': ref<storage, vec2<f32>, read_write>
@@ -10631,6 +10679,20 @@ fn execute(
             149163..149168 'angle': f32
             149171..149181 'sin(angle)': f32
             149175..149180 'angle': f32
+            149232..149234 'op': ptr<storage, Op, read>
+            149232..149237 'op.id': ref<storage, u32, read>
+            149232..149249 'op.id ...ID_RXX': bool
+            149232..149270 'op.id ...ID_RYY': bool
+            149232..149291 'op.id ...ID_RZZ': bool
+            149241..149249 'OPID_RXX': u32
+            149253..149255 'op': ptr<storage, Op, read>
+            149253..149258 'op.id': ref<storage, u32, read>
+            149253..149270 'op.id ...ID_RYY': bool
+            149262..149270 'OPID_RYY': u32
+            149274..149276 'op': ptr<storage, Op, read>
+            149274..149279 'op.id': ref<storage, u32, read>
+            149274..149291 'op.id ...ID_RZZ': bool
+            149283..149291 'OPID_RZZ': u32
             149318..149323 'angle': f32
             149326..149354 'resolv...t_idx)': f32
             149345..149353 'shot_idx': u32
@@ -10708,6 +10770,10 @@ fn execute(
             150022..150035 'vec2f(c, 0.0)': vec2<f32>
             150028..150029 'c': f32
             150031..150034 '0.0': float
+            150067..150069 'op': ptr<storage, Op, read>
+            150067..150072 'op.id': ref<storage, u32, read>
+            150067..150084 'op.id ...ID_RYY': bool
+            150076..150084 'OPID_RYY': u32
             150159..150163 'shot': ptr<storage, ShotData, read_write>
             150159..150171 'shot.unitary': ref<storage, array<vec2<f32>, 16>, read_write>
             150159..150174 'shot.unitary[0]': ref<storage, vec2<f32>, read_write>
@@ -10978,16 +11044,29 @@ fn execute(
             155565..155577 'shot.op_type': ref<storage, u32, read_write>
             155565..155588 'shot.o...PID_ID': bool
             155581..155588 'OPID_ID': u32
+            155625..155629 'shot': ptr<storage, ShotData, read_write>
+            155625..155637 'shot.op_type': ref<storage, u32, read_write>
+            155625..155662 'shot.o..._NOISE': bool
+            155641..155662 'OPID_C..._NOISE': u32
             155674..155716 'apply_..., tid)': [error]
             155697..155708 'workgroupId': vec3<u32>
             155697..155710 'workgroupId.x': u32
             155712..155715 'tid': u32
+            155733..155744 'IS_ADAPTIVE': bool
+            155733..155779 'IS_ADA..._NOISE': bool
+            155748..155752 'shot': ptr<storage, ShotData, read_write>
+            155748..155760 'shot.op_type': ref<storage, u32, read_write>
+            155748..155779 'shot.o..._NOISE': bool
+            155764..155779 'OPID_LOSS_NOISE': u32
             155878..155922 'apply_...p_idx)': [error]
             155890..155901 'workgroupId': vec3<u32>
             155890..155903 'workgroupId.x': u32
             155905..155908 'tid': u32
             155910..155914 'shot': ptr<storage, ShotData, read_write>
             155910..155921 'shot.op_idx': ref<storage, u32, read_write>
+            155939..155961 'is_1q_..._type)': bool
+            155948..155952 'shot': ptr<storage, ShotData, read_write>
+            155948..155960 'shot.op_type': ref<storage, u32, read_write>
             155977..155979 'q1': ref<function, u32, read_write>
             155998..156009 'IS_ADAPTIVE': bool
             156025..156027 'q1': ref<function, u32, read_write>

@@ -825,14 +825,10 @@ impl<'db> InferenceContext<'db> {
             },
             Statement::If {
                 condition,
-                block,
-                else_if_blocks,
+                then_block,
                 else_block,
             } => {
-                self.infer_statement(*block, body, return_type);
-                for else_if_block in else_if_blocks {
-                    self.infer_statement(*else_if_block, body, return_type);
-                }
+                self.infer_statement(*then_block, body, return_type);
                 if let Some(else_block) = else_block {
                     self.infer_statement(*else_block, body, return_type);
                 }

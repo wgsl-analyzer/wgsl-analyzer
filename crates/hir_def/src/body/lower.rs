@@ -329,23 +329,42 @@ impl Collector<'_> {
                         .if_block()
                         .and_then(|if_clause| if_clause.condition()),
                 );
-                let block = self.collect_compound_statement_opt(
+                let then_block = self.collect_compound_statement_opt(
                     if_statement
                         .if_block()
                         .and_then(|if_clause| if_clause.block()),
                 );
-                let else_if_blocks = if_statement
+
+                // Each block references the next one. So we need to go over them in reverse order.
+                let else_if_statements = if_statement
                     .else_if_blocks()
-                    .map(|block| self.collect_compound_statement_opt(block.block()))
-                    .collect();
+                    .map(|else_if_block| {
+                        let condition = self.collect_expression_opt(else_if_block.condition());
+                        let then_block = self.collect_compound_statement_opt(else_if_block.block());
+                        (condition, then_block)
+                    })
+                    .collect::<Vec<_>>();
+
                 let else_block = if_statement
                     .else_block()
                     .map(|block| self.collect_compound_statement_opt(block.block()));
+
+                let last_statement = else_if_statements.into_iter().rev().fold(
+                    else_block,
+                    |last_statement, (condition, then_block)| {
+                        let hir_statement = Statement::If {
+                            condition,
+                            then_block,
+                            else_block: last_statement,
+                        };
+                        Some(self.allocate_statement(hir_statement, AstPointer::new(statement)))
+                    },
+                );
+
                 Statement::If {
                     condition,
-                    block,
-                    else_if_blocks,
-                    else_block,
+                    then_block,
+                    else_block: last_statement,
                 }
             },
             ast::Statement::SwitchStatement(statement) => {
