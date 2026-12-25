@@ -52,45 +52,54 @@ impl ModCollector<'_> {
                     continue;
                 },
                 ModuleItemId::Function(id) => (
-                    &item_tree[id].name,
+                    Some(&item_tree[id].name),
                     ModuleDefinitionId::Function(Location::new(self.file_id, id).intern(self.db)),
                 ),
                 ModuleItemId::Struct(id) => (
-                    &item_tree[id].name,
+                    Some(&item_tree[id].name),
                     ModuleDefinitionId::Struct(Location::new(self.file_id, id).intern(self.db)),
                 ),
                 ModuleItemId::GlobalVariable(id) => (
-                    &item_tree[id].name,
+                    Some(&item_tree[id].name),
                     ModuleDefinitionId::GlobalVariable(
                         Location::new(self.file_id, id).intern(self.db),
                     ),
                 ),
                 ModuleItemId::GlobalConstant(id) => (
-                    &item_tree[id].name,
+                    Some(&item_tree[id].name),
                     ModuleDefinitionId::GlobalConstant(
                         Location::new(self.file_id, id).intern(self.db),
                     ),
                 ),
                 ModuleItemId::Override(id) => (
-                    &item_tree[id].name,
+                    Some(&item_tree[id].name),
                     ModuleDefinitionId::Override(Location::new(self.file_id, id).intern(self.db)),
                 ),
                 ModuleItemId::TypeAlias(id) => (
-                    &item_tree[id].name,
+                    Some(&item_tree[id].name),
                     ModuleDefinitionId::TypeAlias(Location::new(self.file_id, id).intern(self.db)),
                 ),
-                ModuleItemId::GlobalAssertStatement(_) => continue,
+                ModuleItemId::GlobalAssertStatement(id) => (
+                    None,
+                    ModuleDefinitionId::GlobalAssertStatement(
+                        Location::new(self.file_id, id).intern(self.db),
+                    ),
+                ),
             };
 
-            self.push_item(
-                name,
-                ModuleItem {
-                    definition,
-                    visibility: Visibility::Public,
-                    import: None,
-                },
-                *item,
-            );
+            self.push_definition(definition);
+
+            if let Some(name) = name {
+                self.push_item(
+                    name,
+                    ModuleItem {
+                        definition,
+                        visibility: Visibility::Public,
+                        import: None,
+                    },
+                    *item,
+                );
+            }
         }
     }
 
@@ -166,6 +175,13 @@ impl ModCollector<'_> {
                     name.clone(),
                 ));
         }
+    }
+
+    fn push_definition(
+        &mut self,
+        definition_id: ModuleDefinitionId,
+    ) {
+        self.item_scope.push_definition(definition_id);
     }
 
     fn push_import_path(

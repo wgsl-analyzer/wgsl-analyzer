@@ -724,7 +724,6 @@ dependencies = [
  "either",
  "hir-def",
  "hir-ty",
- "smallvec",
  "stdx",
  "syntax",
  "tracing",

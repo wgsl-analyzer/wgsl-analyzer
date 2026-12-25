@@ -44,6 +44,9 @@ pub struct ItemScope {
     /// Items visible in this scope. Includes both declarations and imported items.
     pub items: FxHashMap<Name, ModuleItem>,
 
+    /// The items "defined" in the module, including const assertions.
+    pub definitions: Vec<ModuleDefinitionId>,
+
     /// The diagnostics that need to be emitted for this module.
     pub diagnostics: Vec<DefDiagnostic>,
 }
@@ -60,7 +63,7 @@ impl ItemScope {
 }
 
 impl ItemScope {
-    /// Pushes an item and returns the old value if there is one.
+    /// Pushes a named item and returns the old value if there is one.
     #[must_use]
     pub(crate) fn push_item(
         &mut self,
@@ -68,6 +71,14 @@ impl ItemScope {
         definition: ModuleItem,
     ) -> Option<ModuleItem> {
         self.items.insert(name, definition)
+    }
+
+    /// Pushes an item and returns the old value if there is one.
+    pub(crate) fn push_definition(
+        &mut self,
+        definition: ModuleDefinitionId,
+    ) {
+        self.definitions.push(definition);
     }
 
     /// Pushes an import path and returns the old value if there is one.
@@ -157,10 +168,12 @@ impl ItemScope {
         let Self {
             import_paths,
             items,
+            definitions,
             diagnostics,
         } = self;
         import_paths.shrink_to_fit();
         items.shrink_to_fit();
+        definitions.shrink_to_fit();
         diagnostics.shrink_to_fit();
     }
 }

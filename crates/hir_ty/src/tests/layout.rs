@@ -2,7 +2,7 @@ use std::fmt::Write as _;
 
 use base_db::EditionedFileId;
 use expect_test::{Expect, expect};
-use hir_def::{db::ModuleDefinitionId, item_tree::ItemTree, signature::StructSignature};
+use hir_def::{db::ModuleDefinitionId, item_scope::ItemScope, signature::StructSignature};
 use test_fixture::WithFixture as _;
 use wgsl_types::syntax::AddressSpace;
 
@@ -10,7 +10,7 @@ use crate::{
     db::HirDatabase as _,
     layout::struct_member_layout,
     test_db::TestDatabase,
-    tests::{module_definitions, text_range_start},
+    tests::text_range_start,
     ty::pretty::{TypeVerbosity, pretty_type_with_verbosity},
 };
 
@@ -45,8 +45,8 @@ impl<'db> LayoutPrinter<'db> {
         &self,
         buffer: &mut String,
     ) {
-        let module_info = ItemTree::of(self.db, self.file_id);
-        let mut definitions = module_definitions(self.db, self.file_id, module_info);
+        let module_info = ItemScope::of(self.db, self.file_id);
+        let mut definitions = module_info.definitions.clone();
         definitions.sort_by_key(|definition| text_range_start(*definition, self.db));
         for definition in definitions {
             match definition {

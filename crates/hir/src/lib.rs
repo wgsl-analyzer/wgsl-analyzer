@@ -25,7 +25,6 @@ use hir_def::{
 };
 pub use hir_ty::{AddressSpace, db::HirDatabase};
 use hir_ty::{infer::InferenceResult, ty::Type};
-use smallvec::SmallVec;
 use stdx::impl_from;
 use syntax::{AstNode as _, HasName as _, SyntaxNode, ast, pointer::AstPointer};
 
@@ -377,45 +376,6 @@ impl ChildContainer {
             None
         }
     }
-}
-
-fn module_item_to_def(
-    db: &dyn HirDatabase,
-    file_id: EditionedFileId,
-    module_item: ModuleItemId,
-) -> SmallVec<[ModuleDef; 1]> {
-    let definition = match module_item {
-        ModuleItemId::Function(function) => {
-            let id = Location::new(file_id, function).intern(db);
-            ModuleDef::Function(Function { id })
-        },
-        ModuleItemId::Struct(r#struct) => {
-            let id = Location::new(file_id, r#struct).intern(db);
-            ModuleDef::Struct(Struct { id })
-        },
-        ModuleItemId::GlobalVariable(variable) => {
-            let id = Location::new(file_id, variable).intern(db);
-            ModuleDef::GlobalVariable(GlobalVariable { id })
-        },
-        ModuleItemId::GlobalConstant(constant) => {
-            let id = Location::new(file_id, constant).intern(db);
-            ModuleDef::GlobalConstant(GlobalConstant { id })
-        },
-        ModuleItemId::Override(constant) => {
-            let id = Location::new(file_id, constant).intern(db);
-            ModuleDef::Override(Override { id })
-        },
-        ModuleItemId::TypeAlias(type_alias) => {
-            let id = Location::new(file_id, type_alias).intern(db);
-            ModuleDef::TypeAlias(TypeAlias { id })
-        },
-        ModuleItemId::GlobalAssertStatement(global_assert_statement) => {
-            let id = Location::new(file_id, global_assert_statement).intern(db);
-            ModuleDef::GlobalAssertStatement(GlobalAssertStatement { id })
-        },
-        ModuleItemId::ImportStatement(_) => return smallvec::SmallVec::new(),
-    };
-    smallvec::smallvec![definition]
 }
 
 pub struct SourceAnalyzer<'db> {
@@ -777,6 +737,22 @@ impl ModuleDef {
     }
 }
 
+impl From<ModuleDefinitionId> for ModuleDef {
+    fn from(def_id: ModuleDefinitionId) -> Self {
+        match def_id {
+            ModuleDefinitionId::Function(id) => Self::Function(Function { id }),
+            ModuleDefinitionId::GlobalVariable(id) => Self::GlobalVariable(GlobalVariable { id }),
+            ModuleDefinitionId::GlobalConstant(id) => Self::GlobalConstant(GlobalConstant { id }),
+            ModuleDefinitionId::Override(id) => Self::Override(Override { id }),
+            ModuleDefinitionId::Struct(id) => Self::Struct(Struct { id }),
+            ModuleDefinitionId::TypeAlias(id) => Self::TypeAlias(TypeAlias { id }),
+            ModuleDefinitionId::GlobalAssertStatement(id) => {
+                Self::GlobalAssertStatement(GlobalAssertStatement { id })
+            },
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Copy)]
 pub struct Module {
     pub file_id: EditionedFileId,
@@ -795,15 +771,16 @@ impl HasSource for Module {
 }
 
 impl Module {
-    pub fn items(
+    pub fn definitions(
         self,
         db: &dyn HirDatabase,
     ) -> Vec<ModuleDef> {
-        let item_tree = ItemTree::of(db, self.file_id);
-        item_tree
-            .top_level_items()
+        let item_scope = ItemScope::of(db, self.file_id);
+        item_scope
+            .definitions
             .iter()
-            .flat_map(|item| module_item_to_def(db, self.file_id, *item))
+            .copied()
+            .map(ModuleDef::from)
             .collect()
     }
 
@@ -814,7 +791,7 @@ impl Module {
     ) {
         validate_identifiers(self.file_id, db, accumulator);
 
-        for item in self.items(db) {
+        for item in self.definitions(db) {
             match item {
                 ModuleDef::Function(_) => {},
                 ModuleDef::GlobalVariable(variable) => {
