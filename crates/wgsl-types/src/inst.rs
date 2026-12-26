@@ -62,10 +62,8 @@ pub enum Instance {
     Ptr(PtrInstance),
     Ref(RefInstance),
     Atomic(AtomicInstance),
-    /// This variant is used to refer to currently unreachable instances, including
-    /// instances of *opaque* types, such as textures and samplers, and instances that
-    /// cannot be computed yet.
-    Opaque(Type),
+    /// This variant is used to represent a type checking error.
+    Unknown,
 }
 
 impl Instance {
@@ -119,7 +117,6 @@ from_enum!(Instance::Mat(MatInstance));
 from_enum!(Instance::Ptr(PtrInstance));
 from_enum!(Instance::Ref(RefInstance));
 from_enum!(Instance::Atomic(AtomicInstance));
-from_enum!(Instance::Opaque(Type));
 
 // Transitive `From` implementations.
 // They have to be implemented manually unfortunately.
