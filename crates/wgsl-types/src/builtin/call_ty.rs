@@ -7,14 +7,14 @@
 //!
 //! Type-checking of some functions is incomplete.
 
-#![allow(non_snake_case)]
+#![expect(non_snake_case, reason = "inherited from wesl-rs")]
 
 use crate::{
     CallSignature, Error,
-    conv::{Convert, convert_all_ty, convert_ty},
-    syntax::*,
+    conv::{Convert as _, convert_all_ty, convert_ty},
+    syntax::{AccessMode, AddressSpace, SampledType},
     tplt::{BitcastTemplate, TpltParam},
-    ty::{StructMemberType, StructType, TextureDimensions, TextureType, Ty, Type},
+    ty::{StructMemberType, StructType, TextureDimensions, TextureType, Ty as _, Type},
 };
 
 type E = Error;
@@ -26,14 +26,15 @@ type E = Error;
 /// Does not include constructor built-ins, see [`type_ctor`][super::type_ctor].
 ///
 /// Some functions are still TODO, see [`call`][super::call] for the list of functions and statuses.
+#[expect(clippy::too_many_lines, reason = "big match statement")]
 pub fn type_builtin_fn(
     name: &str,
     tplt: Option<&[TpltParam]>,
     args: &[Type],
 ) -> Result<Option<Type>, E> {
-    let err = || {
+    let error = || {
         E::Signature(CallSignature {
-            name: name.to_string(),
+            name: name.to_owned(),
             tplt: tplt.map(|t| t.to_vec()),
             args: args.to_vec(),
         })
@@ -44,8 +45,8 @@ pub fn type_builtin_fn(
         ("bitcast", [a]) if let Some(tplt) = tplt => {
             let tplt = BitcastTemplate::parse(tplt)?;
             bitcast_t(tplt.ty(), a).map(Some)
-        }
-        _ if tplt.is_some() => Err(err()),
+        },
+        _ if tplt.is_some() => Err(error()),
         // logical
         ("all", [a]) => all(a).map(Some),
         ("any", [a]) => any(a).map(Some),
@@ -130,22 +131,22 @@ pub fn type_builtin_fn(
         ("textureGather", [a1, a2, a3]) => textureGather(a1, a2, a3, None, None, None).map(Some),
         ("textureGather", [a1, a2, a3, a4]) => {
             textureGather(a1, a2, a3, Some(a4), None, None).map(Some)
-        }
+        },
         ("textureGather", [a1, a2, a3, a4, a5]) => {
             textureGather(a1, a2, a3, Some(a4), Some(a5), None).map(Some)
-        }
+        },
         ("textureGather", [a1, a2, a3, a4, a5, a6]) => {
             textureGather(a1, a2, a3, Some(a4), Some(a5), Some(a6)).map(Some)
-        }
+        },
         ("textureGatherCompare", [a1, a2, a3, a4]) => {
             textureGatherCompare(a1, a2, a3, a4, None, None).map(Some)
-        }
+        },
         ("textureGatherCompare", [a1, a2, a3, a4, a5]) => {
             textureGatherCompare(a1, a2, a3, a4, Some(a5), None).map(Some)
-        }
+        },
         ("textureGatherCompare", [a1, a2, a3, a4, a5, a6]) => {
             textureGatherCompare(a1, a2, a3, a4, Some(a5), Some(a6)).map(Some)
-        }
+        },
         ("textureLoad", [a1, a2]) => textureLoad(a1, a2, None, None).map(Some),
         ("textureLoad", [a1, a2, a3]) => textureLoad(a1, a2, Some(a3), None).map(Some),
         ("textureLoad", [a1, a2, a3, a4]) => textureLoad(a1, a2, Some(a3), Some(a4)).map(Some),
@@ -156,55 +157,55 @@ pub fn type_builtin_fn(
         ("textureSample", [a1, a2, a3, a4]) => textureSample(a1, a2, a3, Some(a4), None).map(Some),
         ("textureSample", [a1, a2, a3, a4, a5]) => {
             textureSample(a1, a2, a3, Some(a4), Some(a5)).map(Some)
-        }
+        },
         ("textureSampleBias", [a1, a2, a3, a4]) => {
             textureSampleBias(a1, a2, a3, a4, None, None).map(Some)
-        }
+        },
         ("textureSampleBias", [a1, a2, a3, a4, a5]) => {
             textureSampleBias(a1, a2, a3, a4, Some(a5), None).map(Some)
-        }
+        },
         ("textureSampleBias", [a1, a2, a3, a4, a5, a6]) => {
             textureSampleBias(a1, a2, a3, a4, Some(a5), Some(a6)).map(Some)
-        }
+        },
         ("textureSampleCompare", [a1, a2, a3, a4]) => {
             textureSampleCompare(a1, a2, a3, a4, None, None).map(Some)
-        }
+        },
         ("textureSampleCompare", [a1, a2, a3, a4, a5]) => {
             textureSampleCompare(a1, a2, a3, a4, Some(a5), None).map(Some)
-        }
+        },
         ("textureSampleCompare", [a1, a2, a3, a4, a5, a6]) => {
             textureSampleCompare(a1, a2, a3, a4, Some(a5), Some(a6)).map(Some)
-        }
+        },
         ("textureSampleCompareLevel", [a1, a2, a3, a4]) => {
             textureSampleCompareLevel(a1, a2, a3, a4, None, None).map(Some)
-        }
+        },
         ("textureSampleCompareLevel", [a1, a2, a3, a4, a5]) => {
             textureSampleCompareLevel(a1, a2, a3, a4, Some(a5), None).map(Some)
-        }
+        },
         ("textureSampleCompareLevel", [a1, a2, a3, a4, a5, a6]) => {
             textureSampleCompareLevel(a1, a2, a3, a4, Some(a5), Some(a6)).map(Some)
-        }
+        },
         ("textureSampleGrad", [a1, a2, a3, a4, a5]) => {
             textureSampleGrad(a1, a2, a3, a4, a5, None, None).map(Some)
-        }
+        },
         ("textureSampleGrad", [a1, a2, a3, a4, a5, a6]) => {
             textureSampleGrad(a1, a2, a3, a4, a5, Some(a6), None).map(Some)
-        }
+        },
         ("textureSampleGrad", [a1, a2, a3, a4, a5, a6, a7]) => {
             textureSampleGrad(a1, a2, a3, a4, a5, Some(a6), Some(a7)).map(Some)
-        }
+        },
         ("textureSampleLevel", [a1, a2, a3, a4]) => {
             textureSampleLevel(a1, a2, a3, a4, None, None).map(Some)
-        }
+        },
         ("textureSampleLevel", [a1, a2, a3, a4, a5]) => {
             textureSampleLevel(a1, a2, a3, a4, Some(a5), None).map(Some)
-        }
+        },
         ("textureSampleLevel", [a1, a2, a3, a4, a5, a6]) => {
             textureSampleLevel(a1, a2, a3, a4, Some(a5), Some(a6)).map(Some)
-        }
+        },
         ("textureSampleBaseClampToEdge", [a1, a2, a3]) => {
             textureSampleBaseClampToEdge(a1, a2, a3).map(Some)
-        }
+        },
         ("textureStore", [a1, a2, a3]) => textureStore(a1, a2, a3, None).map(|()| None),
         ("textureStore", [a1, a2, a3, a4]) => textureStore(a1, a2, a3, Some(a4)).map(|()| None),
         // atomic
@@ -220,7 +221,7 @@ pub fn type_builtin_fn(
         ("atomicExchange", [a1, a2]) => atomicExchange(a1, a2).map(Some),
         ("atomicCompareExchangeWeak", [a1, a2, a3]) => {
             atomicCompareExchangeWeak(a1, a2, a3).map(Some)
-        }
+        },
         // packing
         ("pack4x8snorm", [a]) => pack4x8snorm(a).map(Some),
         ("pack4x8unorm", [a]) => pack4x8unorm(a).map(Some),
@@ -244,7 +245,7 @@ pub fn type_builtin_fn(
         ("workgroupBarrier", []) => Ok(None),
         ("workgroupUniformLoad", [Type::Ptr(AddressSpace::Workgroup, t, _)]) => {
             Ok(Some(*t.clone()))
-        }
+        },
         // subgroup
         ("subgroupAdd", [a]) => subgroupAdd(a).map(Some),
         ("subgroupExclusiveAdd", [a]) => subgroupExclusiveAdd(a).map(Some),
@@ -282,7 +283,7 @@ pub fn type_builtin_fn(
         #[cfg(feature = "naga-ext")]
         ("rayQueryGenerateIntersection", [a1, a2]) => {
             rayQueryGenerateIntersection(a1, a2).map(|()| None)
-        }
+        },
         #[cfg(feature = "naga-ext")]
         ("rayQueryConfirmIntersection", [a]) => rayQueryConfirmIntersection(a).map(|()| None),
         #[cfg(feature = "naga-ext")]
@@ -298,7 +299,7 @@ pub fn type_builtin_fn(
         // naga ray tracing pipelines extension
         #[cfg(feature = "naga-ext")]
         ("traceRay", [a1, a2, a3]) => traceRay(a1, a2, a3).map(|()| None),
-        _ => Err(err()),
+        _ => Err(error()),
     }
 }
 
@@ -347,10 +348,10 @@ pub(crate) fn frexp_struct_type(ty: &Type) -> Option<StructType> {
             _ => exp_inner_ty,
         };
         StructType {
-            name: name.to_string(),
+            name: name.to_owned(),
             members: vec![
-                StructMemberType::new("fract".to_string(), ty.clone()),
-                StructMemberType::new("exp".to_string(), exp_ty),
+                StructMemberType::new("fract".to_owned(), ty.clone()),
+                StructMemberType::new("exp".to_owned(), exp_ty),
             ],
         }
     })
@@ -387,36 +388,36 @@ pub(crate) fn modf_struct_name(ty: &Type) -> Option<&'static str> {
 
 pub(crate) fn atomic_compare_exchange_struct_type(ty: &Type) -> StructType {
     StructType {
-        name: "__atomic_compare_exchange_result".to_string(),
+        name: "__atomic_compare_exchange_result".to_owned(),
         members: vec![
-            StructMemberType::new("old_value".to_string(), ty.clone()),
-            StructMemberType::new("exchanged".to_string(), Type::Bool),
+            StructMemberType::new("old_value".to_owned(), ty.clone()),
+            StructMemberType::new("exchanged".to_owned(), Type::Bool),
         ],
     }
 }
 
 pub(crate) fn modf_struct_type(ty: &Type) -> Option<StructType> {
     modf_struct_name(ty).map(|name| StructType {
-        name: name.to_string(),
+        name: name.to_owned(),
         members: vec![
-            StructMemberType::new("fract".to_string(), ty.clone()),
-            StructMemberType::new("whole".to_string(), ty.clone()),
+            StructMemberType::new("fract".to_owned(), ty.clone()),
+            StructMemberType::new("whole".to_owned(), ty.clone()),
         ],
     })
 }
 
 #[cfg(feature = "naga-ext")]
-#[allow(unused)]
+#[expect(unused, reason = "inherited from wesl-rs")]
 pub(crate) fn ray_desc_struct_type() -> StructType {
     StructType {
-        name: "RayDesc".to_string(),
+        name: "RayDesc".to_owned(),
         members: vec![
-            StructMemberType::new("flags".to_string(), Type::U32),
-            StructMemberType::new("cull_mask".to_string(), Type::U32),
-            StructMemberType::new("t_min".to_string(), Type::F32),
-            StructMemberType::new("t_max".to_string(), Type::F32),
-            StructMemberType::new("origin".to_string(), Type::Vec(3, Box::new(Type::F32))),
-            StructMemberType::new("dir".to_string(), Type::Vec(3, Box::new(Type::F32))),
+            StructMemberType::new("flags".to_owned(), Type::U32),
+            StructMemberType::new("cull_mask".to_owned(), Type::U32),
+            StructMemberType::new("t_min".to_owned(), Type::F32),
+            StructMemberType::new("t_max".to_owned(), Type::F32),
+            StructMemberType::new("origin".to_owned(), Type::Vec(3, Box::new(Type::F32))),
+            StructMemberType::new("dir".to_owned(), Type::Vec(3, Box::new(Type::F32))),
         ],
     }
 }
@@ -424,26 +425,23 @@ pub(crate) fn ray_desc_struct_type() -> StructType {
 #[cfg(feature = "naga-ext")]
 pub(crate) fn ray_intersection_struct_type() -> StructType {
     StructType {
-        name: "RayIntersection".to_string(),
+        name: "RayIntersection".to_owned(),
         members: vec![
-            StructMemberType::new("kind".to_string(), Type::U32),
-            StructMemberType::new("t".to_string(), Type::F32),
-            StructMemberType::new("instance_custom_data".to_string(), Type::U32),
-            StructMemberType::new("instance_index".to_string(), Type::U32),
-            StructMemberType::new("sbt_record_offset".to_string(), Type::U32),
-            StructMemberType::new("geometry_index".to_string(), Type::U32),
-            StructMemberType::new("primitive_index".to_string(), Type::U32),
+            StructMemberType::new("kind".to_owned(), Type::U32),
+            StructMemberType::new("t".to_owned(), Type::F32),
+            StructMemberType::new("instance_custom_data".to_owned(), Type::U32),
+            StructMemberType::new("instance_index".to_owned(), Type::U32),
+            StructMemberType::new("sbt_record_offset".to_owned(), Type::U32),
+            StructMemberType::new("geometry_index".to_owned(), Type::U32),
+            StructMemberType::new("primitive_index".to_owned(), Type::U32),
+            StructMemberType::new("barycentrics".to_owned(), Type::Vec(2, Box::new(Type::F32))),
+            StructMemberType::new("front_face".to_owned(), Type::Bool),
             StructMemberType::new(
-                "barycentrics".to_string(),
-                Type::Vec(2, Box::new(Type::F32)),
-            ),
-            StructMemberType::new("front_face".to_string(), Type::Bool),
-            StructMemberType::new(
-                "object_to_world".to_string(),
+                "object_to_world".to_owned(),
                 Type::Mat(4, 3, Box::new(Type::F32)),
             ),
             StructMemberType::new(
-                "world_to_object".to_string(),
+                "world_to_object".to_owned(),
                 Type::Mat(4, 3, Box::new(Type::F32)),
             ),
         ],
@@ -474,7 +472,10 @@ fn inner_is_bool(ty: &Type) -> bool {
 /// we assume `tplt_ty` is a concrete numeric scalar or concrete numeric vector.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#bitcast-builtin>
-pub fn bitcast_t(tplt_ty: &Type, e: &Type) -> Result<Type, E> {
+pub fn bitcast_t(
+    tplt_ty: &Type,
+    e: &Type,
+) -> Result<Type, E> {
     if tplt_ty.size_of() != e.concretize().size_of() {
         Err(E::Builtin(
             "`bitcast` argument must have the same byte length as the template type",
@@ -522,7 +523,11 @@ pub fn any(e: &Type) -> Result<Type, E> {
 /// `select()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#select-builtin>
-pub fn select(f: &Type, t: &Type, cond: &Type) -> Result<Type, E> {
+pub fn select(
+    f: &Type,
+    t: &Type,
+    cond: &Type,
+) -> Result<Type, E> {
     let ty = convert_ty(f, t).ok_or(E::Builtin(
         "`select` 1st and 2nd arguments are incompatible",
     ))?;
@@ -540,7 +545,7 @@ pub fn select(f: &Type, t: &Type, cond: &Type) -> Result<Type, E> {
             } else {
                 Ok(ty.clone())
             }
-        }
+        },
         (ty, Type::Bool) if ty.is_scalar() || ty.is_vec() => Ok(ty.clone()),
         (_, Type::Bool) => Err(E::Builtin(
             "`select` 1st and 2nd arguments must be a scalar or vector",
@@ -565,7 +570,7 @@ pub fn arrayLength(p: &Type) -> Result<Type, E> {
             if a_m.is_read() && matches!(**t, Type::Array(_, None)) =>
         {
             Ok(Type::U32)
-        }
+        },
         _ => Err(E::Builtin(
             "`arrayLength` argument must be a pointer to runtime-sized array, with `storage` address space and `read` or `read_write` access mode",
         )),
@@ -651,7 +656,10 @@ pub fn atanh(e: &Type) -> Result<Type, E> {
 /// `atan2()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#atan2-builtin>
-pub fn atan2(y: &Type, x: &Type) -> Result<Type, E> {
+pub fn atan2(
+    y: &Type,
+    x: &Type,
+) -> Result<Type, E> {
     let ty = convert_ty(y, x).ok_or(E::Builtin("`atan2 arguments are incompatible`"))?;
     inner_is_float(ty).then_some(ty.clone()).ok_or(E::Builtin(
         "`atan2` expects float scalar or vector arguments",
@@ -670,7 +678,11 @@ pub fn ceil(e: &Type) -> Result<Type, E> {
 /// `clamp()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#clamp>
-pub fn clamp(e: &Type, low: &Type, high: &Type) -> Result<Type, E> {
+pub fn clamp(
+    e: &Type,
+    low: &Type,
+    high: &Type,
+) -> Result<Type, E> {
     let ty =
         convert_all_ty([e, low, high]).ok_or(E::Builtin("`clamp` arguments are incompatible"))?;
     if inner_is_numeric(ty) {
@@ -738,7 +750,10 @@ pub fn countTrailingZeros(e: &Type) -> Result<Type, E> {
 /// `cross()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#cross-builtin>
-pub fn cross(a: &Type, b: &Type) -> Result<Type, E> {
+pub fn cross(
+    a: &Type,
+    b: &Type,
+) -> Result<Type, E> {
     let ty = convert_ty(a, b).ok_or(E::Builtin("`cross` arguments are incompatible"))?;
     match ty {
         Type::Vec(3, t) if t.is_float() => Ok(ty.clone()),
@@ -770,7 +785,10 @@ pub fn determinant(e: &Type) -> Result<Type, E> {
 /// `distance()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#distance-builtin>
-pub fn distance(e1: &Type, e2: &Type) -> Result<Type, E> {
+pub fn distance(
+    e1: &Type,
+    e2: &Type,
+) -> Result<Type, E> {
     let ty = convert_ty(e1, e2).ok_or(E::Builtin("`distance` arguments are incompatible"))?;
     inner_is_float(ty)
         .then_some(ty.inner_ty())
@@ -782,7 +800,10 @@ pub fn distance(e1: &Type, e2: &Type) -> Result<Type, E> {
 /// `dot()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#dot-builtin>
-pub fn dot(e1: &Type, e2: &Type) -> Result<Type, E> {
+pub fn dot(
+    e1: &Type,
+    e2: &Type,
+) -> Result<Type, E> {
     let ty = convert_ty(e1, e2).ok_or(E::Builtin("`dot` arguments are incompatible"))?;
     match ty {
         Type::Vec(_, t) if t.is_numeric() => Ok(*t.clone()),
@@ -795,7 +816,10 @@ pub fn dot(e1: &Type, e2: &Type) -> Result<Type, E> {
 /// `dot4U8Packed()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#dot4U8Packed-builtin>
-pub fn dot4U8Packed(e1: &Type, e2: &Type) -> Result<Type, E> {
+pub fn dot4U8Packed(
+    e1: &Type,
+    e2: &Type,
+) -> Result<Type, E> {
     if e1.is_convertible_to(&Type::U32) && e2.is_convertible_to(&Type::U32) {
         Ok(Type::U32)
     } else {
@@ -806,7 +830,10 @@ pub fn dot4U8Packed(e1: &Type, e2: &Type) -> Result<Type, E> {
 /// `dot4I8Packed()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#dot4I8Packed-builtin>
-pub fn dot4I8Packed(e1: &Type, e2: &Type) -> Result<Type, E> {
+pub fn dot4I8Packed(
+    e1: &Type,
+    e2: &Type,
+) -> Result<Type, E> {
     if e1.is_convertible_to(&Type::U32) && e2.is_convertible_to(&Type::U32) {
         Ok(Type::I32)
     } else {
@@ -835,7 +862,11 @@ pub fn exp2(e: &Type) -> Result<Type, E> {
 /// `extractBits()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#extractBits-builtin>
-pub fn extractBits(e: &Type, offset: &Type, count: &Type) -> Result<Type, E> {
+pub fn extractBits(
+    e: &Type,
+    offset: &Type,
+    count: &Type,
+) -> Result<Type, E> {
     if !inner_is_integer(e) {
         Err(E::Builtin(
             "`extractBits` 1st argument must be an integer scalar or vector",
@@ -852,7 +883,11 @@ pub fn extractBits(e: &Type, offset: &Type, count: &Type) -> Result<Type, E> {
 /// `faceForward()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#faceForward-builtin>
-pub fn faceForward(e1: &Type, e2: &Type, e3: &Type) -> Result<Type, E> {
+pub fn faceForward(
+    e1: &Type,
+    e2: &Type,
+    e3: &Type,
+) -> Result<Type, E> {
     let ty = convert_all_ty([e1, e2, e3])
         .ok_or(E::Builtin("`faceForward` arguments are incompatible"))?;
     if matches!(ty, Type::Vec(_, t) if t.is_float()) {
@@ -902,7 +937,11 @@ pub fn floor(e: &Type) -> Result<Type, E> {
 /// `fma()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#fma-builtin>
-pub fn fma(e1: &Type, e2: &Type, e3: &Type) -> Result<Type, E> {
+pub fn fma(
+    e1: &Type,
+    e2: &Type,
+    e3: &Type,
+) -> Result<Type, E> {
     let ty = convert_all_ty([e1, e2, e3]).ok_or(E::Builtin("`fma` arguments are incompatible"))?;
     inner_is_float(ty).then_some(ty.clone()).ok_or(E::Builtin(
         "`fma` expects three float scalar or vector arguments",
@@ -936,7 +975,12 @@ pub fn frexp(e: &Type) -> Result<Type, E> {
 /// `insertBits()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#insertBits-builtin>
-pub fn insertBits(e: &Type, newbits: &Type, offset: &Type, count: &Type) -> Result<Type, E> {
+pub fn insertBits(
+    e: &Type,
+    newbits: &Type,
+    offset: &Type,
+    count: &Type,
+) -> Result<Type, E> {
     let ty = convert_ty(e, newbits).ok_or(E::Builtin("`insertBits` arguments are incompatible"))?;
 
     if !inner_is_integer(ty) {
@@ -962,7 +1006,10 @@ pub fn inverseSqrt(e: &Type) -> Result<Type, E> {
 /// `ldexp()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#ldexp-builtin>
-pub fn ldexp(e1: &Type, e2: &Type) -> Result<Type, E> {
+pub fn ldexp(
+    e1: &Type,
+    e2: &Type,
+) -> Result<Type, E> {
     if !inner_is_float(e1) {
         Err(E::Builtin(
             "`ldexp` 1st argument must be a float scalar or vector",
@@ -1017,7 +1064,10 @@ pub fn log2(e: &Type) -> Result<Type, E> {
 /// `max()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#max-builtin>
-pub fn max(e1: &Type, e2: &Type) -> Result<Type, E> {
+pub fn max(
+    e1: &Type,
+    e2: &Type,
+) -> Result<Type, E> {
     let ty = convert_ty(e1, e2).ok_or(E::Builtin("`max` arguments are incompatible"))?;
     inner_is_numeric(ty).then_some(ty.clone()).ok_or(E::Builtin(
         "`max` expects two numeric scalar or vector arguments",
@@ -1027,7 +1077,10 @@ pub fn max(e1: &Type, e2: &Type) -> Result<Type, E> {
 /// `min()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#min-builtin>
-pub fn min(e1: &Type, e2: &Type) -> Result<Type, E> {
+pub fn min(
+    e1: &Type,
+    e2: &Type,
+) -> Result<Type, E> {
     let ty = convert_ty(e1, e2).ok_or(E::Builtin("`min` arguments are incompatible"))?;
     inner_is_numeric(ty).then_some(ty.clone()).ok_or(E::Builtin(
         "`min` expects two numeric scalar or vector arguments",
@@ -1037,7 +1090,11 @@ pub fn min(e1: &Type, e2: &Type) -> Result<Type, E> {
 /// `mix()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#mix-builtin>
-pub fn mix(e1: &Type, e2: &Type, e3: &Type) -> Result<Type, E> {
+pub fn mix(
+    e1: &Type,
+    e2: &Type,
+    e3: &Type,
+) -> Result<Type, E> {
     // e1 and e2 have to be the same type, but e3 can be the same type or the same inner type.
     let ty =
         convert_ty(e1, e2).ok_or(E::Builtin("`mix` 1st and 2nd arguments are incompatible"))?;
@@ -1093,7 +1150,10 @@ pub fn normalize(e: &Type) -> Result<Type, E> {
 /// `pow()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#pow-builtin>
-pub fn pow(e1: &Type, e2: &Type) -> Result<Type, E> {
+pub fn pow(
+    e1: &Type,
+    e2: &Type,
+) -> Result<Type, E> {
     let ty = convert_ty(e1, e2).ok_or(E::Builtin("`pow` arguments are incompatible"))?;
     inner_is_float(ty).then_some(ty.clone()).ok_or(E::Builtin(
         "`pow` argument must be a float scalar or vector",
@@ -1125,7 +1185,10 @@ pub fn radians(e: &Type) -> Result<Type, E> {
 /// `reflect()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#reflect-builtin>
-pub fn reflect(e1: &Type, e2: &Type) -> Result<Type, E> {
+pub fn reflect(
+    e1: &Type,
+    e2: &Type,
+) -> Result<Type, E> {
     let ty = convert_ty(e1, e2).ok_or(E::Builtin("`reflect` arguments are incompatible"))?;
     if ty.is_vec() && ty.inner_ty().is_float() {
         Ok(ty.clone())
@@ -1137,7 +1200,11 @@ pub fn reflect(e1: &Type, e2: &Type) -> Result<Type, E> {
 /// `refract()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#refract-builtin>
-pub fn refract(e1: &Type, e2: &Type, e3: &Type) -> Result<Type, E> {
+pub fn refract(
+    e1: &Type,
+    e2: &Type,
+    e3: &Type,
+) -> Result<Type, E> {
     let ty = convert_ty(e1, e2).ok_or(E::Builtin(
         "`refract` 1st and 2nd arguments are incompatible",
     ))?;
@@ -1222,7 +1289,11 @@ pub fn sinh(e: &Type) -> Result<Type, E> {
 /// `smoothstep()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#smoothstep-builtin>
-pub fn smoothstep(edge0: &Type, edge1: &Type, x: &Type) -> Result<Type, E> {
+pub fn smoothstep(
+    edge0: &Type,
+    edge1: &Type,
+    x: &Type,
+) -> Result<Type, E> {
     let ty = convert_all_ty([edge0, edge1, x])
         .ok_or(E::Builtin("`smoothstep` arguments are incompatible"))?;
     inner_is_float(ty).then_some(ty.clone()).ok_or(E::Builtin(
@@ -1242,7 +1313,10 @@ pub fn sqrt(e: &Type) -> Result<Type, E> {
 /// `step()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#step-builtin>
-pub fn step(edge: &Type, x: &Type) -> Result<Type, E> {
+pub fn step(
+    edge: &Type,
+    x: &Type,
+) -> Result<Type, E> {
     let ty = convert_all_ty([edge, x]).ok_or(E::Builtin("`step` arguments are incompatible"))?;
     inner_is_float(ty).then_some(ty.clone()).ok_or(E::Builtin(
         "`step` expects two float scalar or vector arguments",
@@ -1443,7 +1517,10 @@ pub fn fwidthFine(e: &Type) -> Result<Type, E> {
 /// `textureDimensions()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#textureDimensions>
-pub fn textureDimensions(t: &Type, level: Option<&Type>) -> Result<Type, E> {
+pub fn textureDimensions(
+    t: &Type,
+    level: Option<&Type>,
+) -> Result<Type, E> {
     match t {
         Type::Texture(t) => {
             let ret = match t.dimensions() {
@@ -1461,7 +1538,7 @@ pub fn textureDimensions(t: &Type, level: Option<&Type>) -> Result<Type, E> {
             } else {
                 Ok(ret)
             }
-        }
+        },
         _ => Err(E::Builtin(
             "`textureDimensions` 1st argument must be a texture",
         )),
@@ -1767,7 +1844,11 @@ pub fn textureSampleLevel(
 /// `textureSampleBaseClampToEdge()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#textureSampleBaseClampToEdge>
-pub fn textureSampleBaseClampToEdge(e1: &Type, _e2: &Type, _e3: &Type) -> Result<Type, E> {
+pub fn textureSampleBaseClampToEdge(
+    e1: &Type,
+    _e2: &Type,
+    _e3: &Type,
+) -> Result<Type, E> {
     if matches!(
         e1,
         Type::Texture(TextureType::Sampled2D(SampledType::F32) | TextureType::External)
@@ -1784,7 +1865,12 @@ pub fn textureSampleBaseClampToEdge(e1: &Type, _e2: &Type, _e3: &Type) -> Result
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#textureStore>
 // TODO: typecheck the other arguments
-pub fn textureStore(e1: &Type, _e2: &Type, _e3: &Type, _e4: Option<&Type>) -> Result<(), E> {
+pub fn textureStore(
+    e1: &Type,
+    _e2: &Type,
+    _e3: &Type,
+    _e4: Option<&Type>,
+) -> Result<(), E> {
     if let Type::Texture(t) = e1
         && t.is_storage()
     {
@@ -1829,7 +1915,10 @@ pub fn atomicLoad(e: &Type) -> Result<Type, E> {
 /// `atomicStore()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#atomicStore-builtin>
-pub fn atomicStore(e1: &Type, e2: &Type) -> Result<(), E> {
+pub fn atomicStore(
+    e1: &Type,
+    e2: &Type,
+) -> Result<(), E> {
     if let Type::Ptr(a_s, ptr_ty, a_m) = e1
         && let Type::Atomic(ty) = &**ptr_ty
     {
@@ -1858,7 +1947,10 @@ pub fn atomicStore(e1: &Type, e2: &Type) -> Result<(), E> {
 /// `atomicAdd()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#atomicAdd-builtin>
-pub fn atomicAdd(e1: &Type, e2: &Type) -> Result<Type, E> {
+pub fn atomicAdd(
+    e1: &Type,
+    e2: &Type,
+) -> Result<Type, E> {
     if let Type::Ptr(a_s, ptr_ty, a_m) = e1
         && let Type::Atomic(ty) = &**ptr_ty
     {
@@ -1887,7 +1979,10 @@ pub fn atomicAdd(e1: &Type, e2: &Type) -> Result<Type, E> {
 /// `atomicSub()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#atomicSub-builtin>
-pub fn atomicSub(e1: &Type, e2: &Type) -> Result<Type, E> {
+pub fn atomicSub(
+    e1: &Type,
+    e2: &Type,
+) -> Result<Type, E> {
     if let Type::Ptr(a_s, ptr_ty, a_m) = e1
         && let Type::Atomic(ty) = &**ptr_ty
     {
@@ -1916,7 +2011,10 @@ pub fn atomicSub(e1: &Type, e2: &Type) -> Result<Type, E> {
 /// `atomicMax()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#atomicMax-builtin>
-pub fn atomicMax(e1: &Type, e2: &Type) -> Result<Type, E> {
+pub fn atomicMax(
+    e1: &Type,
+    e2: &Type,
+) -> Result<Type, E> {
     if let Type::Ptr(a_s, ptr_ty, a_m) = e1
         && let Type::Atomic(ty) = &**ptr_ty
     {
@@ -1945,7 +2043,10 @@ pub fn atomicMax(e1: &Type, e2: &Type) -> Result<Type, E> {
 /// `atomicMin()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#atomicMin-builtin>
-pub fn atomicMin(e1: &Type, e2: &Type) -> Result<Type, E> {
+pub fn atomicMin(
+    e1: &Type,
+    e2: &Type,
+) -> Result<Type, E> {
     if let Type::Ptr(a_s, ptr_ty, a_m) = e1
         && let Type::Atomic(ty) = &**ptr_ty
     {
@@ -1974,7 +2075,10 @@ pub fn atomicMin(e1: &Type, e2: &Type) -> Result<Type, E> {
 /// `atomicAnd()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#atomicAnd-builtin>
-pub fn atomicAnd(e1: &Type, e2: &Type) -> Result<Type, E> {
+pub fn atomicAnd(
+    e1: &Type,
+    e2: &Type,
+) -> Result<Type, E> {
     if let Type::Ptr(a_s, ptr_ty, a_m) = e1
         && let Type::Atomic(ty) = &**ptr_ty
     {
@@ -2003,7 +2107,10 @@ pub fn atomicAnd(e1: &Type, e2: &Type) -> Result<Type, E> {
 /// `atomicOr()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#atomicOr-builtin>
-pub fn atomicOr(e1: &Type, e2: &Type) -> Result<Type, E> {
+pub fn atomicOr(
+    e1: &Type,
+    e2: &Type,
+) -> Result<Type, E> {
     if let Type::Ptr(a_s, ptr_ty, a_m) = e1
         && let Type::Atomic(ty) = &**ptr_ty
     {
@@ -2032,7 +2139,10 @@ pub fn atomicOr(e1: &Type, e2: &Type) -> Result<Type, E> {
 /// `atomicXor()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#atomicXor-builtin>
-pub fn atomicXor(e1: &Type, e2: &Type) -> Result<Type, E> {
+pub fn atomicXor(
+    e1: &Type,
+    e2: &Type,
+) -> Result<Type, E> {
     if let Type::Ptr(a_s, ptr_ty, a_m) = e1
         && let Type::Atomic(ty) = &**ptr_ty
     {
@@ -2061,7 +2171,10 @@ pub fn atomicXor(e1: &Type, e2: &Type) -> Result<Type, E> {
 /// `atomicExchange()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#atomicExchange-builtin>
-pub fn atomicExchange(e1: &Type, e2: &Type) -> Result<Type, E> {
+pub fn atomicExchange(
+    e1: &Type,
+    e2: &Type,
+) -> Result<Type, E> {
     if let Type::Ptr(a_s, ptr_ty, a_m) = e1
         && let Type::Atomic(ty) = &**ptr_ty
     {
@@ -2090,7 +2203,11 @@ pub fn atomicExchange(e1: &Type, e2: &Type) -> Result<Type, E> {
 /// `atomicCompareExchangeWeak()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#atomicCompareExchangeWeak-builtin>
-pub fn atomicCompareExchangeWeak(e1: &Type, e2: &Type, e3: &Type) -> Result<Type, E> {
+pub fn atomicCompareExchangeWeak(
+    e1: &Type,
+    e2: &Type,
+    e3: &Type,
+) -> Result<Type, E> {
     let Type::Ptr(a_s, ptr_ty, a_m) = e1 else {
         return Err(E::Builtin(
             "`atomicCompareExchangeWeak` expects a pointer to atomic argument",
@@ -2406,7 +2523,10 @@ pub fn subgroupBallot(pred: Option<&Type>) -> Result<Type, E> {
 /// `subgroupBroadcast()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#subgroupBroadcast-builtin>
-pub fn subgroupBroadcast(e: &Type, id: &Type) -> Result<Type, E> {
+pub fn subgroupBroadcast(
+    e: &Type,
+    id: &Type,
+) -> Result<Type, E> {
     if inner_is_numeric(e) && id.is_integer() {
         Ok(e.concretize())
     } else {
@@ -2517,7 +2637,10 @@ pub fn subgroupOr(e: &Type) -> Result<Type, E> {
 /// `subgroupShuffle()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#subgroupShuffle-builtin>
-pub fn subgroupShuffle(e: &Type, id: &Type) -> Result<Type, E> {
+pub fn subgroupShuffle(
+    e: &Type,
+    id: &Type,
+) -> Result<Type, E> {
     if inner_is_numeric(e) && id.is_integer() {
         Ok(e.concretize())
     } else {
@@ -2530,7 +2653,10 @@ pub fn subgroupShuffle(e: &Type, id: &Type) -> Result<Type, E> {
 /// `subgroupShuffleDown()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#subgroupShuffleDown-builtin>
-pub fn subgroupShuffleDown(e: &Type, delta: &Type) -> Result<Type, E> {
+pub fn subgroupShuffleDown(
+    e: &Type,
+    delta: &Type,
+) -> Result<Type, E> {
     if inner_is_numeric(e) && delta.is_convertible_to(&Type::U32) {
         Ok(e.concretize())
     } else {
@@ -2543,7 +2669,10 @@ pub fn subgroupShuffleDown(e: &Type, delta: &Type) -> Result<Type, E> {
 /// `subgroupShuffleUp()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#subgroupShuffleUp-builtin>
-pub fn subgroupShuffleUp(e: &Type, delta: &Type) -> Result<Type, E> {
+pub fn subgroupShuffleUp(
+    e: &Type,
+    delta: &Type,
+) -> Result<Type, E> {
     if inner_is_numeric(e) && delta.is_convertible_to(&Type::U32) {
         Ok(e.concretize())
     } else {
@@ -2556,7 +2685,10 @@ pub fn subgroupShuffleUp(e: &Type, delta: &Type) -> Result<Type, E> {
 /// `subgroupShuffleXor()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#subgroupShuffleXor-builtin>
-pub fn subgroupShuffleXor(e: &Type, mask: &Type) -> Result<Type, E> {
+pub fn subgroupShuffleXor(
+    e: &Type,
+    mask: &Type,
+) -> Result<Type, E> {
     if inner_is_numeric(e) && mask.is_convertible_to(&Type::U32) {
         Ok(e.concretize())
     } else {
@@ -2587,7 +2719,10 @@ pub fn subgroupXor(e: &Type) -> Result<Type, E> {
 /// `quadBroadcast()` builtin function.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#quadBroadcast-builtin>
-pub fn quadBroadcast(e: &Type, id: &Type) -> Result<Type, E> {
+pub fn quadBroadcast(
+    e: &Type,
+    id: &Type,
+) -> Result<Type, E> {
     if inner_is_numeric(e) && id.is_integer() {
         Ok(e.concretize())
     } else {
@@ -2645,7 +2780,11 @@ pub fn quadSwapY(e: &Type) -> Result<Type, E> {
 
 /// `rayQueryInitialize()` `naga` built-in function.
 #[cfg(feature = "naga-ext")]
-pub fn rayQueryInitialize(rq: &Type, accel_struct: &Type, ray_desc: &Type) -> Result<(), E> {
+pub fn rayQueryInitialize(
+    rq: &Type,
+    accel_struct: &Type,
+    ray_desc: &Type,
+) -> Result<(), E> {
     if matches!(
         rq,
         Type::Ptr(AddressSpace::Function, t, AccessMode::ReadWrite) if matches!(**t, Type::RayQuery(_))
@@ -2677,7 +2816,10 @@ pub fn rayQueryProceed(rq: &Type) -> Result<Type, E> {
 
 /// `rayQueryGenerateIntersection()` `naga` built-in function.
 #[cfg(feature = "naga-ext")]
-pub fn rayQueryGenerateIntersection(rq: &Type, hit_t: &Type) -> Result<(), E> {
+pub fn rayQueryGenerateIntersection(
+    rq: &Type,
+    hit_t: &Type,
+) -> Result<(), E> {
     if !matches!(
         rq,
         Type::Ptr(AddressSpace::Function, t, AccessMode::ReadWrite) if matches!(**t, Type::RayQuery(_))
@@ -2697,7 +2839,7 @@ pub fn rayQueryGenerateIntersection(rq: &Type, hit_t: &Type) -> Result<(), E> {
 /// `rayQueryConfirmIntersection()` `naga` built-in function.
 #[cfg(feature = "naga-ext")]
 pub fn rayQueryConfirmIntersection(rq: &Type) -> Result<(), E> {
-    if !matches!(
+    if matches!(
         rq,
         Type::Ptr(AddressSpace::Function, t, AccessMode::ReadWrite) if matches!(**t, Type::RayQuery(_))
     ) {
@@ -2797,7 +2939,11 @@ pub fn getCandidateHitVertexPositions(e: &Type) -> Result<Type, E> {
 
 /// `traceRay()` `naga` built-in function.
 #[cfg(feature = "naga-ext")]
-pub fn traceRay(accel_struct: &Type, ray_desc: &Type, payload: &Type) -> Result<(), E> {
+pub fn traceRay(
+    accel_struct: &Type,
+    ray_desc: &Type,
+    payload: &Type,
+) -> Result<(), E> {
     if matches!(accel_struct, Type::AccelerationStructure(_))
         && matches!(ray_desc, Type::Struct(s) if s.name == "RayDesc")
         && matches!(

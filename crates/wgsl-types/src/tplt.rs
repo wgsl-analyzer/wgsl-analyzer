@@ -6,11 +6,11 @@ use crate::{
     Error,
     inst::{Instance, LiteralInstance},
     syntax::{AccessMode, AddressSpace, Enumerant, SampledType, TexelFormat},
-    ty::{TextureType, Ty, Type},
+    ty::{TextureType, Ty as _, Type},
 };
 
 /// A single template parameter.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TpltParam {
     Type(Type),
     Instance(Instance),
@@ -29,10 +29,13 @@ pub struct ArrayTemplate {
 }
 
 impl ArrayTemplate {
-    pub fn new(ty: Type, n: Option<usize>) -> Self {
+    pub fn new(
+        ty: Type,
+        n: Option<usize>,
+    ) -> Self {
         Self { n, ty }
     }
-    pub fn parse(tplt: &[TpltParam]) -> Result<ArrayTemplate, E> {
+    pub fn parse(tplt: &[TpltParam]) -> Result<Self, E> {
         let (ty, n) = match tplt {
             [TpltParam::Type(ty)] => Ok((ty.clone(), None)),
             [TpltParam::Type(ty), TpltParam::Instance(n)] => Ok((ty.clone(), Some(n.clone()))),
@@ -52,9 +55,9 @@ impl ArrayTemplate {
             .ok_or(E::Builtin(
                 "the array element count must evaluate to a `u32` or a `i32` greater than `0`",
             ))?;
-            Ok(ArrayTemplate { n: Some(n), ty })
+            Ok(Self { n: Some(n), ty })
         } else {
-            Ok(ArrayTemplate { n: None, ty })
+            Ok(Self { n: None, ty })
         }
     }
     pub fn ty(&self) -> Type {
@@ -76,7 +79,7 @@ pub struct BindingArrayTemplate {
 
 #[cfg(feature = "naga-ext")]
 impl BindingArrayTemplate {
-    pub fn parse(tplt: &[TpltParam]) -> Result<BindingArrayTemplate, E> {
+    pub fn parse(tplt: &[TpltParam]) -> Result<Self, E> {
         let (ty, n) = match tplt {
             [TpltParam::Type(ty)] => Ok((ty.clone(), None)),
             [TpltParam::Type(ty), TpltParam::Instance(n)] => Ok((ty.clone(), Some(n.clone()))),
@@ -94,9 +97,9 @@ impl BindingArrayTemplate {
             .ok_or(E::Builtin(
                 "the binding_array element count must evaluate to a `u32` or a `i32` greater than `0`",
             ))?;
-            Ok(BindingArrayTemplate { n: Some(n), ty })
+            Ok(Self { n: Some(n), ty })
         } else {
-            Ok(BindingArrayTemplate { n: None, ty })
+            Ok(Self { n: None, ty })
         }
     }
     pub fn ty(&self) -> Type {
@@ -118,18 +121,21 @@ impl VecTemplate {
     pub fn new_unchecked(ty: Type) -> Self {
         Self { ty }
     }
-    pub fn parse(tplt: &[TpltParam]) -> Result<VecTemplate, E> {
+    pub fn parse(tplt: &[TpltParam]) -> Result<Self, E> {
         let ty = match tplt {
             [TpltParam::Type(ty)] => Ok(ty.clone()),
             _ => Err(E::TemplateArgs("vector")),
         }?;
         if ty.is_scalar() && ty.is_concrete() {
-            Ok(VecTemplate { ty })
+            Ok(Self { ty })
         } else {
             Err(Error::Builtin("vector template type must be a scalar"))
         }
     }
-    pub fn ty(&self, n: u8) -> Type {
+    pub fn ty(
+        &self,
+        n: u8,
+    ) -> Type {
         Type::Vec(n, self.ty.clone().into())
     }
     pub fn inner_ty(&self) -> &Type {
@@ -142,18 +148,22 @@ pub struct MatTemplate {
 }
 
 impl MatTemplate {
-    pub fn parse(tplt: &[TpltParam]) -> Result<MatTemplate, E> {
+    pub fn parse(tplt: &[TpltParam]) -> Result<Self, E> {
         let ty = match tplt {
             [TpltParam::Type(ty)] => Ok(ty.clone()),
             _ => Err(E::TemplateArgs("matrix")),
         }?;
         if ty.is_float() {
-            Ok(MatTemplate { ty })
+            Ok(Self { ty })
         } else {
             Err(Error::Builtin("matrix template type must be f32 or f16"))
         }
     }
-    pub fn ty(&self, c: u8, r: u8) -> Type {
+    pub fn ty(
+        &self,
+        c: u8,
+        r: u8,
+    ) -> Type {
         Type::Mat(c, r, self.ty.clone().into())
     }
 
@@ -169,7 +179,7 @@ pub struct PtrTemplate {
 }
 
 impl PtrTemplate {
-    pub fn parse(tplt: &[TpltParam]) -> Result<PtrTemplate, E> {
+    pub fn parse(tplt: &[TpltParam]) -> Result<Self, E> {
         let mut it = tplt.iter();
         match (
             it.next().cloned(),
@@ -193,37 +203,41 @@ impl PtrTemplate {
                 // selecting the default access mode per address space.
                 // reference: <https://www.w3.org/TR/WGSL/#address-space>
                 let access = match (space, access) {
-                    (AddressSpace::Function, Some(access))
-                    | (AddressSpace::Private, Some(access))
-                    | (AddressSpace::Workgroup, Some(access))
-                    | (AddressSpace::Storage, Some(access)) => access,
-                    (AddressSpace::Function, None)
-                    | (AddressSpace::Private, None)
-                    | (AddressSpace::Workgroup, None) => AccessMode::ReadWrite,
+                    (
+                        AddressSpace::Function
+                        | AddressSpace::Private
+                        | AddressSpace::Workgroup
+                        | AddressSpace::Storage,
+                        Some(access),
+                    ) => access,
+                    (
+                        AddressSpace::Function | AddressSpace::Private | AddressSpace::Workgroup,
+                        None,
+                    ) => AccessMode::ReadWrite,
                     (AddressSpace::Uniform, Some(AccessMode::Read) | None) => AccessMode::Read,
                     (AddressSpace::Uniform, _) => {
                         return Err(Error::Builtin(
                             "pointer in uniform address space must have a `read` access mode",
                         ));
-                    }
+                    },
                     (AddressSpace::Storage, None) => AccessMode::Read,
                     (AddressSpace::Handle, _) => {
-                        unreachable!("handle address space cannot be spelled")
-                    }
+                        panic!("handle address space cannot be spelled")
+                    },
                     (AddressSpace::Immediate, _) => {
                         todo!("immediate")
-                    }
+                    },
                     #[cfg(feature = "naga-ext")]
                     (AddressSpace::TaskPayload, _) => {
                         todo!("task_payload")
-                    }
+                    },
                     #[cfg(feature = "naga-ext")]
                     (AddressSpace::RayPayload | AddressSpace::IncomingRayPayload, access) => {
                         access.unwrap_or(AccessMode::ReadWrite)
-                    }
+                    },
                 };
-                Ok(PtrTemplate { space, ty, access })
-            }
+                Ok(Self { space, ty, access })
+            },
             _ => Err(E::TemplateArgs("pointer")),
         }
     }
@@ -238,17 +252,17 @@ pub struct AtomicTemplate {
 }
 
 impl AtomicTemplate {
-    pub fn parse(tplt: &[TpltParam]) -> Result<AtomicTemplate, E> {
+    pub fn parse(tplt: &[TpltParam]) -> Result<Self, E> {
         let ty = match tplt {
             [TpltParam::Type(ty)] => Ok(ty.clone()),
             _ => Err(E::TemplateArgs("atomic")),
         }?;
         #[cfg(feature = "naga-ext")]
         if ty.is_f32() || ty.is_i64() || ty.is_u64() {
-            return Ok(AtomicTemplate { ty });
+            return Ok(Self { ty });
         }
         if ty.is_i32() || ty.is_u32() {
-            Ok(AtomicTemplate { ty })
+            Ok(Self { ty })
         } else {
             Err(Error::Builtin("atomic template type must be an integer"))
         }
@@ -266,7 +280,10 @@ pub struct TextureTemplate {
 }
 
 impl TextureTemplate {
-    pub fn parse(name: &str, tplt: &[TpltParam]) -> Result<TextureTemplate, E> {
+    pub fn parse(
+        name: &str,
+        tplt: &[TpltParam],
+    ) -> Result<Self, E> {
         let ty = match name {
             "texture_1d" => TextureType::Sampled1D(Self::sampled_type(tplt)?),
             "texture_2d" => TextureType::Sampled2D(Self::sampled_type(tplt)?),
@@ -278,30 +295,30 @@ impl TextureTemplate {
             "texture_storage_1d" => {
                 let (tex, acc) = Self::texel_access(tplt)?;
                 TextureType::Storage1D(tex, acc)
-            }
+            },
             "texture_storage_2d" => {
                 let (tex, acc) = Self::texel_access(tplt)?;
                 TextureType::Storage2D(tex, acc)
-            }
+            },
             "texture_storage_2d_array" => {
                 let (tex, acc) = Self::texel_access(tplt)?;
                 TextureType::Storage2DArray(tex, acc)
-            }
+            },
             "texture_storage_3d" => {
                 let (tex, acc) = Self::texel_access(tplt)?;
                 TextureType::Storage3D(tex, acc)
-            }
+            },
             #[cfg(feature = "naga-ext")]
             "texture_1d_array" => TextureType::Sampled1DArray(Self::sampled_type(tplt)?),
             #[cfg(feature = "naga-ext")]
             "texture_storage_1d_array" => {
                 let (tex, acc) = Self::texel_access(tplt)?;
                 TextureType::Storage1DArray(tex, acc)
-            }
+            },
             #[cfg(feature = "naga-ext")]
             "texture_multisampled_2d_array" => {
                 TextureType::Multisampled2DArray(Self::sampled_type(tplt)?)
-            }
+            },
             _ => return Err(E::Builtin("not a templated texture type")),
         };
         Ok(Self { ty })
@@ -338,13 +355,13 @@ pub struct BitcastTemplate {
 }
 
 impl BitcastTemplate {
-    pub fn parse(tplt: &[TpltParam]) -> Result<BitcastTemplate, E> {
+    pub fn parse(tplt: &[TpltParam]) -> Result<Self, E> {
         let ty = match tplt {
             [TpltParam::Type(ty)] => Ok(ty.clone()),
             _ => Err(E::TemplateArgs("bitcast")),
         }?;
         if ty.is_numeric() || ty.is_vec() && ty.inner_ty().is_numeric() {
-            Ok(BitcastTemplate { ty })
+            Ok(Self { ty })
         } else {
             Err(Error::Builtin(
                 "bitcast template type must be a numeric scalar or numeric vector",
@@ -379,7 +396,9 @@ impl AccelerationStructureTags {
                 TpltParam::Type(_) => Err(Error::Builtin(
                     "expected an acceleration structure tag, not a type",
                 )),
-                _ => Err(Error::Builtin("unknown acceleration structure tag")),
+                TpltParam::Enumerant(_) => {
+                    Err(Error::Builtin("unknown acceleration structure tag"))
+                },
             })
             .collect::<Result<Vec<_>, E>>()?;
         Ok(Self { tags })

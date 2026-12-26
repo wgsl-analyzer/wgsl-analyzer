@@ -32,7 +32,7 @@ pub use ops_ty::{type_binary_op, type_unary_op};
 pub(crate) use call_ty::*;
 pub(crate) use ops::Compwise;
 
-use itertools::Itertools;
+use itertools::Itertools as _;
 
 #[cfg(feature = "naga-ext")]
 use crate::tplt::AccelerationStructureTags;
@@ -43,7 +43,7 @@ use crate::{
         ArrayTemplate, AtomicTemplate, BitcastTemplate, MatTemplate, PtrTemplate, TextureTemplate,
         TpltParam, VecTemplate,
     },
-    ty::{SamplerType, TextureType, Ty, Type},
+    ty::{SamplerType, TextureType, Ty as _, Type},
 };
 
 type E = Error;
@@ -57,6 +57,8 @@ type E = Error;
 /// See [`call_ctor`] or [`Instance::zero_value`] for that.
 ///
 /// Some functions are still TODO, see [`call`] for the list of functions and statuses.
+#[expect(clippy::too_many_lines, reason = "big match statement")]
+#[expect(clippy::cognitive_complexity, reason = "inherited from wesl-rs")]
 pub fn call_builtin_fn(
     name: &str,
     tplt: Option<&[TpltParam]>,
@@ -73,7 +75,7 @@ pub fn call_builtin_fn(
                 tplt.n().ok_or(E::TemplateArgs("array"))?,
                 a,
             )
-        }
+        },
         ("array", None, a) => ctor::array(a),
         ("bool", None, []) => Instance::zero_value(&Type::Bool),
         ("bool", None, [a1]) => ctor::bool(a1),
@@ -208,7 +210,7 @@ pub fn call_builtin_fn(
         ("atomicStore", None, [a1, a2]) => {
             call::atomicStore(a1, a2)?;
             return Ok(None);
-        }
+        },
         ("atomicAdd", None, [a1, a2]) => call::atomicAdd(a1, a2),
         ("atomicSub", None, [a1, a2]) => call::atomicSub(a1, a2),
         ("atomicMax", None, [a1, a2]) => call::atomicMax(a1, a2),
@@ -219,7 +221,7 @@ pub fn call_builtin_fn(
         ("atomicExchange", None, [a1, a2]) => call::atomicExchange(a1, a2),
         ("atomicCompareExchangeWeak", None, [a1, a2, a3]) => {
             call::atomicCompareExchangeWeak(a1, a2, a3)
-        }
+        },
         // packing
         ("pack4x8snorm", None, [a]) => call::pack4x8snorm(a),
         ("pack4x8unorm", None, [a]) => call::pack4x8unorm(a),
@@ -243,7 +245,7 @@ pub fn call_builtin_fn(
         ("textureBarrier", None, []) => return Ok(None),
         ("workgroupBarrier", None, []) => return Ok(None),
         _ => Err(E::Signature(CallSignature {
-            name: name.to_string(),
+            name: name.to_owned(),
             tplt: tplt.map(|tplt| tplt.to_vec()),
             args: args.iter().map(|a| a.ty()).collect_vec(),
         })),
@@ -254,7 +256,11 @@ pub fn call_builtin_fn(
 /// Call a constructor.
 ///
 /// The arguments must be [loaded][Type::loaded].
-pub fn call_ctor(ty: &Type, args: &[Instance], stage: ShaderStage) -> Result<Instance, E> {
+pub fn call_ctor(
+    ty: &Type,
+    args: &[Instance],
+    stage: ShaderStage,
+) -> Result<Instance, E> {
     match (ty, args) {
         (_, []) => Instance::zero_value(ty),
         (Type::Bool, [a1]) => ctor::bool(a1),
@@ -279,7 +285,7 @@ pub fn call_ctor(ty: &Type, args: &[Instance], stage: ShaderStage) -> Result<Ins
         ) => Err(E::NotConstructible(ty.clone())),
         #[cfg(feature = "naga-ext")]
         (Type::I64 | Type::U64 | Type::F64, _) => Err(E::Todo(
-            "naga 64-bit literal constructors not implemented".to_string(),
+            "naga 64-bit literal constructors not implemented".to_owned(),
         )),
         #[cfg(feature = "naga-ext")]
         (Type::BindingArray(_, _), _) => Err(E::NotConstructible(ty.clone())),
@@ -289,11 +295,11 @@ pub fn call_ctor(ty: &Type, args: &[Instance], stage: ShaderStage) -> Result<Ins
                 tplt: None,
                 args: args.iter().map(|a| a.ty()).collect_vec(),
             }))
-        }
+        },
         #[cfg(feature = "naga-ext")]
         (Type::RayQuery(_) | Type::AccelerationStructure(_), _) => {
             Err(E::NotConstructible(ty.clone()))
-        }
+        },
     }
 }
 
@@ -334,7 +340,10 @@ pub fn call_binary_op(
 /// Call a unary operator.
 ///
 /// The arguments must be [loaded][Type::loaded].
-pub fn call_unary_op(operator: UnaryOperator, operand: &Instance) -> Result<Instance, E> {
+pub fn call_unary_op(
+    operator: UnaryOperator,
+    operand: &Instance,
+) -> Result<Instance, E> {
     match operator {
         UnaryOperator::LogicalNegation => operand.op_not(),
         UnaryOperator::Negation => operand.op_neg(),
@@ -348,7 +357,11 @@ pub fn call_unary_op(operator: UnaryOperator, operand: &Instance) -> Result<Inst
 ///
 /// Includes all builtin types such as `vec3<f32>`,
 /// but does not include their predeclared aliases (`vec3f`).
-pub fn builtin_type(name: &str, tplt: Option<&[TpltParam]>) -> Result<Type, E> {
+#[expect(clippy::too_many_lines, reason = "big match statement")]
+pub fn builtin_type(
+    name: &str,
+    tplt: Option<&[TpltParam]>,
+) -> Result<Type, E> {
     if let Some(t) = tplt {
         match name {
             "array" => Ok(ArrayTemplate::parse(t)?.ty()),
@@ -383,7 +396,7 @@ pub fn builtin_type(name: &str, tplt: Option<&[TpltParam]>) -> Result<Type, E> {
             #[cfg(feature = "naga-ext")]
             "texture_1d_array" | "texture_storage_1d_array" | "texture_multisampled_2d_array" => {
                 Ok(Type::Texture(TextureTemplate::parse(name, t)?.ty()))
-            }
+            },
             #[cfg(feature = "naga-ext")]
             "ray_query" => Ok(Type::RayQuery(None)),
             #[cfg(feature = "naga-ext")]
@@ -392,7 +405,7 @@ pub fn builtin_type(name: &str, tplt: Option<&[TpltParam]>) -> Result<Type, E> {
                 AccelerationStructureTags::parse(t)?,
             ))),
 
-            _ => Err(E::UnexpectedTemplate(name.to_string())),
+            _ => Err(E::UnexpectedTemplate(name.to_owned())),
         }
     }
     // builtin types without a template
@@ -421,9 +434,9 @@ pub fn builtin_type(name: &str, tplt: Option<&[TpltParam]>) -> Result<Type, E> {
             #[cfg(feature = "naga-ext")]
             "f64" => Ok(Type::F64),
             #[cfg(feature = "naga-ext")]
-            "ray_query" => Ok(Type::RayQuery(Default::default())),
+            "ray_query" => Ok(Type::RayQuery(Option::default())),
             #[cfg(feature = "naga-ext")]
-            "acceleration_structure" => Ok(Type::AccelerationStructure(Default::default())),
+            "acceleration_structure" => Ok(Type::AccelerationStructure(Option::default())),
 
             // Better error messages
             "array" => Err(E::MissingTemplate("array")),
@@ -460,9 +473,9 @@ pub fn builtin_type(name: &str, tplt: Option<&[TpltParam]>) -> Result<Type, E> {
             #[cfg(feature = "naga-ext")]
             "texture_multisampled_2d_array" => {
                 Err(E::MissingTemplate("texture_multisampled_2d_array"))
-            }
+            },
 
-            _ => Err(E::UnknownType(name.to_string())),
+            _ => Err(E::UnknownType(name.to_owned())),
         }
     }
 }

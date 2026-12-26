@@ -1,6 +1,6 @@
 //! Memory layout utilities.
 
-use itertools::Itertools;
+use itertools::Itertools as _;
 
 use crate::{
     f16,
@@ -8,7 +8,7 @@ use crate::{
         ArrayInstance, AtomicInstance, Instance, LiteralInstance, MatInstance, StructInstance,
         VecInstance,
     },
-    ty::{Ty, Type},
+    ty::{Ty as _, Type},
 };
 
 impl Instance {
@@ -17,15 +17,15 @@ impl Instance {
     /// Returns `None` if the type is not host-shareable.
     pub fn to_buffer(&self) -> Option<Vec<u8>> {
         match self {
-            Instance::Literal(l) => l.to_buffer(),
-            Instance::Struct(s) => s.to_buffer(),
-            Instance::Array(a) => a.to_buffer(),
-            Instance::Vec(v) => v.to_buffer(),
-            Instance::Mat(m) => m.to_buffer(),
-            Instance::Ptr(_) => None,
-            Instance::Ref(_) => None,
-            Instance::Atomic(a) => a.inner().to_buffer(),
-            Instance::Opaque(_) => None,
+            Self::Literal(l) => l.to_buffer(),
+            Self::Struct(s) => s.to_buffer(),
+            Self::Array(a) => a.to_buffer(),
+            Self::Vec(v) => v.to_buffer(),
+            Self::Mat(m) => m.to_buffer(),
+            Self::Ptr(_) => None,
+            Self::Ref(_) => None,
+            Self::Atomic(a) => a.inner().to_buffer(),
+            Self::Opaque(_) => None,
         }
     }
 
@@ -33,7 +33,11 @@ impl Instance {
     ///
     /// Returns `None` if the type is not host-shareable, or if the buffer is too small.
     /// The buffer can be larger than the type; extra bytes will be ignored.
-    pub fn from_buffer(buf: &[u8], ty: &Type) -> Option<Self> {
+    #[expect(clippy::too_many_lines, reason = "big match statement")]
+    pub fn from_buffer(
+        buf: &[u8],
+        ty: &Type,
+    ) -> Option<Self> {
         match ty {
             Type::Bool => None,
             Type::AbstractInt => None,
@@ -86,7 +90,7 @@ impl Instance {
                         // they can only be the last member of a struct.
                         let inst = if let Type::Array(_, None) = &m.ty {
                             let buf = buf.get(offset as usize..)?;
-                            Instance::from_buffer(buf, &m.ty)?
+                            Self::from_buffer(buf, &m.ty)?
                         } else {
                             // TODO: handle errors, check valid size...
                             let size = m.size.or_else(|| m.ty.size_of())?;
@@ -94,13 +98,13 @@ impl Instance {
                             offset = round_up(align, offset);
                             let buf = buf.get(offset as usize..(offset + size) as usize)?;
                             offset += size;
-                            Instance::from_buffer(buf, &m.ty)?
+                            Self::from_buffer(buf, &m.ty)?
                         };
                         Some(inst)
                     })
                     .collect::<Option<Vec<_>>>()?;
                 Some(StructInstance::new((**s).clone(), members).into())
-            }
+            },
             Type::Array(ty, Some(n)) => {
                 let mut offset = 0;
                 let size = ty.size_of()?;
@@ -109,11 +113,11 @@ impl Instance {
                 while comps.len() != *n {
                     let buf = buf.get(offset as usize..(offset + size) as usize)?;
                     offset += stride;
-                    let inst = Instance::from_buffer(buf, ty)?;
+                    let inst = Self::from_buffer(buf, ty)?;
                     comps.push(inst);
                 }
                 Some(ArrayInstance::new(comps, false).into())
-            }
+            },
             Type::Array(ty, None) => {
                 let mut offset = 0;
                 let size = ty.size_of()?;
@@ -127,11 +131,11 @@ impl Instance {
                     .map(|_| {
                         let buf = buf.get(offset as usize..(offset + size) as usize)?;
                         offset += stride;
-                        Instance::from_buffer(buf, ty)
+                        Self::from_buffer(buf, ty)
                     })
                     .collect::<Option<_>>()?;
                 Some(ArrayInstance::new(comps, true).into())
-            }
+            },
             #[cfg(feature = "naga-ext")]
             Type::BindingArray(_, _) => None,
             Type::Vec(n, ty) => {
@@ -141,11 +145,11 @@ impl Instance {
                     .map(|_| {
                         let buf = buf.get(offset as usize..(offset + size) as usize)?;
                         offset += size;
-                        Instance::from_buffer(buf, ty)
+                        Self::from_buffer(buf, ty)
                     })
                     .collect::<Option<Vec<_>>>()?;
                 Some(VecInstance::new(comps).into())
-            }
+            },
             Type::Mat(c, r, ty) => {
                 let mut offset = 0;
                 let col_ty = Type::Vec(*r, ty.clone());
@@ -155,20 +159,20 @@ impl Instance {
                     .map(|_| {
                         let buf = buf.get(offset as usize..(offset + col_size) as usize)?;
                         offset += col_off;
-                        Instance::from_buffer(buf, &col_ty)
+                        Self::from_buffer(buf, &col_ty)
                     })
                     .collect::<Option<Vec<_>>>()?;
                 Some(MatInstance::from_cols(cols).into())
-            }
+            },
             Type::Atomic(ty) => {
                 let buf = buf.get(..4)?.try_into().ok()?;
                 let inst = match &**ty {
                     Type::I32 => LiteralInstance::I32(i32::from_le_bytes(buf)).into(),
                     Type::U32 => LiteralInstance::U32(u32::from_le_bytes(buf)).into(),
-                    _ => unreachable!("atomic type must be u32 or i32"),
+                    _ => panic!("atomic type must be u32 or i32"),
                 };
                 Some(AtomicInstance::new(inst).into())
-            }
+            },
             Type::Ptr(_, _, _)
             | Type::Ref(_, _, _)
             | Type::Texture(_)
@@ -186,19 +190,19 @@ impl LiteralInstance {
     /// Returns `None` if the type is not host-shareable
     fn to_buffer(self) -> Option<Vec<u8>> {
         match self {
-            LiteralInstance::Bool(_) => None,
-            LiteralInstance::AbstractInt(_) => None,
-            LiteralInstance::AbstractFloat(_) => None,
-            LiteralInstance::I32(n) => Some(n.to_le_bytes().to_vec()),
-            LiteralInstance::U32(n) => Some(n.to_le_bytes().to_vec()),
-            LiteralInstance::F32(n) => Some(n.to_le_bytes().to_vec()),
-            LiteralInstance::F16(n) => Some(n.to_le_bytes().to_vec()),
+            Self::Bool(_) => None,
+            Self::AbstractInt(_) => None,
+            Self::AbstractFloat(_) => None,
+            Self::I32(n) => Some(n.to_le_bytes().to_vec()),
+            Self::U32(n) => Some(n.to_le_bytes().to_vec()),
+            Self::F32(n) => Some(n.to_le_bytes().to_vec()),
+            Self::F16(n) => Some(n.to_le_bytes().to_vec()),
             #[cfg(feature = "naga-ext")]
-            LiteralInstance::I64(n) => Some(n.to_le_bytes().to_vec()),
+            Self::I64(n) => Some(n.to_le_bytes().to_vec()),
             #[cfg(feature = "naga-ext")]
-            LiteralInstance::U64(n) => Some(n.to_le_bytes().to_vec()),
+            Self::U64(n) => Some(n.to_le_bytes().to_vec()),
             #[cfg(feature = "naga-ext")]
-            LiteralInstance::F64(n) => Some(n.to_le_bytes().to_vec()),
+            Self::F64(n) => Some(n.to_le_bytes().to_vec()),
         }
     }
 }
@@ -218,7 +222,7 @@ impl StructInstance {
             let size = match inst {
                 Instance::Array(a) if a.runtime_sized => {
                     (i == self.members.len() - 1).then(|| a.n() as u32 * size)
-                }
+                },
                 _ => Some(size),
             }?;
 
@@ -250,7 +254,7 @@ impl ArrayInstance {
         for c in self.iter() {
             buf.extend(c.to_buffer()?);
             if stride > size {
-                buf.extend((size..stride).map(|_| 0))
+                buf.extend((size..stride).map(|_| 0));
             }
         }
         Some(buf)
@@ -292,7 +296,10 @@ impl MatInstance {
     }
 }
 
-fn round_up(align: u32, size: u32) -> u32 {
+fn round_up(
+    align: u32,
+    size: u32,
+) -> u32 {
     size.div_ceil(align) * align
 }
 
@@ -305,20 +312,20 @@ impl Type {
     /// Reference: <https://www.w3.org/TR/WGSL/#alignment-and-size>
     pub fn size_of(&self) -> Option<u32> {
         match self {
-            Type::Bool => Some(4),
-            Type::AbstractInt => None,
-            Type::AbstractFloat => None,
-            Type::I32 => Some(4),
-            Type::U32 => Some(4),
-            Type::F32 => Some(4),
-            Type::F16 => Some(2),
+            Self::Bool => Some(4),
+            Self::AbstractInt => None,
+            Self::AbstractFloat => None,
+            Self::I32 => Some(4),
+            Self::U32 => Some(4),
+            Self::F32 => Some(4),
+            Self::F16 => Some(2),
             #[cfg(feature = "naga-ext")]
-            Type::I64 => Some(8),
+            Self::I64 => Some(8),
             #[cfg(feature = "naga-ext")]
-            Type::U64 => Some(8),
+            Self::U64 => Some(8),
             #[cfg(feature = "naga-ext")]
-            Type::F64 => Some(8),
-            Type::Struct(s) => {
+            Self::F64 => Some(8),
+            Self::Struct(s) => {
                 let past_last_mem = s
                     .members
                     .iter()
@@ -333,30 +340,30 @@ impl Type {
                         Some(round_up(align, offset) + size)
                     })?;
                 Some(round_up(self.align_of()?, past_last_mem))
-            }
-            Type::Array(ty, Some(n)) => {
+            },
+            Self::Array(ty, Some(n)) => {
                 let (size, align) = (ty.size_of()?, ty.align_of()?);
                 Some(*n as u32 * round_up(align, size))
-            }
-            Type::Array(_, None) => None,
+            },
+            Self::Array(_, None) => None,
             #[cfg(feature = "naga-ext")]
-            Type::BindingArray(_, _) => None,
-            Type::Vec(n, ty) => {
+            Self::BindingArray(_, _) => None,
+            Self::Vec(n, ty) => {
                 let size = ty.size_of()?;
                 Some(*n as u32 * size)
-            }
-            Type::Mat(c, r, ty) => {
-                let align = Type::Vec(*r, ty.clone()).align_of()?;
+            },
+            Self::Mat(c, r, ty) => {
+                let align = Self::Vec(*r, ty.clone()).align_of()?;
                 Some(*c as u32 * align)
-            }
-            Type::Atomic(_) => Some(4),
-            Type::Ptr(_, _, _)
-            | Type::Ref(_, _, _)
-            | Type::Texture(_)
-            | Type::Sampler(_)
-            | Type::Unknown => None,
+            },
+            Self::Atomic(_) => Some(4),
+            Self::Ptr(_, _, _)
+            | Self::Ref(_, _, _)
+            | Self::Texture(_)
+            | Self::Sampler(_)
+            | Self::Unknown => None,
             #[cfg(feature = "naga-ext")]
-            Type::RayQuery(_) | Type::AccelerationStructure(_) => None,
+            Self::RayQuery(_) | Self::AccelerationStructure(_) => None,
         }
     }
 
@@ -364,7 +371,7 @@ impl Type {
     /// size of the array, i.e. the size of an array with one element.
     pub fn min_size_of(&self) -> Option<u32> {
         match self {
-            Type::Array(ty, None) => Some(round_up(ty.align_of()?, ty.size_of()?)),
+            Self::Array(ty, None) => Some(round_up(ty.align_of()?, ty.size_of()?)),
             // TODO: should we also compute for structs containing a runtime-sized array?
             // This function is only used once, anyway.
             _ => self.size_of(),
@@ -378,48 +385,48 @@ impl Type {
     /// Reference: <https://www.w3.org/TR/WGSL/#alignment-and-size>
     pub fn align_of(&self) -> Option<u32> {
         match self {
-            Type::Bool => Some(4),
-            Type::AbstractInt => None,
-            Type::AbstractFloat => None,
-            Type::I32 => Some(4),
-            Type::U32 => Some(4),
-            Type::F32 => Some(4),
-            Type::F16 => Some(2),
+            Self::Bool => Some(4),
+            Self::AbstractInt => None,
+            Self::AbstractFloat => None,
+            Self::I32 => Some(4),
+            Self::U32 => Some(4),
+            Self::F32 => Some(4),
+            Self::F16 => Some(2),
             #[cfg(feature = "naga-ext")]
-            Type::I64 => Some(8),
+            Self::I64 => Some(8),
             #[cfg(feature = "naga-ext")]
-            Type::U64 => Some(8),
+            Self::U64 => Some(8),
             #[cfg(feature = "naga-ext")]
-            Type::F64 => Some(8),
-            Type::Struct(s) => s
+            Self::F64 => Some(8),
+            Self::Struct(s) => s
                 .members
                 .iter()
                 // TODO: check valid align attr
                 .map(|m| m.align.or_else(|| m.ty.align_of()))
                 .try_fold(0, |a, b| Some(a.max(b?))),
-            Type::Array(ty, _) => ty.align_of(),
+            Self::Array(ty, _) => ty.align_of(),
             #[cfg(feature = "naga-ext")]
-            Type::BindingArray(_, _) => None,
-            Type::Vec(n, ty) => {
+            Self::BindingArray(_, _) => None,
+            Self::Vec(n, ty) => {
                 if *n == 3 {
                     match **ty {
-                        Type::I32 | Type::U32 | Type::F32 => Some(16),
-                        Type::F16 => Some(8),
+                        Self::I32 | Self::U32 | Self::F32 => Some(16),
+                        Self::F16 => Some(8),
                         _ => None,
                     }
                 } else {
                     self.size_of()
                 }
-            }
-            Type::Mat(_, r, ty) => Type::Vec(*r, ty.clone()).align_of(),
-            Type::Atomic(_) => Some(4),
-            Type::Ptr(_, _, _)
-            | Type::Ref(_, _, _)
-            | Type::Texture(_)
-            | Type::Sampler(_)
-            | Type::Unknown => None,
+            },
+            Self::Mat(_, r, ty) => Self::Vec(*r, ty.clone()).align_of(),
+            Self::Atomic(_) => Some(4),
+            Self::Ptr(_, _, _)
+            | Self::Ref(_, _, _)
+            | Self::Texture(_)
+            | Self::Sampler(_)
+            | Self::Unknown => None,
             #[cfg(feature = "naga-ext")]
-            Type::RayQuery(_) | Type::AccelerationStructure(_) => None,
+            Self::RayQuery(_) | Self::AccelerationStructure(_) => None,
         }
     }
 }

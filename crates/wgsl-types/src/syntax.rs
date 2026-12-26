@@ -39,17 +39,17 @@ pub enum AddressSpace {
 impl AddressSpace {
     pub fn default_access_mode(&self) -> AccessMode {
         match self {
-            AddressSpace::Function => AccessMode::ReadWrite,
-            AddressSpace::Private => AccessMode::ReadWrite,
-            AddressSpace::Workgroup => AccessMode::ReadWrite,
-            AddressSpace::Uniform => AccessMode::Read,
-            AddressSpace::Storage => AccessMode::Read,
-            AddressSpace::Handle => AccessMode::Read,
-            AddressSpace::Immediate => AccessMode::Read,
+            Self::Function => AccessMode::ReadWrite,
+            Self::Private => AccessMode::ReadWrite,
+            Self::Workgroup => AccessMode::ReadWrite,
+            Self::Uniform => AccessMode::Read,
+            Self::Storage => AccessMode::Read,
+            Self::Handle => AccessMode::Read,
+            Self::Immediate => AccessMode::Read,
             #[cfg(feature = "naga-ext")]
-            AddressSpace::TaskPayload => AccessMode::ReadWrite,
+            Self::TaskPayload => AccessMode::ReadWrite,
             #[cfg(feature = "naga-ext")]
-            AddressSpace::RayPayload | AddressSpace::IncomingRayPayload => AccessMode::ReadWrite,
+            Self::RayPayload | Self::IncomingRayPayload => AccessMode::ReadWrite,
         }
     }
 }
@@ -164,15 +164,15 @@ impl FromStr for Enumerant {
     type Err = ();
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let res = AccessMode::from_str(s)
+        let result = AccessMode::from_str(s)
             .map(Enumerant::AccessMode)
             .or_else(|()| AddressSpace::from_str(s).map(Enumerant::AddressSpace))
             .or_else(|()| TexelFormat::from_str(s).map(Enumerant::TexelFormat));
         #[cfg(feature = "naga-ext")]
-        let res = res.or_else(|()| {
+        let result = result.or_else(|()| {
             AccelerationStructureTag::from_str(s).map(Enumerant::AccelerationStructureTag)
         });
-        res
+        result
     }
 }
 
@@ -432,11 +432,11 @@ pub enum AssignmentOperator {
 // ---------------
 
 impl AccessMode {
-    /// Is [`Self::Read`] or [`Self::ReadWrite`]
+    /// Is [`Self::Read`] or [`Self::ReadWrite`].
     pub fn is_read(&self) -> bool {
         matches!(self, Self::Read | Self::ReadWrite)
     }
-    /// Is [`Self::Write`] or [`Self::ReadWrite`]
+    /// Is [`Self::Write`] or [`Self::ReadWrite`].
     pub fn is_write(&self) -> bool {
         matches!(self, Self::Write | Self::ReadWrite)
     }
@@ -449,148 +449,148 @@ pub enum SampledType {
     U32,
     F32,
     #[cfg(feature = "naga-ext")]
-    /// r64uint
+    /// `r64uint`.
     U64,
 }
 
 impl TexelFormat {
     pub fn channel_type(&self) -> SampledType {
         match self {
-            TexelFormat::Rgba8Unorm => SampledType::F32,
-            TexelFormat::Rgba8Snorm => SampledType::F32,
-            TexelFormat::Rgba8Uint => SampledType::U32,
-            TexelFormat::Rgba8Sint => SampledType::I32,
-            TexelFormat::Rgba16Uint => SampledType::U32,
-            TexelFormat::Rgba16Sint => SampledType::I32,
-            TexelFormat::Rgba16Float => SampledType::F32,
-            TexelFormat::R32Uint => SampledType::U32,
-            TexelFormat::R32Sint => SampledType::I32,
-            TexelFormat::R32Float => SampledType::F32,
-            TexelFormat::Rg32Uint => SampledType::U32,
-            TexelFormat::Rg32Sint => SampledType::I32,
-            TexelFormat::Rg32Float => SampledType::F32,
-            TexelFormat::Rgba32Uint => SampledType::U32,
-            TexelFormat::Rgba32Sint => SampledType::I32,
-            TexelFormat::Rgba32Float => SampledType::F32,
-            TexelFormat::Bgra8Unorm => SampledType::F32,
+            Self::Rgba8Unorm => SampledType::F32,
+            Self::Rgba8Snorm => SampledType::F32,
+            Self::Rgba8Uint => SampledType::U32,
+            Self::Rgba8Sint => SampledType::I32,
+            Self::Rgba16Uint => SampledType::U32,
+            Self::Rgba16Sint => SampledType::I32,
+            Self::Rgba16Float => SampledType::F32,
+            Self::R32Uint => SampledType::U32,
+            Self::R32Sint => SampledType::I32,
+            Self::R32Float => SampledType::F32,
+            Self::Rg32Uint => SampledType::U32,
+            Self::Rg32Sint => SampledType::I32,
+            Self::Rg32Float => SampledType::F32,
+            Self::Rgba32Uint => SampledType::U32,
+            Self::Rgba32Sint => SampledType::I32,
+            Self::Rgba32Float => SampledType::F32,
+            Self::Bgra8Unorm => SampledType::F32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R8Unorm => SampledType::F32,
+            Self::R8Unorm => SampledType::F32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R8Snorm => SampledType::F32,
+            Self::R8Snorm => SampledType::F32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R8Uint => SampledType::U32,
+            Self::R8Uint => SampledType::U32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R8Sint => SampledType::I32,
+            Self::R8Sint => SampledType::I32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R16Unorm => SampledType::F32,
+            Self::R16Unorm => SampledType::F32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R16Snorm => SampledType::F32,
+            Self::R16Snorm => SampledType::F32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R16Uint => SampledType::U32,
+            Self::R16Uint => SampledType::U32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R16Sint => SampledType::I32,
+            Self::R16Sint => SampledType::I32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R16Float => SampledType::F32,
+            Self::R16Float => SampledType::F32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg8Unorm => SampledType::F32,
+            Self::Rg8Unorm => SampledType::F32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg8Snorm => SampledType::F32,
+            Self::Rg8Snorm => SampledType::F32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg8Uint => SampledType::U32,
+            Self::Rg8Uint => SampledType::U32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg8Sint => SampledType::I32,
+            Self::Rg8Sint => SampledType::I32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg16Unorm => SampledType::F32,
+            Self::Rg16Unorm => SampledType::F32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg16Snorm => SampledType::F32,
+            Self::Rg16Snorm => SampledType::F32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg16Uint => SampledType::U32,
+            Self::Rg16Uint => SampledType::U32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg16Sint => SampledType::I32,
+            Self::Rg16Sint => SampledType::I32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg16Float => SampledType::F32,
+            Self::Rg16Float => SampledType::F32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rgb10a2Uint => SampledType::U32,
+            Self::Rgb10a2Uint => SampledType::U32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rgb10a2Unorm => SampledType::F32,
+            Self::Rgb10a2Unorm => SampledType::F32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg11b10Ufloat => SampledType::F32,
+            Self::Rg11b10Ufloat => SampledType::F32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R64Uint => SampledType::U64,
+            Self::R64Uint => SampledType::U64,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rgba16Unorm => SampledType::F32,
+            Self::Rgba16Unorm => SampledType::F32,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rgba16Snorm => SampledType::F32,
+            Self::Rgba16Snorm => SampledType::F32,
         }
     }
 
     pub fn num_channels(&self) -> u32 {
         match self {
-            TexelFormat::Rgba8Unorm => 4,
-            TexelFormat::Rgba8Snorm => 4,
-            TexelFormat::Rgba8Uint => 4,
-            TexelFormat::Rgba8Sint => 4,
-            TexelFormat::Rgba16Uint => 4,
-            TexelFormat::Rgba16Sint => 4,
-            TexelFormat::Rgba16Float => 4,
-            TexelFormat::R32Uint => 1,
-            TexelFormat::R32Sint => 1,
-            TexelFormat::R32Float => 1,
-            TexelFormat::Rg32Uint => 2,
-            TexelFormat::Rg32Sint => 2,
-            TexelFormat::Rg32Float => 2,
-            TexelFormat::Rgba32Uint => 4,
-            TexelFormat::Rgba32Sint => 4,
-            TexelFormat::Rgba32Float => 4,
-            TexelFormat::Bgra8Unorm => 4,
+            Self::Rgba8Unorm => 4,
+            Self::Rgba8Snorm => 4,
+            Self::Rgba8Uint => 4,
+            Self::Rgba8Sint => 4,
+            Self::Rgba16Uint => 4,
+            Self::Rgba16Sint => 4,
+            Self::Rgba16Float => 4,
+            Self::R32Uint => 1,
+            Self::R32Sint => 1,
+            Self::R32Float => 1,
+            Self::Rg32Uint => 2,
+            Self::Rg32Sint => 2,
+            Self::Rg32Float => 2,
+            Self::Rgba32Uint => 4,
+            Self::Rgba32Sint => 4,
+            Self::Rgba32Float => 4,
+            Self::Bgra8Unorm => 4,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R8Unorm => 1,
+            Self::R8Unorm => 1,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R8Snorm => 1,
+            Self::R8Snorm => 1,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R8Uint => 1,
+            Self::R8Uint => 1,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R8Sint => 1,
+            Self::R8Sint => 1,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R16Unorm => 1,
+            Self::R16Unorm => 1,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R16Snorm => 1,
+            Self::R16Snorm => 1,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R16Uint => 1,
+            Self::R16Uint => 1,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R16Sint => 1,
+            Self::R16Sint => 1,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R16Float => 1,
+            Self::R16Float => 1,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg8Unorm => 2,
+            Self::Rg8Unorm => 2,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg8Snorm => 2,
+            Self::Rg8Snorm => 2,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg8Uint => 2,
+            Self::Rg8Uint => 2,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg8Sint => 2,
+            Self::Rg8Sint => 2,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg16Unorm => 2,
+            Self::Rg16Unorm => 2,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg16Snorm => 2,
+            Self::Rg16Snorm => 2,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg16Uint => 2,
+            Self::Rg16Uint => 2,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg16Sint => 2,
+            Self::Rg16Sint => 2,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg16Float => 2,
+            Self::Rg16Float => 2,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rgb10a2Uint => 4,
+            Self::Rgb10a2Uint => 4,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rgb10a2Unorm => 4,
+            Self::Rgb10a2Unorm => 4,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg11b10Ufloat => 3,
+            Self::Rg11b10Ufloat => 3,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R64Uint => 1,
+            Self::R64Uint => 1,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rgba16Unorm => 4,
+            Self::Rgba16Unorm => 4,
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rgba16Snorm => 4,
+            Self::Rgba16Snorm => 4,
         }
     }
 }
@@ -930,71 +930,71 @@ impl Display for TexelFormat {
         f: &mut std::fmt::Formatter<'_>,
     ) -> std::fmt::Result {
         match self {
-            TexelFormat::Rgba8Unorm => write!(f, "rgba8unorm"),
-            TexelFormat::Rgba8Snorm => write!(f, "rgba8snorm"),
-            TexelFormat::Rgba8Uint => write!(f, "rgba8uint"),
-            TexelFormat::Rgba8Sint => write!(f, "rgba8sint"),
-            TexelFormat::Rgba16Uint => write!(f, "rgba16uint"),
-            TexelFormat::Rgba16Sint => write!(f, "rgba16sint"),
-            TexelFormat::Rgba16Float => write!(f, "rgba16float"),
-            TexelFormat::R32Uint => write!(f, "r32uint"),
-            TexelFormat::R32Sint => write!(f, "r32sint"),
-            TexelFormat::R32Float => write!(f, "r32float"),
-            TexelFormat::Rg32Uint => write!(f, "rg32uint"),
-            TexelFormat::Rg32Sint => write!(f, "rg32sint"),
-            TexelFormat::Rg32Float => write!(f, "rg32float"),
-            TexelFormat::Rgba32Uint => write!(f, "rgba32uint"),
-            TexelFormat::Rgba32Sint => write!(f, "rgba32sint"),
-            TexelFormat::Rgba32Float => write!(f, "rgba32float"),
-            TexelFormat::Bgra8Unorm => write!(f, "bgra8unorm"),
+            Self::Rgba8Unorm => write!(f, "rgba8unorm"),
+            Self::Rgba8Snorm => write!(f, "rgba8snorm"),
+            Self::Rgba8Uint => write!(f, "rgba8uint"),
+            Self::Rgba8Sint => write!(f, "rgba8sint"),
+            Self::Rgba16Uint => write!(f, "rgba16uint"),
+            Self::Rgba16Sint => write!(f, "rgba16sint"),
+            Self::Rgba16Float => write!(f, "rgba16float"),
+            Self::R32Uint => write!(f, "r32uint"),
+            Self::R32Sint => write!(f, "r32sint"),
+            Self::R32Float => write!(f, "r32float"),
+            Self::Rg32Uint => write!(f, "rg32uint"),
+            Self::Rg32Sint => write!(f, "rg32sint"),
+            Self::Rg32Float => write!(f, "rg32float"),
+            Self::Rgba32Uint => write!(f, "rgba32uint"),
+            Self::Rgba32Sint => write!(f, "rgba32sint"),
+            Self::Rgba32Float => write!(f, "rgba32float"),
+            Self::Bgra8Unorm => write!(f, "bgra8unorm"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R8Unorm => write!(f, "r8unorm"),
+            Self::R8Unorm => write!(f, "r8unorm"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R8Snorm => write!(f, "r8snorm"),
+            Self::R8Snorm => write!(f, "r8snorm"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R8Uint => write!(f, "r8uint"),
+            Self::R8Uint => write!(f, "r8uint"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R8Sint => write!(f, "r8sint"),
+            Self::R8Sint => write!(f, "r8sint"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R16Unorm => write!(f, "r16unorm"),
+            Self::R16Unorm => write!(f, "r16unorm"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R16Snorm => write!(f, "r16snorm"),
+            Self::R16Snorm => write!(f, "r16snorm"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R16Uint => write!(f, "r16uint"),
+            Self::R16Uint => write!(f, "r16uint"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R16Sint => write!(f, "r16sint"),
+            Self::R16Sint => write!(f, "r16sint"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R16Float => write!(f, "r16float"),
+            Self::R16Float => write!(f, "r16float"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg8Unorm => write!(f, "rg8unorm"),
+            Self::Rg8Unorm => write!(f, "rg8unorm"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg8Snorm => write!(f, "rg8snorm"),
+            Self::Rg8Snorm => write!(f, "rg8snorm"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg8Uint => write!(f, "rg8uint"),
+            Self::Rg8Uint => write!(f, "rg8uint"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg8Sint => write!(f, "rg8sint"),
+            Self::Rg8Sint => write!(f, "rg8sint"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg16Unorm => write!(f, "rg16unorm"),
+            Self::Rg16Unorm => write!(f, "rg16unorm"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg16Snorm => write!(f, "rg16snorm"),
+            Self::Rg16Snorm => write!(f, "rg16snorm"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg16Uint => write!(f, "rg16uint"),
+            Self::Rg16Uint => write!(f, "rg16uint"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg16Sint => write!(f, "rg16sint"),
+            Self::Rg16Sint => write!(f, "rg16sint"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg16Float => write!(f, "rg16float"),
+            Self::Rg16Float => write!(f, "rg16float"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rgb10a2Uint => write!(f, "rgb10a2uint"),
+            Self::Rgb10a2Uint => write!(f, "rgb10a2uint"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rgb10a2Unorm => write!(f, "rgb10a2unorm"),
+            Self::Rgb10a2Unorm => write!(f, "rgb10a2unorm"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rg11b10Ufloat => write!(f, "rg11b10ufloat"),
+            Self::Rg11b10Ufloat => write!(f, "rg11b10ufloat"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::R64Uint => write!(f, "r64uint"),
+            Self::R64Uint => write!(f, "r64uint"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rgba16Unorm => write!(f, "rgba16unorm"),
+            Self::Rgba16Unorm => write!(f, "rgba16unorm"),
             #[cfg(feature = "naga-ext")]
-            TexelFormat::Rgba16Snorm => write!(f, "rgba16snorm"),
+            Self::Rgba16Snorm => write!(f, "rgba16snorm"),
         }
     }
 }
@@ -1104,9 +1104,9 @@ impl Display for InterpolationType {
         f: &mut std::fmt::Formatter<'_>,
     ) -> std::fmt::Result {
         match self {
-            InterpolationType::Perspective => write!(f, "perspective"),
-            InterpolationType::Linear => write!(f, "linear"),
-            InterpolationType::Flat => write!(f, "flat"),
+            Self::Perspective => write!(f, "perspective"),
+            Self::Linear => write!(f, "linear"),
+            Self::Flat => write!(f, "flat"),
         }
     }
 }
@@ -1132,11 +1132,11 @@ impl Display for UnaryOperator {
         f: &mut std::fmt::Formatter<'_>,
     ) -> std::fmt::Result {
         match self {
-            UnaryOperator::LogicalNegation => write!(f, "!"),
-            UnaryOperator::Negation => write!(f, "-"),
-            UnaryOperator::BitwiseComplement => write!(f, "~"),
-            UnaryOperator::AddressOf => write!(f, "&"),
-            UnaryOperator::Indirection => write!(f, "*"),
+            Self::LogicalNegation => write!(f, "!"),
+            Self::Negation => write!(f, "-"),
+            Self::BitwiseComplement => write!(f, "~"),
+            Self::AddressOf => write!(f, "&"),
+            Self::Indirection => write!(f, "*"),
         }
     }
 }
@@ -1147,24 +1147,24 @@ impl Display for BinaryOperator {
         f: &mut std::fmt::Formatter<'_>,
     ) -> std::fmt::Result {
         match self {
-            BinaryOperator::ShortCircuitOr => write!(f, "||"),
-            BinaryOperator::ShortCircuitAnd => write!(f, "&&"),
-            BinaryOperator::Addition => write!(f, "+"),
-            BinaryOperator::Subtraction => write!(f, "-"),
-            BinaryOperator::Multiplication => write!(f, "*"),
-            BinaryOperator::Division => write!(f, "/"),
-            BinaryOperator::Remainder => write!(f, "%"),
-            BinaryOperator::Equality => write!(f, "=="),
-            BinaryOperator::Inequality => write!(f, "!="),
-            BinaryOperator::LessThan => write!(f, "<"),
-            BinaryOperator::LessThanEqual => write!(f, "<="),
-            BinaryOperator::GreaterThan => write!(f, ">"),
-            BinaryOperator::GreaterThanEqual => write!(f, ">="),
-            BinaryOperator::BitwiseOr => write!(f, "|"),
-            BinaryOperator::BitwiseAnd => write!(f, "&"),
-            BinaryOperator::BitwiseXor => write!(f, "^"),
-            BinaryOperator::ShiftLeft => write!(f, "<<"),
-            BinaryOperator::ShiftRight => write!(f, ">>"),
+            Self::ShortCircuitOr => write!(f, "||"),
+            Self::ShortCircuitAnd => write!(f, "&&"),
+            Self::Addition => write!(f, "+"),
+            Self::Subtraction => write!(f, "-"),
+            Self::Multiplication => write!(f, "*"),
+            Self::Division => write!(f, "/"),
+            Self::Remainder => write!(f, "%"),
+            Self::Equality => write!(f, "=="),
+            Self::Inequality => write!(f, "!="),
+            Self::LessThan => write!(f, "<"),
+            Self::LessThanEqual => write!(f, "<="),
+            Self::GreaterThan => write!(f, ">"),
+            Self::GreaterThanEqual => write!(f, ">="),
+            Self::BitwiseOr => write!(f, "|"),
+            Self::BitwiseAnd => write!(f, "&"),
+            Self::BitwiseXor => write!(f, "^"),
+            Self::ShiftLeft => write!(f, "<<"),
+            Self::ShiftRight => write!(f, ">>"),
         }
     }
 }
@@ -1175,17 +1175,17 @@ impl Display for AssignmentOperator {
         f: &mut std::fmt::Formatter<'_>,
     ) -> std::fmt::Result {
         match self {
-            AssignmentOperator::Equal => write!(f, "="),
-            AssignmentOperator::PlusEqual => write!(f, "+="),
-            AssignmentOperator::MinusEqual => write!(f, "-="),
-            AssignmentOperator::TimesEqual => write!(f, "*="),
-            AssignmentOperator::DivisionEqual => write!(f, "/="),
-            AssignmentOperator::ModuloEqual => write!(f, "%="),
-            AssignmentOperator::AndEqual => write!(f, "&="),
-            AssignmentOperator::OrEqual => write!(f, "|="),
-            AssignmentOperator::XorEqual => write!(f, "^="),
-            AssignmentOperator::ShiftRightAssign => write!(f, ">>="),
-            AssignmentOperator::ShiftLeftAssign => write!(f, "<<="),
+            Self::Equal => write!(f, "="),
+            Self::PlusEqual => write!(f, "+="),
+            Self::MinusEqual => write!(f, "-="),
+            Self::TimesEqual => write!(f, "*="),
+            Self::DivisionEqual => write!(f, "/="),
+            Self::ModuloEqual => write!(f, "%="),
+            Self::AndEqual => write!(f, "&="),
+            Self::OrEqual => write!(f, "|="),
+            Self::XorEqual => write!(f, "^="),
+            Self::ShiftRightAssign => write!(f, ">>="),
+            Self::ShiftLeftAssign => write!(f, "<<="),
         }
     }
 }
@@ -1224,11 +1224,11 @@ impl Display for SampledType {
         f: &mut std::fmt::Formatter<'_>,
     ) -> std::fmt::Result {
         match self {
-            SampledType::I32 => write!(f, "i32"),
-            SampledType::U32 => write!(f, "u32"),
-            SampledType::F32 => write!(f, "f32"),
+            Self::I32 => write!(f, "i32"),
+            Self::U32 => write!(f, "u32"),
+            Self::F32 => write!(f, "f32"),
             #[cfg(feature = "naga-ext")]
-            SampledType::U64 => write!(f, "u64"),
+            Self::U64 => write!(f, "u64"),
         }
     }
 }

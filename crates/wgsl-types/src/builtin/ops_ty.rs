@@ -2,15 +2,18 @@
 
 use crate::{
     Error,
-    conv::{Convert, convert_ty},
+    conv::{Convert as _, convert_ty},
     syntax::{AddressSpace, BinaryOperator, UnaryOperator},
-    ty::{Ty, Type},
+    ty::{Ty as _, Type},
 };
 
 type E = Error;
 
 /// Compute the return type of a unary operator expression.
-pub fn type_unary_op(operator: UnaryOperator, operand: &Type) -> Result<Type, E> {
+pub fn type_unary_op(
+    operator: UnaryOperator,
+    operand: &Type,
+) -> Result<Type, E> {
     match operator {
         UnaryOperator::LogicalNegation => operand.op_not(),
         UnaryOperator::Negation => operand.op_neg(),
@@ -21,7 +24,11 @@ pub fn type_unary_op(operator: UnaryOperator, operand: &Type) -> Result<Type, E>
 }
 
 /// Compute the return type of a binary operator expression.
-pub fn type_binary_op(op: BinaryOperator, lhs: &Type, rhs: &Type) -> Result<Type, E> {
+pub fn type_binary_op(
+    op: BinaryOperator,
+    lhs: &Type,
+    rhs: &Type,
+) -> Result<Type, E> {
     match op {
         BinaryOperator::ShortCircuitOr => lhs.op_or(rhs),
         BinaryOperator::ShortCircuitAnd => lhs.op_and(rhs),
@@ -56,9 +63,12 @@ impl Type {
             _ => Err(E::Unary(UnaryOperator::LogicalNegation, self.clone())),
         }
     }
-    pub fn op_or(&self, rhs: &Type) -> Result<Self, E> {
+    pub fn op_or(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
         match (self, rhs) {
-            (Type::Bool, Type::Bool) => Ok(Type::Bool),
+            (Self::Bool, Self::Bool) => Ok(Self::Bool),
             _ => Err(E::Binary(
                 BinaryOperator::ShortCircuitOr,
                 self.ty(),
@@ -66,9 +76,12 @@ impl Type {
             )),
         }
     }
-    pub fn op_and(&self, rhs: &Type) -> Result<Self, E> {
+    pub fn op_and(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
         match (self, rhs) {
-            (Type::Bool, Type::Bool) => Ok(Type::Bool),
+            (Self::Bool, Self::Bool) => Ok(Self::Bool),
             _ => Err(E::Binary(
                 BinaryOperator::ShortCircuitAnd,
                 self.ty(),
@@ -87,7 +100,7 @@ impl Type {
     /// Valid operands:
     /// * `-S`, S: scalar
     pub fn op_neg(&self) -> Result<Self, E> {
-        if self.is_scalar() || matches!(self, Type::Vec(_, inner_ty) if inner_ty.is_scalar()) {
+        if self.is_scalar() || matches!(self, Self::Vec(_, inner_ty) if inner_ty.is_scalar()) {
             Ok(self.clone())
         } else {
             Err(E::Unary(UnaryOperator::Negation, self.ty()))
@@ -98,24 +111,27 @@ impl Type {
     /// * `T + T`, T: scalar or vec
     /// * `S + V` or `V + S`, S: scalar, V: `vec<S>`
     /// * `M + M`, M: mat
-    pub fn op_add(&self, rhs: &Type) -> Result<Self, E> {
-        let err = || E::Binary(BinaryOperator::Addition, self.ty(), rhs.ty());
+    pub fn op_add(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::Addition, self.ty(), rhs.ty());
         match (self, rhs) {
             (lhs, rhs) if lhs.is_scalar() && rhs.is_scalar() || lhs.is_vec() && rhs.is_vec() => {
-                let ty = convert_ty(self, rhs).ok_or_else(err)?;
+                let ty = convert_ty(self, rhs).ok_or_else(error)?;
                 Ok(ty.clone())
-            }
-            (scalar_ty, Type::Vec(n, vec_ty)) | (Type::Vec(n, vec_ty), scalar_ty)
+            },
+            (scalar_ty, Self::Vec(n, vec_ty)) | (Self::Vec(n, vec_ty), scalar_ty)
                 if scalar_ty.is_scalar() =>
             {
-                let inner_ty = convert_ty(scalar_ty, vec_ty).ok_or_else(err)?;
-                Ok(Type::Vec(*n, Box::new(inner_ty.clone())))
-            }
-            (Type::Mat(c1, r1, lhs), Type::Mat(c2, r2, rhs)) if c1 == c2 && r1 == r2 => {
-                let inner_ty = convert_ty(lhs, rhs).ok_or_else(err)?;
-                Ok(Type::Mat(*c1, *c2, Box::new(inner_ty.clone())))
-            }
-            _ => Err(err()),
+                let inner_ty = convert_ty(scalar_ty, vec_ty).ok_or_else(error)?;
+                Ok(Self::Vec(*n, Box::new(inner_ty.clone())))
+            },
+            (Self::Mat(c1, r1, lhs), Self::Mat(c2, r2, rhs)) if c1 == c2 && r1 == r2 => {
+                let inner_ty = convert_ty(lhs, rhs).ok_or_else(error)?;
+                Ok(Self::Mat(*c1, *c2, Box::new(inner_ty.clone())))
+            },
+            _ => Err(error()),
         }
     }
 
@@ -123,24 +139,27 @@ impl Type {
     /// * `T - T`, T: scalar or vec
     /// * `S - V` or `V - S`, S: scalar, V: `vec<S>`
     /// * `M - M`, M: mat
-    pub fn op_sub(&self, rhs: &Type) -> Result<Self, E> {
-        let err = || E::Binary(BinaryOperator::Subtraction, self.ty(), rhs.ty());
+    pub fn op_sub(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::Subtraction, self.ty(), rhs.ty());
         match (self, rhs) {
             (lhs, rhs) if lhs.is_scalar() && rhs.is_scalar() || lhs.is_vec() && rhs.is_vec() => {
-                let ty = convert_ty(self, rhs).ok_or_else(err)?;
+                let ty = convert_ty(self, rhs).ok_or_else(error)?;
                 Ok(ty.clone())
-            }
-            (scalar_ty, Type::Vec(n, vec_ty)) | (Type::Vec(n, vec_ty), scalar_ty)
+            },
+            (scalar_ty, Self::Vec(n, vec_ty)) | (Self::Vec(n, vec_ty), scalar_ty)
                 if scalar_ty.is_scalar() =>
             {
-                let inner_ty = convert_ty(scalar_ty, vec_ty).ok_or_else(err)?;
-                Ok(Type::Vec(*n, Box::new(inner_ty.clone())))
-            }
-            (Type::Mat(c1, r1, lhs), Type::Mat(c2, r2, rhs)) if c1 == c2 && r1 == r2 => {
-                let inner_ty = convert_ty(lhs, rhs).ok_or_else(err)?;
-                Ok(Type::Mat(*c1, *c2, Box::new(inner_ty.clone())))
-            }
-            _ => Err(err()),
+                let inner_ty = convert_ty(scalar_ty, vec_ty).ok_or_else(error)?;
+                Ok(Self::Vec(*n, Box::new(inner_ty.clone())))
+            },
+            (Self::Mat(c1, r1, lhs), Self::Mat(c2, r2, rhs)) if c1 == c2 && r1 == r2 => {
+                let inner_ty = convert_ty(lhs, rhs).ok_or_else(error)?;
+                Ok(Self::Mat(*c1, *c2, Box::new(inner_ty.clone())))
+            },
+            _ => Err(error()),
         }
     }
 
@@ -150,81 +169,90 @@ impl Type {
     /// * `S * M` or `M * S`, S: float, M: `mat<S>`
     /// * `V * M` or `M * V`, S: float, V: `vec<S>`, M: `mat<S>`
     /// * `M1 * M1`, M1: `matKxR`, M2: `matCxK`
-    pub fn op_mul(&self, rhs: &Type) -> Result<Self, E> {
-        let err = || E::Binary(BinaryOperator::Multiplication, self.ty(), rhs.ty());
+    pub fn op_mul(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::Multiplication, self.ty(), rhs.ty());
         match (self, rhs) {
             (lhs, rhs) if lhs.is_scalar() && rhs.is_scalar() || lhs.is_vec() && rhs.is_vec() => {
-                let ty = convert_ty(self, rhs).ok_or_else(err)?;
+                let ty = convert_ty(self, rhs).ok_or_else(error)?;
                 Ok(ty.clone())
             }
             // component-wise scaling
-            (scalar_ty, Type::Vec(n, vec_ty)) | (Type::Vec(n, vec_ty), scalar_ty)
+            (scalar_ty, Self::Vec(n, vec_ty)) | (Self::Vec(n, vec_ty), scalar_ty)
                 if scalar_ty.is_scalar() =>
             {
-                let inner_ty = convert_ty(scalar_ty, vec_ty).ok_or_else(err)?;
-                Ok(Type::Vec(*n, Box::new(inner_ty.clone())))
+                let inner_ty = convert_ty(scalar_ty, vec_ty).ok_or_else(error)?;
+                Ok(Self::Vec(*n, Box::new(inner_ty.clone())))
             }
             // component-wise scaling
-            (scalar_ty, Type::Mat(c, r, mat_ty)) | (Type::Mat(c, r, mat_ty), scalar_ty)
+            (scalar_ty, Self::Mat(c, r, mat_ty)) | (Self::Mat(c, r, mat_ty), scalar_ty)
                 if scalar_ty.is_scalar() =>
             {
-                let inner_ty = convert_ty(scalar_ty, mat_ty).ok_or_else(err)?;
-                Ok(Type::Mat(*c, *r, Box::new(inner_ty.clone())))
+                let inner_ty = convert_ty(scalar_ty, mat_ty).ok_or_else(error)?;
+                Ok(Self::Mat(*c, *r, Box::new(inner_ty.clone())))
             }
             // linear algebra row-vector-matrix product
-            (Type::Vec(n1, vec_ty), Type::Mat(n, n2, mat_ty))
+            (Self::Vec(n1, vec_ty), Self::Mat(n, n2, mat_ty))
             // linear algebra matrix-column-vector product
-            | (Type::Mat(n1, n, mat_ty), Type::Vec(n2, vec_ty))
+            | (Self::Mat(n1, n, mat_ty), Self::Vec(n2, vec_ty))
              if n1 == n2 => {
-                let inner_ty = convert_ty(vec_ty, mat_ty).ok_or_else(err)?;
-                Ok(Type::Vec(*n, Box::new(inner_ty.clone())))
+                let inner_ty = convert_ty(vec_ty, mat_ty).ok_or_else(error)?;
+                Ok(Self::Vec(*n, Box::new(inner_ty.clone())))
             }
             // linear algebra matrix product
-            (Type::Mat(k1, r, lhs), Type::Mat(c, k2, rhs)) if k1 == k2 => {
-                let inner_ty = convert_ty(lhs, rhs).ok_or_else(err)?;
-                Ok(Type::Mat(*c, *r, Box::new(inner_ty.clone())))
+            (Self::Mat(k1, r, lhs), Self::Mat(c, k2, rhs)) if k1 == k2 => {
+                let inner_ty = convert_ty(lhs, rhs).ok_or_else(error)?;
+                Ok(Self::Mat(*c, *r, Box::new(inner_ty.clone())))
             }
-            _ => Err(err()),
+            _ => Err(error()),
         }
     }
 
     /// Valid operands:
     /// * `T / T`, T: scalar or vec
     /// * `S / V` or `V / S`, S: scalar, V: `vec<S>`
-    pub fn op_div(&self, rhs: &Type) -> Result<Self, E> {
-        let err = || E::Binary(BinaryOperator::Division, self.ty(), rhs.ty());
+    pub fn op_div(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::Division, self.ty(), rhs.ty());
         match (self, rhs) {
             (lhs, rhs) if lhs.is_scalar() && rhs.is_scalar() || lhs.is_vec() && rhs.is_vec() => {
-                let ty = convert_ty(self, rhs).ok_or_else(err)?;
+                let ty = convert_ty(self, rhs).ok_or_else(error)?;
                 Ok(ty.clone())
-            }
-            (scalar_ty, Type::Vec(n, vec_ty)) | (Type::Vec(n, vec_ty), scalar_ty)
+            },
+            (scalar_ty, Self::Vec(n, vec_ty)) | (Self::Vec(n, vec_ty), scalar_ty)
                 if scalar_ty.is_scalar() =>
             {
-                let inner_ty = convert_ty(scalar_ty, vec_ty).ok_or_else(err)?;
-                Ok(Type::Vec(*n, Box::new(inner_ty.clone())))
-            }
-            _ => Err(err()),
+                let inner_ty = convert_ty(scalar_ty, vec_ty).ok_or_else(error)?;
+                Ok(Self::Vec(*n, Box::new(inner_ty.clone())))
+            },
+            _ => Err(error()),
         }
     }
 
     /// Valid operands:
     /// * `T % T`, T: scalar or vec
     /// * `S % V` or `V % S`, S: scalar, V: `vec<S>`
-    pub fn op_rem(&self, rhs: &Type) -> Result<Self, E> {
-        let err = || E::Binary(BinaryOperator::Remainder, self.ty(), rhs.ty());
+    pub fn op_rem(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::Remainder, self.ty(), rhs.ty());
         match (self, rhs) {
             (lhs, rhs) if lhs.is_scalar() && rhs.is_scalar() || lhs.is_vec() && rhs.is_vec() => {
-                let ty = convert_ty(self, rhs).ok_or_else(err)?;
+                let ty = convert_ty(self, rhs).ok_or_else(error)?;
                 Ok(ty.clone())
-            }
-            (scalar_ty, Type::Vec(n, vec_ty)) | (Type::Vec(n, vec_ty), scalar_ty)
+            },
+            (scalar_ty, Self::Vec(n, vec_ty)) | (Self::Vec(n, vec_ty), scalar_ty)
                 if scalar_ty.is_scalar() =>
             {
-                let inner_ty = convert_ty(scalar_ty, vec_ty).ok_or_else(err)?;
-                Ok(Type::Vec(*n, Box::new(inner_ty.clone())))
-            }
-            _ => Err(err()),
+                let inner_ty = convert_ty(scalar_ty, vec_ty).ok_or_else(error)?;
+                Ok(Self::Vec(*n, Box::new(inner_ty.clone())))
+            },
+            _ => Err(error()),
         }
     }
 }
@@ -237,62 +265,80 @@ impl Type {
 impl Type {
     /// Valid operands:
     /// * `T == T`, T: scalar or vec
-    pub fn op_eq(&self, rhs: &Type) -> Result<Type, E> {
-        let err = || E::Binary(BinaryOperator::Equality, self.ty(), rhs.ty());
-        match convert_ty(self, rhs).ok_or_else(err)? {
-            ty if ty.is_scalar() => Ok(Type::Bool),
-            Type::Vec(n, _) => Ok(Type::Vec(*n, Box::new(Type::Bool))),
-            _ => Err(err()),
+    pub fn op_eq(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::Equality, self.ty(), rhs.ty());
+        match convert_ty(self, rhs).ok_or_else(error)? {
+            ty if ty.is_scalar() => Ok(Self::Bool),
+            Self::Vec(n, _) => Ok(Self::Vec(*n, Box::new(Self::Bool))),
+            _ => Err(error()),
         }
     }
     /// Valid operands:
     /// * `T != T`, T: scalar or vec
-    pub fn op_ne(&self, rhs: &Type) -> Result<Type, E> {
-        let err = || E::Binary(BinaryOperator::Inequality, self.ty(), rhs.ty());
-        match convert_ty(self, rhs).ok_or_else(err)? {
-            ty if ty.is_scalar() => Ok(Type::Bool),
-            Type::Vec(n, _) => Ok(Type::Vec(*n, Box::new(Type::Bool))),
-            _ => Err(err()),
+    pub fn op_ne(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::Inequality, self.ty(), rhs.ty());
+        match convert_ty(self, rhs).ok_or_else(error)? {
+            ty if ty.is_scalar() => Ok(Self::Bool),
+            Self::Vec(n, _) => Ok(Self::Vec(*n, Box::new(Self::Bool))),
+            _ => Err(error()),
         }
     }
     /// Valid operands:
     /// * `T < T`, T: scalar or vec
-    pub fn op_lt(&self, rhs: &Type) -> Result<Type, E> {
-        let err = || E::Binary(BinaryOperator::LessThan, self.ty(), rhs.ty());
-        match convert_ty(self, rhs).ok_or_else(err)? {
-            ty if ty.is_scalar() => Ok(Type::Bool),
-            Type::Vec(n, _) => Ok(Type::Vec(*n, Box::new(Type::Bool))),
-            _ => Err(err()),
+    pub fn op_lt(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::LessThan, self.ty(), rhs.ty());
+        match convert_ty(self, rhs).ok_or_else(error)? {
+            ty if ty.is_scalar() => Ok(Self::Bool),
+            Self::Vec(n, _) => Ok(Self::Vec(*n, Box::new(Self::Bool))),
+            _ => Err(error()),
         }
     }
     /// Valid operands:
     /// * `T <= T`, T: scalar or vec
-    pub fn op_le(&self, rhs: &Type) -> Result<Type, E> {
-        let err = || E::Binary(BinaryOperator::LessThanEqual, self.ty(), rhs.ty());
-        match convert_ty(self, rhs).ok_or_else(err)? {
-            ty if ty.is_scalar() => Ok(Type::Bool),
-            Type::Vec(n, _) => Ok(Type::Vec(*n, Box::new(Type::Bool))),
-            _ => Err(err()),
+    pub fn op_le(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::LessThanEqual, self.ty(), rhs.ty());
+        match convert_ty(self, rhs).ok_or_else(error)? {
+            ty if ty.is_scalar() => Ok(Self::Bool),
+            Self::Vec(n, _) => Ok(Self::Vec(*n, Box::new(Self::Bool))),
+            _ => Err(error()),
         }
     }
     /// Valid operands:
     /// * `T > T`, T: scalar or vec
-    pub fn op_gt(&self, rhs: &Type) -> Result<Type, E> {
-        let err = || E::Binary(BinaryOperator::GreaterThan, self.ty(), rhs.ty());
-        match convert_ty(self, rhs).ok_or_else(err)? {
-            ty if ty.is_scalar() => Ok(Type::Bool),
-            Type::Vec(n, _) => Ok(Type::Vec(*n, Box::new(Type::Bool))),
-            _ => Err(err()),
+    pub fn op_gt(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::GreaterThan, self.ty(), rhs.ty());
+        match convert_ty(self, rhs).ok_or_else(error)? {
+            ty if ty.is_scalar() => Ok(Self::Bool),
+            Self::Vec(n, _) => Ok(Self::Vec(*n, Box::new(Self::Bool))),
+            _ => Err(error()),
         }
     }
     /// Valid operands:
     /// * `T >= T`, T: scalar or vec
-    pub fn op_ge(&self, rhs: &Type) -> Result<Type, E> {
-        let err = || E::Binary(BinaryOperator::GreaterThanEqual, self.ty(), rhs.ty());
-        match convert_ty(self, rhs).ok_or_else(err)? {
-            ty if ty.is_scalar() => Ok(Type::Bool),
-            Type::Vec(n, _) => Ok(Type::Vec(*n, Box::new(Type::Bool))),
-            _ => Err(err()),
+    pub fn op_ge(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::GreaterThanEqual, self.ty(), rhs.ty());
+        match convert_ty(self, rhs).ok_or_else(error)? {
+            ty if ty.is_scalar() => Ok(Self::Bool),
+            Self::Vec(n, _) => Ok(Self::Vec(*n, Box::new(Self::Bool))),
+            _ => Err(error()),
         }
     }
 }
@@ -305,10 +351,10 @@ impl Type {
 impl Type {
     /// Valid operands:
     /// * `~T`, I: integer, T: I or `vec<I>`
-    pub fn op_bitnot(&self) -> Result<Type, E> {
+    pub fn op_bitnot(&self) -> Result<Self, E> {
         match self {
             ty if ty.is_integer() => Ok(self.clone()),
-            Type::Vec(_, ty) if ty.is_integer() => Ok(self.clone()),
+            Self::Vec(_, ty) if ty.is_integer() => Ok(self.clone()),
             _ => Err(E::Unary(UnaryOperator::BitwiseComplement, self.ty())),
         }
     }
@@ -318,13 +364,16 @@ impl Type {
     /// Valid operands:
     /// * `T | T`, T: integer, or `vec<integer>` (bitwise OR)
     /// * `V | V`, V: `vec<bool>` (logical OR)
-    pub fn op_bitor(&self, rhs: &Type) -> Result<Type, E> {
-        let err = || E::Binary(BinaryOperator::BitwiseOr, self.ty(), rhs.ty());
-        match convert_ty(self, rhs).ok_or_else(err)? {
+    pub fn op_bitor(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::BitwiseOr, self.ty(), rhs.ty());
+        match convert_ty(self, rhs).ok_or_else(error)? {
             ty if ty.is_integer() => Ok(self.clone()),
-            Type::Vec(_, ty) if ty.is_integer() => Ok(self.clone()),
-            Type::Vec(_, ty) if ty.is_bool() => Ok(self.clone()),
-            _ => Err(err()),
+            Self::Vec(_, ty) if ty.is_integer() => Ok(self.clone()),
+            Self::Vec(_, ty) if ty.is_bool() => Ok(self.clone()),
+            _ => Err(error()),
         }
     }
 
@@ -333,50 +382,62 @@ impl Type {
     /// Valid operands:
     /// * `T & T`, T: integer or `vec<integer>` (bitwise AND)
     /// * `V & V`, V: `vec<bool>` (logical AND)
-    pub fn op_bitand(&self, rhs: &Type) -> Result<Type, E> {
-        let err = || E::Binary(BinaryOperator::BitwiseAnd, self.ty(), rhs.ty());
-        match convert_ty(self, rhs).ok_or_else(err)? {
+    pub fn op_bitand(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::BitwiseAnd, self.ty(), rhs.ty());
+        match convert_ty(self, rhs).ok_or_else(error)? {
             ty if ty.is_integer() => Ok(self.clone()),
-            Type::Vec(_, ty) if ty.is_integer() => Ok(self.clone()),
-            Type::Vec(_, ty) if ty.is_bool() => Ok(self.clone()),
-            _ => Err(err()),
+            Self::Vec(_, ty) if ty.is_integer() => Ok(self.clone()),
+            Self::Vec(_, ty) if ty.is_bool() => Ok(self.clone()),
+            _ => Err(error()),
         }
     }
 
     /// Valid operands:
     /// * `T ^ T`, T: integer or `vec<integer>`
-    pub fn op_bitxor(&self, rhs: &Type) -> Result<Type, E> {
-        let err = || E::Binary(BinaryOperator::BitwiseXor, self.ty(), rhs.ty());
-        match convert_ty(self, rhs).ok_or_else(err)? {
+    pub fn op_bitxor(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::BitwiseXor, self.ty(), rhs.ty());
+        match convert_ty(self, rhs).ok_or_else(error)? {
             ty if ty.is_integer() => Ok(self.clone()),
-            Type::Vec(_, ty) if ty.is_integer() => Ok(self.clone()),
-            _ => Err(err()),
+            Self::Vec(_, ty) if ty.is_integer() => Ok(self.clone()),
+            _ => Err(error()),
         }
     }
 
     /// Valid operands:
     /// * `integer << u32`
     /// * `vec<integer> << vec<u32>`
-    pub fn op_shl(&self, rhs: &Type) -> Result<Type, E> {
-        let err = || E::Binary(BinaryOperator::ShiftLeft, self.ty(), rhs.ty());
-        let rhs = rhs.convert_inner_to(&Type::U32).ok_or_else(err)?;
+    pub fn op_shl(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::ShiftLeft, self.ty(), rhs.ty());
+        let rhs = rhs.convert_inner_to(&Self::U32).ok_or_else(error)?;
         match (self, rhs) {
-            (lhs, Type::U32) if lhs.is_integer() => Ok(lhs.clone()),
-            (lhs, Type::Vec(_, _)) => Ok(lhs.clone()),
-            _ => Err(err()),
+            (lhs, Self::U32) if lhs.is_integer() => Ok(lhs.clone()),
+            (lhs, Self::Vec(_, _)) => Ok(lhs.clone()),
+            _ => Err(error()),
         }
     }
 
     /// Valid operands:
     /// * `integer >> u32`
     /// * `vec<integer> >> vec<u32>`
-    pub fn op_shr(&self, rhs: &Type) -> Result<Type, E> {
-        let err = || E::Binary(BinaryOperator::ShiftRight, self.ty(), rhs.ty());
-        let rhs = rhs.convert_inner_to(&Type::U32).ok_or_else(err)?;
+    pub fn op_shr(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::ShiftRight, self.ty(), rhs.ty());
+        let rhs = rhs.convert_inner_to(&Self::U32).ok_or_else(error)?;
         match (self, rhs) {
-            (lhs, Type::U32) if lhs.is_integer() => Ok(lhs.clone()),
-            (lhs, Type::Vec(_, _)) => Ok(lhs.clone()),
-            _ => Err(err()),
+            (lhs, Self::U32) if lhs.is_integer() => Ok(lhs.clone()),
+            (lhs, Self::Vec(_, _)) => Ok(lhs.clone()),
+            _ => Err(error()),
         }
     }
 }
@@ -388,9 +449,9 @@ impl Type {
 // reference: https://www.w3.org/TR/WGSL/#indirection-expr
 
 impl Type {
-    pub fn op_ref(&self) -> Result<Type, E> {
+    pub fn op_ref(&self) -> Result<Self, E> {
         match self {
-            Type::Ref(a_s, ty, a_m) => {
+            Self::Ref(a_s, ty, a_m) => {
                 if *a_s == AddressSpace::Handle {
                     // "It is a shader-creation error if AS is the handle address space."
                     Err(E::PtrHandle)
@@ -399,16 +460,16 @@ impl Type {
                     // "It is a shader-creation error if r is a reference to a vector component."
                     Err(E::PtrVecComp)
                 } else {
-                    Ok(Type::Ptr(*a_s, ty.clone(), *a_m))
+                    Ok(Self::Ptr(*a_s, ty.clone(), *a_m))
                 }
-            }
+            },
             _ => Err(E::Unary(UnaryOperator::AddressOf, self.ty())),
         }
     }
 
-    pub fn op_deref(&self) -> Result<Type, E> {
+    pub fn op_deref(&self) -> Result<Self, E> {
         match self {
-            Type::Ptr(a_s, ty, a_m) => Ok(Type::Ref(*a_s, ty.clone(), *a_m)),
+            Self::Ptr(a_s, ty, a_m) => Ok(Self::Ref(*a_s, ty.clone(), *a_m)),
             _ => Err(E::Unary(UnaryOperator::Indirection, self.ty())),
         }
     }

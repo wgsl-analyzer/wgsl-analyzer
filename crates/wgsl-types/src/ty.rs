@@ -4,7 +4,14 @@ use std::str::FromStr;
 
 #[cfg(feature = "naga-ext")]
 use crate::tplt::AccelerationStructureTags;
-use crate::{Error, Instance, inst::*, syntax::*};
+use crate::{
+    Error, Instance,
+    inst::{
+        ArrayInstance, AtomicInstance, LiteralInstance, MatInstance, PtrInstance, RefInstance,
+        StructInstance, VecInstance,
+    },
+    syntax::{AccessMode, AddressSpace, SampledType, TexelFormat},
+};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct StructMemberType {
@@ -15,7 +22,10 @@ pub struct StructMemberType {
 }
 
 impl StructMemberType {
-    pub fn new(name: String, ty: Type) -> Self {
+    pub fn new(
+        name: String,
+        ty: Type,
+    ) -> Self {
         Self {
             name,
             ty,
@@ -102,121 +112,118 @@ impl TextureType {
     }
     pub fn sampled_type(&self) -> Option<SampledType> {
         match self {
-            TextureType::Sampled1D(st) => Some(*st),
-            TextureType::Sampled2D(st) => Some(*st),
-            TextureType::Sampled2DArray(st) => Some(*st),
-            TextureType::Sampled3D(st) => Some(*st),
-            TextureType::SampledCube(st) => Some(*st),
-            TextureType::SampledCubeArray(st) => Some(*st),
-            TextureType::Multisampled2D(st) => Some(*st),
-            TextureType::DepthMultisampled2D => None,
-            TextureType::External => None,
-            TextureType::Storage1D(_, _) => None,
-            TextureType::Storage2D(_, _) => None,
-            TextureType::Storage2DArray(_, _) => None,
-            TextureType::Storage3D(_, _) => None,
-            TextureType::Depth2D => None,
-            TextureType::Depth2DArray => None,
-            TextureType::DepthCube => None,
-            TextureType::DepthCubeArray => None,
+            Self::Sampled1D(st) => Some(*st),
+            Self::Sampled2D(st) => Some(*st),
+            Self::Sampled2DArray(st) => Some(*st),
+            Self::Sampled3D(st) => Some(*st),
+            Self::SampledCube(st) => Some(*st),
+            Self::SampledCubeArray(st) => Some(*st),
+            Self::Multisampled2D(st) => Some(*st),
+            Self::DepthMultisampled2D => None,
+            Self::External => None,
+            Self::Storage1D(_, _) => None,
+            Self::Storage2D(_, _) => None,
+            Self::Storage2DArray(_, _) => None,
+            Self::Storage3D(_, _) => None,
+            Self::Depth2D => None,
+            Self::Depth2DArray => None,
+            Self::DepthCube => None,
+            Self::DepthCubeArray => None,
             #[cfg(feature = "naga-ext")]
-            TextureType::Sampled1DArray(st) => Some(*st),
+            Self::Sampled1DArray(st) => Some(*st),
             #[cfg(feature = "naga-ext")]
-            TextureType::Storage1DArray(_, _) => None,
+            Self::Storage1DArray(_, _) => None,
             #[cfg(feature = "naga-ext")]
-            TextureType::Multisampled2DArray(st) => Some(*st),
+            Self::Multisampled2DArray(st) => Some(*st),
         }
     }
     pub fn channel_type(&self) -> SampledType {
         match self {
-            TextureType::Sampled1D(st) => *st,
-            TextureType::Sampled2D(st) => *st,
-            TextureType::Sampled2DArray(st) => *st,
-            TextureType::Sampled3D(st) => *st,
-            TextureType::SampledCube(st) => *st,
-            TextureType::SampledCubeArray(st) => *st,
-            TextureType::Multisampled2D(st) => *st,
-            TextureType::DepthMultisampled2D => SampledType::F32,
-            TextureType::External => SampledType::F32,
-            TextureType::Storage1D(f, _) => f.channel_type(),
-            TextureType::Storage2D(f, _) => f.channel_type(),
-            TextureType::Storage2DArray(f, _) => f.channel_type(),
-            TextureType::Storage3D(f, _) => f.channel_type(),
-            TextureType::Depth2D => SampledType::F32,
-            TextureType::Depth2DArray => SampledType::F32,
-            TextureType::DepthCube => SampledType::F32,
-            TextureType::DepthCubeArray => SampledType::F32,
+            Self::Sampled1D(st) => *st,
+            Self::Sampled2D(st) => *st,
+            Self::Sampled2DArray(st) => *st,
+            Self::Sampled3D(st) => *st,
+            Self::SampledCube(st) => *st,
+            Self::SampledCubeArray(st) => *st,
+            Self::Multisampled2D(st) => *st,
+            Self::DepthMultisampled2D => SampledType::F32,
+            Self::External => SampledType::F32,
+            Self::Storage1D(f, _) => f.channel_type(),
+            Self::Storage2D(f, _) => f.channel_type(),
+            Self::Storage2DArray(f, _) => f.channel_type(),
+            Self::Storage3D(f, _) => f.channel_type(),
+            Self::Depth2D => SampledType::F32,
+            Self::Depth2DArray => SampledType::F32,
+            Self::DepthCube => SampledType::F32,
+            Self::DepthCubeArray => SampledType::F32,
             #[cfg(feature = "naga-ext")]
-            TextureType::Sampled1DArray(st) => *st,
+            Self::Sampled1DArray(st) => *st,
             #[cfg(feature = "naga-ext")]
-            TextureType::Storage1DArray(f, _) => f.channel_type(),
+            Self::Storage1DArray(f, _) => f.channel_type(),
             #[cfg(feature = "naga-ext")]
-            TextureType::Multisampled2DArray(st) => *st,
+            Self::Multisampled2DArray(st) => *st,
         }
     }
     /// NOTE: a `texture_depth_multisampled_2d` is *not* considered a depth texture.
     pub fn is_depth(&self) -> bool {
         matches!(
             self,
-            TextureType::Depth2D
-                | TextureType::Depth2DArray
-                | TextureType::DepthCube
-                | TextureType::DepthCubeArray
+            Self::Depth2D | Self::Depth2DArray | Self::DepthCube | Self::DepthCubeArray
         )
     }
     pub fn is_storage(&self) -> bool {
         match self {
-            TextureType::Storage1D(_, _)
-            | TextureType::Storage2D(_, _)
-            | TextureType::Storage2DArray(_, _)
-            | TextureType::Storage3D(_, _) => true,
+            Self::Storage1D(_, _)
+            | Self::Storage2D(_, _)
+            | Self::Storage2DArray(_, _)
+            | Self::Storage3D(_, _) => true,
             #[cfg(feature = "naga-ext")]
-            TextureType::Storage1DArray(_, _) => true,
+            Self::Storage1DArray(_, _) => true,
             _ => false,
         }
     }
     pub fn is_sampled(&self) -> bool {
         match self {
-            TextureType::Sampled1D(_)
-            | TextureType::Sampled2D(_)
-            | TextureType::Sampled2DArray(_)
-            | TextureType::Sampled3D(_)
-            | TextureType::SampledCube(_)
-            | TextureType::SampledCubeArray(_) => true,
+            Self::Sampled1D(_)
+            | Self::Sampled2D(_)
+            | Self::Sampled2DArray(_)
+            | Self::Sampled3D(_)
+            | Self::SampledCube(_)
+            | Self::SampledCubeArray(_) => true,
             #[cfg(feature = "naga-ext")]
-            TextureType::Sampled1DArray(_) => true,
+            Self::Sampled1DArray(_) => true,
             _ => false,
         }
     }
     pub fn is_arrayed(&self) -> bool {
         match self {
-            TextureType::Sampled2DArray(_)
-            | TextureType::SampledCubeArray(_)
-            | TextureType::Storage2DArray(_, _)
-            | TextureType::Depth2DArray
-            | TextureType::DepthCubeArray => true,
+            Self::Sampled2DArray(_)
+            | Self::SampledCubeArray(_)
+            | Self::Storage2DArray(_, _)
+            | Self::Depth2DArray
+            | Self::DepthCubeArray => true,
             #[cfg(feature = "naga-ext")]
-            TextureType::Sampled1DArray(_)
-            | TextureType::Storage1DArray(_, _)
-            | TextureType::Multisampled2DArray(_) => true,
+            Self::Sampled1DArray(_) | Self::Storage1DArray(_, _) | Self::Multisampled2DArray(_) => {
+                true
+            },
             _ => false,
         }
     }
     pub fn is_multisampled(&self) -> bool {
         match self {
-            TextureType::Multisampled2D(_) | TextureType::DepthMultisampled2D => true,
+            Self::Multisampled2D(_) | Self::DepthMultisampled2D => true,
             #[cfg(feature = "naga-ext")]
-            TextureType::Multisampled2DArray(_) => true,
+            Self::Multisampled2DArray(_) => true,
             _ => false,
         }
     }
     pub fn is_cube(&self) -> bool {
         matches!(
             self,
-            TextureType::SampledCube(_)
-                | TextureType::SampledCubeArray(_)
-                | TextureType::DepthCube
-                | TextureType::DepthCubeArray
+            Self::SampledCube(_)
+                | Self::SampledCubeArray(_)
+                | Self::DepthCube
+                | Self::DepthCubeArray
         )
     }
 }
@@ -226,9 +233,9 @@ impl TryFrom<&Type> for SampledType {
 
     fn try_from(value: &Type) -> Result<Self, Self::Error> {
         match value {
-            Type::I32 => Ok(SampledType::I32),
-            Type::U32 => Ok(SampledType::U32),
-            Type::F32 => Ok(SampledType::F32),
+            Type::I32 => Ok(Self::I32),
+            Type::U32 => Ok(Self::U32),
+            Type::F32 => Ok(Self::F32),
             _ => Err(Error::SampledType(value.clone())),
         }
     }
@@ -237,11 +244,11 @@ impl TryFrom<&Type> for SampledType {
 impl From<SampledType> for Type {
     fn from(value: SampledType) -> Self {
         match value {
-            SampledType::I32 => Type::I32,
-            SampledType::U32 => Type::U32,
-            SampledType::F32 => Type::F32,
+            SampledType::I32 => Self::I32,
+            SampledType::U32 => Self::U32,
+            SampledType::F32 => Self::F32,
             #[cfg(feature = "naga-ext")]
-            SampledType::U64 => Type::U64,
+            SampledType::U64 => Self::U64,
         }
     }
 }
@@ -275,12 +282,12 @@ pub enum Type {
     F32,
     F16,
     Struct(Box<StructType>),
-    Array(Box<Type>, Option<usize>),
-    Vec(u8, Box<Type>),
-    Mat(u8, u8, Box<Type>),
-    Atomic(Box<Type>),
-    Ptr(AddressSpace, Box<Type>, AccessMode),
-    Ref(AddressSpace, Box<Type>, AccessMode),
+    Array(Box<Self>, Option<usize>),
+    Vec(u8, Box<Self>),
+    Mat(u8, u8, Box<Self>),
+    Atomic(Box<Self>),
+    Ptr(AddressSpace, Box<Self>, AccessMode),
+    Ref(AddressSpace, Box<Self>, AccessMode),
     Texture(TextureType),
     Sampler(SamplerType),
     /// This variant is used by wgsl-analyzer and other type-checking tools when
@@ -293,7 +300,7 @@ pub enum Type {
     #[cfg(feature = "naga-ext")]
     F64,
     #[cfg(feature = "naga-ext")]
-    BindingArray(Box<Type>, Option<usize>),
+    BindingArray(Box<Self>, Option<usize>),
     #[cfg(feature = "naga-ext")]
     RayQuery(Option<AccelerationStructureTags>),
     #[cfg(feature = "naga-ext")]
@@ -301,43 +308,43 @@ pub enum Type {
 }
 
 impl Type {
-    /// Reference: <https://www.w3.org/TR/WGSL/#scalar>
+    /// Reference: <https://www.w3.org/TR/WGSL/#scalar>.
     pub fn is_scalar(&self) -> bool {
         match self {
-            Type::Bool
-            | Type::AbstractInt
-            | Type::AbstractFloat
-            | Type::I32
-            | Type::U32
-            | Type::F32
-            | Type::F16 => true,
+            Self::Bool
+            | Self::AbstractInt
+            | Self::AbstractFloat
+            | Self::I32
+            | Self::U32
+            | Self::F32
+            | Self::F16 => true,
             #[cfg(feature = "naga-ext")]
-            Type::I64 | Type::U64 | Type::F64 => true,
+            Self::I64 | Self::U64 | Self::F64 => true,
             _ => false,
         }
     }
 
-    /// Reference: <https://www.w3.org/TR/WGSL/#numeric-scalar>
+    /// Reference: <https://www.w3.org/TR/WGSL/#numeric-scalar>.
     pub fn is_numeric(&self) -> bool {
         match self {
-            Type::AbstractInt
-            | Type::AbstractFloat
-            | Type::I32
-            | Type::U32
-            | Type::F32
-            | Type::F16 => true,
+            Self::AbstractInt
+            | Self::AbstractFloat
+            | Self::I32
+            | Self::U32
+            | Self::F32
+            | Self::F16 => true,
             #[cfg(feature = "naga-ext")]
-            Type::I64 | Type::U64 | Type::F64 => true,
+            Self::I64 | Self::U64 | Self::F64 => true,
             _ => false,
         }
     }
 
-    /// Reference: <https://www.w3.org/TR/WGSL/#integer-scalar>
+    /// Reference: <https://www.w3.org/TR/WGSL/#integer-scalar>.
     pub fn is_integer(&self) -> bool {
         match self {
-            Type::AbstractInt | Type::I32 | Type::U32 => true,
+            Self::AbstractInt | Self::I32 | Self::U32 => true,
             #[cfg(feature = "naga-ext")]
-            Type::I64 | Type::U64 => true,
+            Self::I64 | Self::U64 => true,
             _ => false,
         }
     }
@@ -345,119 +352,118 @@ impl Type {
     /// Is a signed numeric type.
     pub fn is_signed(&self) -> bool {
         match self {
-            Type::AbstractInt | Type::AbstractFloat | Type::I32 | Type::F32 | Type::F16 => true,
+            Self::AbstractInt | Self::AbstractFloat | Self::I32 | Self::F32 | Self::F16 => true,
             #[cfg(feature = "naga-ext")]
-            Type::I64 | Type::F64 => true,
+            Self::I64 | Self::F64 => true,
             _ => false,
         }
     }
 
-    /// Reference: <https://www.w3.org/TR/WGSL/#floating-point-types>
+    /// Reference: <https://www.w3.org/TR/WGSL/#floating-point-types>.
     pub fn is_float(&self) -> bool {
         match self {
-            Type::AbstractFloat | Type::F32 | Type::F16 => true,
+            Self::AbstractFloat | Self::F32 | Self::F16 => true,
             #[cfg(feature = "naga-ext")]
-            Type::F64 => true,
+            Self::F64 => true,
             _ => false,
         }
     }
 
-    /// Reference: <https://www.w3.org/TR/WGSL/#abstract-types>
+    /// Reference: <https://www.w3.org/TR/WGSL/#abstract-types>.
     pub fn is_abstract(&self) -> bool {
         match self {
-            Type::AbstractInt => true,
-            Type::AbstractFloat => true,
-            Type::Array(ty, _) | Type::Vec(_, ty) | Type::Mat(_, _, ty) => ty.is_abstract(),
+            Self::AbstractInt | Self::AbstractFloat => true,
+            Self::Array(ty, _) | Self::Vec(_, ty) | Self::Mat(_, _, ty) => ty.is_abstract(),
             // there are a couple internal structs with abstract members:
             // __frexp_result_xxx and __ldexp_result_xxx
-            Type::Struct(s) if s.name.starts_with("__") => {
+            Self::Struct(s) if s.name.starts_with("__") => {
                 s.members.iter().any(|m| m.ty.is_abstract())
-            }
+            },
             _ => false,
         }
     }
 
     pub fn is_concrete(&self) -> bool {
         match self {
-            Type::Unknown => false,
+            Self::Unknown => false,
             _ => !self.is_abstract(),
         }
     }
 
-    /// Reference: <https://www.w3.org/TR/WGSL/#storable-types>
+    /// Reference: <https://www.w3.org/TR/WGSL/#storable-types>.
     pub fn is_storable(&self) -> bool {
         self.is_concrete()
             && match self {
-                Type::Bool
-                | Type::I32
-                | Type::U32
-                | Type::F32
-                | Type::F16
-                | Type::Struct(_)
-                | Type::Array(_, _)
-                | Type::Vec(_, _)
-                | Type::Mat(_, _, _)
-                | Type::Atomic(_) => true,
+                Self::Bool
+                | Self::I32
+                | Self::U32
+                | Self::F32
+                | Self::F16
+                | Self::Struct(_)
+                | Self::Array(_, _)
+                | Self::Vec(_, _)
+                | Self::Mat(_, _, _)
+                | Self::Atomic(_) => true,
                 #[cfg(feature = "naga-ext")]
-                Type::I64 | Type::U64 | Type::F64 => true,
+                Self::I64 | Self::U64 | Self::F64 => true,
                 _ => false,
             }
     }
 
     pub fn is_array(&self) -> bool {
-        matches!(self, Type::Array(_, _))
+        matches!(self, Self::Array(_, _))
     }
     pub fn is_vec(&self) -> bool {
-        matches!(self, Type::Vec(_, _))
+        matches!(self, Self::Vec(_, _))
     }
     pub fn is_i32(&self) -> bool {
-        matches!(self, Type::I32)
+        matches!(self, Self::I32)
     }
     pub fn is_u32(&self) -> bool {
-        matches!(self, Type::U32)
+        matches!(self, Self::U32)
     }
     pub fn is_f32(&self) -> bool {
-        matches!(self, Type::F32)
+        matches!(self, Self::F32)
     }
     #[cfg(feature = "naga-ext")]
     pub fn is_i64(&self) -> bool {
-        matches!(self, Type::I64)
+        matches!(self, Self::I64)
     }
     #[cfg(feature = "naga-ext")]
     pub fn is_u64(&self) -> bool {
-        matches!(self, Type::U64)
+        matches!(self, Self::U64)
     }
     #[cfg(feature = "naga-ext")]
     pub fn is_f64(&self) -> bool {
-        matches!(self, Type::F64)
+        matches!(self, Self::F64)
     }
     pub fn is_bool(&self) -> bool {
-        matches!(self, Type::Bool)
+        matches!(self, Self::Bool)
     }
     pub fn is_mat(&self) -> bool {
-        matches!(self, Type::Mat(_, _, _))
+        matches!(self, Self::Mat(_, _, _))
     }
     pub fn is_abstract_int(&self) -> bool {
-        matches!(self, Type::AbstractInt)
+        matches!(self, Self::AbstractInt)
     }
 
-    pub fn unwrap_atomic(self) -> Box<Type> {
+    pub fn unwrap_atomic(self) -> Box<Self> {
         match self {
-            Type::Atomic(ty) => ty,
+            Self::Atomic(ty) => ty,
             val => panic!("called `Type::unwrap_atomic()` on a `{val}` value"),
         }
     }
 
     pub fn unwrap_struct(self) -> Box<StructType> {
         match self {
-            Type::Struct(ty) => ty,
+            Self::Struct(ty) => ty,
             val => panic!("called `Type::unwrap_struct()` on a `{val}` value"),
         }
     }
 
-    pub fn unwrap_vec(self) -> (u8, Box<Type>) {
+    pub fn unwrap_vec(self) -> (u8, Box<Self>) {
         match self {
-            Type::Vec(size, ty) => (size, ty),
+            Self::Vec(size, ty) => (size, ty),
             val => panic!("called `Type::unwrap_vec()` on a `{val}` value"),
         }
     }
@@ -482,35 +488,35 @@ impl Ty for Type {
 
     fn inner_ty(&self) -> Type {
         match self {
-            Type::Bool => self.clone(),
-            Type::AbstractInt => self.clone(),
-            Type::AbstractFloat => self.clone(),
-            Type::I32 => self.clone(),
-            Type::U32 => self.clone(),
-            Type::F32 => self.clone(),
-            Type::F16 => self.clone(),
-            Type::Struct(_) => self.clone(),
-            Type::Array(ty, _) => ty.ty(),
-            Type::Vec(_, ty) => ty.ty(),
-            Type::Mat(_, _, ty) => ty.ty(),
-            Type::Atomic(ty) => ty.ty(),
-            Type::Ptr(_, ty, _) => ty.ty(),
-            Type::Ref(_, ty, _) => ty.ty(),
-            Type::Texture(_) => self.clone(),
-            Type::Sampler(_) => self.clone(),
-            Type::Unknown => self.clone(),
+            Self::Bool => self.clone(),
+            Self::AbstractInt => self.clone(),
+            Self::AbstractFloat => self.clone(),
+            Self::I32 => self.clone(),
+            Self::U32 => self.clone(),
+            Self::F32 => self.clone(),
+            Self::F16 => self.clone(),
+            Self::Struct(_) => self.clone(),
+            Self::Array(ty, _) => ty.ty(),
+            Self::Vec(_, ty) => ty.ty(),
+            Self::Mat(_, _, ty) => ty.ty(),
+            Self::Atomic(ty) => ty.ty(),
+            Self::Ptr(_, ty, _) => ty.ty(),
+            Self::Ref(_, ty, _) => ty.ty(),
+            Self::Texture(_) => self.clone(),
+            Self::Sampler(_) => self.clone(),
+            Self::Unknown => self.clone(),
             #[cfg(feature = "naga-ext")]
-            Type::I64 => self.clone(),
+            Self::I64 => self.clone(),
             #[cfg(feature = "naga-ext")]
-            Type::U64 => self.clone(),
+            Self::U64 => self.clone(),
             #[cfg(feature = "naga-ext")]
-            Type::F64 => self.clone(),
+            Self::F64 => self.clone(),
             #[cfg(feature = "naga-ext")]
-            Type::BindingArray(ty, _) => ty.ty(),
+            Self::BindingArray(ty, _) => ty.ty(),
             #[cfg(feature = "naga-ext")]
-            Type::RayQuery(_) => self.clone(),
+            Self::RayQuery(_) => self.clone(),
             #[cfg(feature = "naga-ext")]
-            Type::AccelerationStructure(_) => self.clone(),
+            Self::AccelerationStructure(_) => self.clone(),
         }
     }
 }
@@ -518,28 +524,28 @@ impl Ty for Type {
 impl Ty for Instance {
     fn ty(&self) -> Type {
         match self {
-            Instance::Literal(l) => l.ty(),
-            Instance::Struct(s) => s.ty(),
-            Instance::Array(a) => a.ty(),
-            Instance::Vec(v) => v.ty(),
-            Instance::Mat(m) => m.ty(),
-            Instance::Ptr(p) => p.ty(),
-            Instance::Ref(r) => r.ty(),
-            Instance::Atomic(a) => a.ty(),
-            Instance::Opaque(t) => t.ty(),
+            Self::Literal(l) => l.ty(),
+            Self::Struct(s) => s.ty(),
+            Self::Array(a) => a.ty(),
+            Self::Vec(v) => v.ty(),
+            Self::Mat(m) => m.ty(),
+            Self::Ptr(p) => p.ty(),
+            Self::Ref(r) => r.ty(),
+            Self::Atomic(a) => a.ty(),
+            Self::Opaque(t) => t.ty(),
         }
     }
     fn inner_ty(&self) -> Type {
         match self {
-            Instance::Literal(l) => l.inner_ty(),
-            Instance::Struct(s) => s.inner_ty(),
-            Instance::Array(a) => a.inner_ty(),
-            Instance::Vec(v) => v.inner_ty(),
-            Instance::Mat(m) => m.inner_ty(),
-            Instance::Ptr(p) => p.inner_ty(),
-            Instance::Ref(r) => r.inner_ty(),
-            Instance::Atomic(a) => a.inner_ty(),
-            Instance::Opaque(t) => t.inner_ty(),
+            Self::Literal(l) => l.inner_ty(),
+            Self::Struct(s) => s.inner_ty(),
+            Self::Array(a) => a.inner_ty(),
+            Self::Vec(v) => v.inner_ty(),
+            Self::Mat(m) => m.inner_ty(),
+            Self::Ptr(p) => p.inner_ty(),
+            Self::Ref(r) => r.inner_ty(),
+            Self::Atomic(a) => a.inner_ty(),
+            Self::Opaque(t) => t.inner_ty(),
         }
     }
 }
@@ -547,19 +553,19 @@ impl Ty for Instance {
 impl Ty for LiteralInstance {
     fn ty(&self) -> Type {
         match self {
-            LiteralInstance::Bool(_) => Type::Bool,
-            LiteralInstance::AbstractInt(_) => Type::AbstractInt,
-            LiteralInstance::AbstractFloat(_) => Type::AbstractFloat,
-            LiteralInstance::I32(_) => Type::I32,
-            LiteralInstance::U32(_) => Type::U32,
-            LiteralInstance::F32(_) => Type::F32,
-            LiteralInstance::F16(_) => Type::F16,
+            Self::Bool(_) => Type::Bool,
+            Self::AbstractInt(_) => Type::AbstractInt,
+            Self::AbstractFloat(_) => Type::AbstractFloat,
+            Self::I32(_) => Type::I32,
+            Self::U32(_) => Type::U32,
+            Self::F32(_) => Type::F32,
+            Self::F16(_) => Type::F16,
             #[cfg(feature = "naga-ext")]
-            LiteralInstance::I64(_) => Type::I64,
+            Self::I64(_) => Type::I64,
             #[cfg(feature = "naga-ext")]
-            LiteralInstance::U64(_) => Type::U64,
+            Self::U64(_) => Type::U64,
             #[cfg(feature = "naga-ext")]
-            LiteralInstance::F64(_) => Type::F64,
+            Self::F64(_) => Type::F64,
         }
     }
 }
@@ -573,7 +579,7 @@ impl Ty for StructInstance {
 impl Ty for ArrayInstance {
     fn ty(&self) -> Type {
         Type::Array(
-            Box::new(self.inner_ty().clone()),
+            Box::new(self.inner_ty()),
             (!self.runtime_sized).then_some(self.n()),
         )
     }

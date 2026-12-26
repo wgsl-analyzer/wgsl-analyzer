@@ -2,57 +2,78 @@ use std::iter::zip;
 
 use crate::{
     Error, Instance, ShaderStage,
-    conv::{Convert, convert, convert_inner},
+    conv::{Convert as _, convert, convert_inner},
     inst::{LiteralInstance, MatInstance, MemView, PtrInstance, RefInstance, VecInstance},
     syntax::{AddressSpace, BinaryOperator, UnaryOperator},
-    ty::{Ty, Type},
+    ty::{Ty as _, Type},
 };
 
-use num_traits::{WrappingNeg, WrappingShl};
+use num_traits::{WrappingNeg as _, WrappingShl as _};
 
 type E = Error;
 
 pub trait Compwise: Clone + Sized {
-    fn compwise_unary_mut<F>(&mut self, f: F) -> Result<(), E>
+    fn compwise_unary_mut<F>(
+        &mut self,
+        f: F,
+    ) -> Result<(), E>
     where
         F: Fn(&LiteralInstance) -> Result<LiteralInstance, E>;
-    fn compwise_binary_mut<F>(&mut self, rhs: &Self, f: F) -> Result<(), E>
+    fn compwise_binary_mut<F>(
+        &mut self,
+        rhs: &Self,
+        f: F,
+    ) -> Result<(), E>
     where
         F: Fn(&LiteralInstance, &LiteralInstance) -> Result<LiteralInstance, E>;
-    fn compwise_unary<F>(&self, f: F) -> Result<Self, E>
+    fn compwise_unary<F>(
+        &self,
+        f: F,
+    ) -> Result<Self, E>
     where
         F: Fn(&LiteralInstance) -> Result<LiteralInstance, E>,
     {
-        let mut res = self.clone();
-        res.compwise_unary_mut(f)?;
-        Ok(res)
+        let mut result = self.clone();
+        result.compwise_unary_mut(f)?;
+        Ok(result)
     }
 
-    fn compwise_binary<F>(&self, rhs: &Self, f: F) -> Result<Self, E>
+    fn compwise_binary<F>(
+        &self,
+        rhs: &Self,
+        f: F,
+    ) -> Result<Self, E>
     where
         F: Fn(&LiteralInstance, &LiteralInstance) -> Result<LiteralInstance, E>,
     {
-        let mut res = self.clone();
-        res.compwise_binary_mut(rhs, f)?;
-        Ok(res)
+        let mut result = self.clone();
+        result.compwise_binary_mut(rhs, f)?;
+        Ok(result)
     }
 }
 
 impl Compwise for VecInstance {
-    fn compwise_unary_mut<F>(&mut self, f: F) -> Result<(), E>
+    fn compwise_unary_mut<F>(
+        &mut self,
+        f: F,
+    ) -> Result<(), E>
     where
         F: Fn(&LiteralInstance) -> Result<LiteralInstance, E>,
     {
         self.iter_mut().try_for_each(|c| {
             match c {
                 Instance::Literal(c) => *c = f(c)?,
-                _ => unreachable!("vec must contain literal instances"),
-            };
+                _ => panic!("vec must contain literal instances"),
+            }
             Ok(())
         })
     }
 
-    fn compwise_binary_mut<F>(&mut self, rhs: &Self, f: F) -> Result<(), E>
+    fn compwise_binary_mut<F>(
+        &mut self,
+        rhs: &Self,
+        f: F,
+    ) -> Result<(), E>
     where
         F: Fn(&LiteralInstance, &LiteralInstance) -> Result<LiteralInstance, E>,
     {
@@ -62,15 +83,18 @@ impl Compwise for VecInstance {
         zip(self.iter_mut(), rhs.iter()).try_for_each(|(a, b)| {
             match (a, b) {
                 (Instance::Literal(a), Instance::Literal(b)) => *a = f(a, b)?,
-                _ => unreachable!("vec must contain literal instances"),
-            };
+                _ => panic!("vec must contain literal instances"),
+            }
             Ok(())
         })
     }
 }
 
 impl Compwise for MatInstance {
-    fn compwise_unary_mut<F>(&mut self, f: F) -> Result<(), E>
+    fn compwise_unary_mut<F>(
+        &mut self,
+        f: F,
+    ) -> Result<(), E>
     where
         F: Fn(&LiteralInstance) -> Result<LiteralInstance, E>,
     {
@@ -79,13 +103,17 @@ impl Compwise for MatInstance {
             .try_for_each(|c| {
                 match c {
                     Instance::Literal(c) => *c = f(c)?,
-                    _ => unreachable!("mat must contain literal instances"),
-                };
+                    _ => panic!("mat must contain literal instances"),
+                }
                 Ok(())
             })
     }
 
-    fn compwise_binary_mut<F>(&mut self, rhs: &Self, f: F) -> Result<(), E>
+    fn compwise_binary_mut<F>(
+        &mut self,
+        rhs: &Self,
+        f: F,
+    ) -> Result<(), E>
     where
         F: Fn(&LiteralInstance, &LiteralInstance) -> Result<LiteralInstance, E>,
     {
@@ -100,8 +128,8 @@ impl Compwise for MatInstance {
         .try_for_each(|(a, b)| {
             match (a, b) {
                 (Instance::Literal(a), Instance::Literal(b)) => *a = f(a, b)?,
-                _ => unreachable!("mat must contain literal instances"),
-            };
+                _ => panic!("mat must contain literal instances"),
+            }
             Ok(())
         })
     }
@@ -163,297 +191,342 @@ impl LiteralInstance {
             Self::F32(lhs) => Ok((-lhs).into()),
             Self::F16(lhs) => Ok((-lhs).into()),
             #[cfg(feature = "naga-ext")]
-            Self::I64(lhs) => Ok(LiteralInstance::I64(lhs.wrapping_neg())),
+            Self::I64(lhs) => Ok(Self::I64(lhs.wrapping_neg())),
             #[cfg(feature = "naga-ext")]
-            Self::F64(lhs) => Ok(LiteralInstance::F64(-lhs)),
+            Self::F64(lhs) => Ok(Self::F64(-lhs)),
             _ => Err(E::Unary(UnaryOperator::Negation, self.ty())),
         }
     }
-    pub fn op_or(&self, rhs: &Self) -> Result<Self, E> {
-        let err = || E::Binary(BinaryOperator::ShortCircuitOr, self.ty(), rhs.ty());
+    pub fn op_or(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::ShortCircuitOr, self.ty(), rhs.ty());
         match (self, rhs) {
             (Self::Bool(b1), Self::Bool(b2)) => Ok(Self::Bool(*b1 || *b2)),
-            _ => Err(err()),
+            _ => Err(error()),
         }
     }
-    pub fn op_and(&self, rhs: &Self) -> Result<Self, E> {
-        let err = || E::Binary(BinaryOperator::ShortCircuitAnd, self.ty(), rhs.ty());
+    pub fn op_and(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::ShortCircuitAnd, self.ty(), rhs.ty());
         match (self, rhs) {
             (Self::Bool(b1), Self::Bool(b2)) => Ok(Self::Bool(*b1 && *b2)),
-            _ => Err(err()),
+            _ => Err(error()),
         }
     }
-    pub fn op_add(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
-        let err = || E::Binary(BinaryOperator::Addition, self.ty(), rhs.ty());
-        match convert(self, rhs).ok_or_else(err)? {
+    pub fn op_add(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::Addition, self.ty(), rhs.ty());
+        match convert(self, rhs).ok_or_else(error)? {
             both!(Self::AbstractInt, lhs, rhs) => {
                 lhs.checked_add(rhs).ok_or(E::AddOverflow).map(Into::into)
-            }
+            },
             both!(Self::AbstractFloat, lhs, rhs) => {
-                let res = lhs + rhs;
-                res.is_finite()
-                    .then_some(res)
+                let result = lhs + rhs;
+                result
+                    .is_finite()
+                    .then_some(result)
                     .ok_or(E::AddOverflow)
                     .map(Into::into)
-            }
+            },
             both!(Self::I32, lhs, rhs) => Ok(lhs.wrapping_add(rhs).into()),
             both!(Self::U32, lhs, rhs) => Ok(lhs.wrapping_add(rhs).into()),
             both!(Self::F32, lhs, rhs) => {
-                let res = lhs + rhs;
+                let result = lhs + rhs;
                 if stage == ShaderStage::Const {
-                    res.is_finite()
-                        .then_some(res)
+                    result
+                        .is_finite()
+                        .then_some(result)
                         .ok_or(E::AddOverflow)
                         .map(Into::into)
                 } else {
-                    Ok(res.into())
+                    Ok(result.into())
                 }
-            }
+            },
             both!(Self::F16, lhs, rhs) => {
-                let res = lhs + rhs;
+                let result = lhs + rhs;
                 if stage == ShaderStage::Const {
-                    res.is_finite()
-                        .then_some(res)
+                    result
+                        .is_finite()
+                        .then_some(result)
                         .ok_or(E::AddOverflow)
                         .map(Into::into)
                 } else {
-                    Ok(res.into())
+                    Ok(result.into())
                 }
-            }
+            },
             #[cfg(feature = "naga-ext")]
             both!(Self::I64, lhs, rhs) => Ok(Self::I64(lhs.wrapping_add(rhs))),
             #[cfg(feature = "naga-ext")]
             both!(Self::U64, lhs, rhs) => Ok(Self::U64(lhs.wrapping_add(rhs))),
             #[cfg(feature = "naga-ext")]
             both!(Self::F64, lhs, rhs) => {
-                let res = lhs + rhs;
+                let result = lhs + rhs;
                 if stage == ShaderStage::Const {
-                    res.is_finite()
-                        .then_some(res)
+                    result
+                        .is_finite()
+                        .then_some(result)
                         .ok_or(E::AddOverflow)
                         .map(LiteralInstance::F64)
                 } else {
-                    Ok(res.into())
+                    Ok(result.into())
                 }
-            }
-            _ => Err(err()),
+            },
+            _ => Err(error()),
         }
     }
-    pub fn op_sub(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
-        let err = || E::Binary(BinaryOperator::Subtraction, self.ty(), rhs.ty());
-        match convert(self, rhs).ok_or_else(err)? {
+    pub fn op_sub(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::Subtraction, self.ty(), rhs.ty());
+        match convert(self, rhs).ok_or_else(error)? {
             both!(Self::AbstractInt, lhs, rhs) => {
                 lhs.checked_sub(rhs).ok_or(E::SubOverflow).map(Into::into)
-            }
+            },
             both!(Self::AbstractFloat, lhs, rhs) => {
-                let res = lhs - rhs;
-                res.is_finite()
-                    .then_some(res)
+                let result = lhs - rhs;
+                result
+                    .is_finite()
+                    .then_some(result)
                     .ok_or(E::SubOverflow)
                     .map(Into::into)
-            }
+            },
             both!(Self::I32, lhs, rhs) => Ok(lhs.wrapping_sub(rhs).into()),
             both!(Self::U32, lhs, rhs) => Ok(lhs.wrapping_sub(rhs).into()),
             both!(Self::F32, lhs, rhs) => {
-                let res = lhs - rhs;
+                let result = lhs - rhs;
                 if stage == ShaderStage::Const {
-                    res.is_finite()
-                        .then_some(res)
+                    result
+                        .is_finite()
+                        .then_some(result)
                         .ok_or(E::SubOverflow)
                         .map(Into::into)
                 } else {
-                    Ok(res.into())
+                    Ok(result.into())
                 }
-            }
+            },
             both!(Self::F16, lhs, rhs) => {
-                let res = lhs - rhs;
+                let result = lhs - rhs;
                 if stage == ShaderStage::Const {
-                    res.is_finite()
-                        .then_some(res)
+                    result
+                        .is_finite()
+                        .then_some(result)
                         .ok_or(E::SubOverflow)
                         .map(Into::into)
                 } else {
-                    Ok(res.into())
+                    Ok(result.into())
                 }
-            }
+            },
             #[cfg(feature = "naga-ext")]
             both!(Self::I64, lhs, rhs) => Ok(Self::I64(lhs.wrapping_sub(rhs))),
             #[cfg(feature = "naga-ext")]
             both!(Self::U64, lhs, rhs) => Ok(Self::U64(lhs.wrapping_sub(rhs))),
             #[cfg(feature = "naga-ext")]
             both!(Self::F64, lhs, rhs) => {
-                let res = lhs - rhs;
+                let result = lhs - rhs;
                 if stage == ShaderStage::Const {
-                    res.is_finite()
-                        .then_some(res)
+                    result
+                        .is_finite()
+                        .then_some(result)
                         .ok_or(E::SubOverflow)
                         .map(LiteralInstance::F64)
                 } else {
-                    Ok(res.into())
+                    Ok(result.into())
                 }
-            }
-            _ => Err(err()),
+            },
+            _ => Err(error()),
         }
     }
-    pub fn op_mul(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
-        let err = || E::Binary(BinaryOperator::Multiplication, self.ty(), rhs.ty());
-        match convert(self, rhs).ok_or_else(err)? {
+    pub fn op_mul(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::Multiplication, self.ty(), rhs.ty());
+        match convert(self, rhs).ok_or_else(error)? {
             both!(Self::AbstractInt, lhs, rhs) => {
                 lhs.checked_mul(rhs).ok_or(E::MulOverflow).map(Into::into)
-            }
+            },
             both!(Self::AbstractFloat, lhs, rhs) => {
-                let res = lhs * rhs;
-                res.is_finite()
-                    .then_some(res)
+                let result = lhs * rhs;
+                result
+                    .is_finite()
+                    .then_some(result)
                     .ok_or(E::MulOverflow)
                     .map(Into::into)
-            }
+            },
             both!(Self::I32, lhs, rhs) => Ok(lhs.wrapping_mul(rhs).into()),
             both!(Self::U32, lhs, rhs) => Ok(lhs.wrapping_mul(rhs).into()),
             both!(Self::F32, lhs, rhs) => {
-                let res = lhs * rhs;
+                let result = lhs * rhs;
                 if stage == ShaderStage::Const {
-                    res.is_finite()
-                        .then_some(res)
+                    result
+                        .is_finite()
+                        .then_some(result)
                         .ok_or(E::MulOverflow)
                         .map(Into::into)
                 } else {
-                    Ok(res.into())
+                    Ok(result.into())
                 }
-            }
+            },
             both!(Self::F16, lhs, rhs) => {
-                let res = lhs * rhs;
+                let result = lhs * rhs;
                 if stage == ShaderStage::Const {
-                    res.is_finite()
-                        .then_some(res)
+                    result
+                        .is_finite()
+                        .then_some(result)
                         .ok_or(E::MulOverflow)
                         .map(Into::into)
                 } else {
-                    Ok(res.into())
+                    Ok(result.into())
                 }
-            }
+            },
             #[cfg(feature = "naga-ext")]
             both!(Self::I64, lhs, rhs) => Ok(Self::I64(lhs.wrapping_mul(rhs))),
             #[cfg(feature = "naga-ext")]
             both!(Self::U64, lhs, rhs) => Ok(Self::U64(lhs.wrapping_mul(rhs))),
             #[cfg(feature = "naga-ext")]
             both!(Self::F64, lhs, rhs) => {
-                let res = lhs * rhs;
+                let result = lhs * rhs;
                 if stage == ShaderStage::Const {
-                    res.is_finite()
-                        .then_some(res)
+                    result
+                        .is_finite()
+                        .then_some(result)
                         .ok_or(E::MulOverflow)
                         .map(LiteralInstance::F64)
                 } else {
-                    Ok(res.into())
+                    Ok(result.into())
                 }
-            }
-            _ => Err(err()),
+            },
+            _ => Err(error()),
         }
     }
-    pub fn op_div(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
-        let err = || E::Binary(BinaryOperator::Division, self.ty(), rhs.ty());
-        let res = match convert(self, rhs).ok_or_else(err)? {
+    pub fn op_div(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::Division, self.ty(), rhs.ty());
+        let result = match convert(self, rhs).ok_or_else(error)? {
             both!(Self::AbstractInt, lhs, rhs) => {
                 lhs.checked_div(rhs).ok_or(E::DivByZero).map(Into::into)
-            }
+            },
             both!(Self::AbstractFloat, lhs, rhs) => {
-                let res = lhs / rhs;
-                res.is_finite()
-                    .then_some(res)
+                let result = lhs / rhs;
+                result
+                    .is_finite()
+                    .then_some(result)
                     .ok_or(E::DivByZero)
                     .map(Into::into)
-            }
+            },
             both!(Self::I32, lhs, rhs) => lhs.checked_div(rhs).ok_or(E::DivByZero).map(Into::into),
             both!(Self::U32, lhs, rhs) => lhs.checked_div(rhs).ok_or(E::DivByZero).map(Into::into),
             both!(Self::F32, lhs, rhs) => {
-                let res = lhs / rhs;
-                res.is_finite()
-                    .then_some(res)
+                let result = lhs / rhs;
+                result
+                    .is_finite()
+                    .then_some(result)
                     .ok_or(E::DivByZero)
                     .map(Into::into)
-            }
+            },
             both!(Self::F16, lhs, rhs) => {
-                let res = lhs / rhs;
-                res.is_finite()
-                    .then_some(res)
+                let result = lhs / rhs;
+                result
+                    .is_finite()
+                    .then_some(result)
                     .ok_or(E::DivByZero)
                     .map(Into::into)
-            }
+            },
             #[cfg(feature = "naga-ext")]
             both!(Self::I64, lhs, rhs) => Ok(Self::I64(lhs.wrapping_div(rhs))),
             #[cfg(feature = "naga-ext")]
             both!(Self::U64, lhs, rhs) => Ok(Self::U64(lhs.wrapping_div(rhs))),
             #[cfg(feature = "naga-ext")]
             both!(Self::F64, lhs, rhs) => {
-                let res = lhs / rhs;
-                res.is_finite()
-                    .then_some(res)
+                let result = lhs / rhs;
+                result
+                    .is_finite()
+                    .then_some(result)
                     .ok_or(E::DivByZero)
                     .map(Self::F64)
-            }
-            _ => Err(err()),
+            },
+            _ => Err(error()),
         };
         if stage == ShaderStage::Exec {
-            // runtime expressions return lhs when operation fails
-            Ok(res.unwrap_or(*self))
+            // runtime expresultsions return lhs when operation fails
+            Ok(result.unwrap_or(*self))
         } else {
-            res
+            result
         }
     }
-    pub fn op_rem(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
-        let err = || E::Binary(BinaryOperator::Remainder, self.ty(), rhs.ty());
-        match convert(self, rhs).ok_or_else(err)? {
+    pub fn op_rem(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::Remainder, self.ty(), rhs.ty());
+        match convert(self, rhs).ok_or_else(error)? {
             both!(Self::AbstractInt, lhs, rhs) => {
                 if stage == ShaderStage::Const {
                     lhs.checked_rem(rhs).ok_or(E::RemZeroDiv).map(Into::into)
                 } else {
                     Ok(lhs.checked_rem(rhs).unwrap_or(0).into())
                 }
-            }
+            },
             both!(Self::AbstractFloat, lhs, rhs) => {
-                let res = lhs % rhs;
-                res.is_finite()
-                    .then_some(res)
+                let result = lhs % rhs;
+                result
+                    .is_finite()
+                    .then_some(result)
                     .ok_or(E::RemZeroDiv)
                     .map(Into::into)
-            }
+            },
             both!(Self::I32, lhs, rhs) => {
                 if stage == ShaderStage::Const {
                     lhs.checked_rem(rhs).ok_or(E::RemZeroDiv).map(Into::into)
                 } else {
                     Ok(lhs.checked_rem(rhs).unwrap_or(0).into())
                 }
-            }
+            },
             both!(Self::U32, lhs, rhs) => {
                 if stage == ShaderStage::Const {
                     lhs.checked_rem(rhs).ok_or(E::RemZeroDiv).map(Into::into)
                 } else {
                     Ok(lhs.checked_rem(rhs).unwrap_or(0).into())
                 }
-            }
+            },
             both!(Self::F32, lhs, rhs) => {
-                let res = lhs % rhs;
+                let result = lhs % rhs;
                 if stage == ShaderStage::Const {
-                    res.is_finite()
-                        .then_some(res)
+                    result
+                        .is_finite()
+                        .then_some(result)
                         .ok_or(E::RemZeroDiv)
                         .map(Into::into)
                 } else {
-                    Ok(res.into())
+                    Ok(result.into())
                 }
-            }
+            },
             both!(Self::F16, lhs, rhs) => {
-                let res = lhs % rhs;
+                let result = lhs % rhs;
                 if stage == ShaderStage::Const {
-                    res.is_finite()
-                        .then_some(res)
+                    result
+                        .is_finite()
+                        .then_some(result)
                         .ok_or(E::RemZeroDiv)
                         .map(Into::into)
                 } else {
-                    Ok(res.into())
+                    Ok(result.into())
                 }
-            }
+            },
             #[cfg(feature = "naga-ext")]
             both!(Self::I64, lhs, rhs) => {
                 if stage == ShaderStage::Const {
@@ -461,7 +534,7 @@ impl LiteralInstance {
                 } else {
                     Ok(Self::I64(lhs.checked_rem(rhs).unwrap_or(0)))
                 }
-            }
+            },
             #[cfg(feature = "naga-ext")]
             both!(Self::U64, lhs, rhs) => {
                 if stage == ShaderStage::Const {
@@ -469,44 +542,69 @@ impl LiteralInstance {
                 } else {
                     Ok(Self::U64(lhs.checked_rem(rhs).unwrap_or(0)))
                 }
-            }
+            },
             #[cfg(feature = "naga-ext")]
             both!(Self::F64, lhs, rhs) => {
-                let res = lhs % rhs;
+                let result = lhs % rhs;
                 if stage == ShaderStage::Const {
-                    res.is_finite()
-                        .then_some(res)
+                    result
+                        .is_finite()
+                        .then_some(result)
                         .ok_or(E::RemZeroDiv)
                         .map(Self::F64)
                 } else {
-                    Ok(Self::F64(res))
+                    Ok(Self::F64(result))
                 }
-            }
-            _ => Err(err()),
+            },
+            _ => Err(error()),
         }
     }
-    pub fn op_add_vec(&self, rhs: &VecInstance, stage: ShaderStage) -> Result<VecInstance, E> {
+    pub fn op_add_vec(
+        &self,
+        rhs: &VecInstance,
+        stage: ShaderStage,
+    ) -> Result<VecInstance, E> {
         rhs.op_add_sca(self, stage)
     }
-    pub fn op_sub_vec(&self, rhs: &VecInstance, stage: ShaderStage) -> Result<VecInstance, E> {
+    pub fn op_sub_vec(
+        &self,
+        rhs: &VecInstance,
+        stage: ShaderStage,
+    ) -> Result<VecInstance, E> {
         let (lhs, rhs) = convert_inner(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Subtraction, self.ty(), rhs.ty()))?;
         rhs.compwise_unary(|r| lhs.op_sub(r, stage))
     }
-    pub fn op_mul_vec(&self, rhs: &VecInstance, stage: ShaderStage) -> Result<VecInstance, E> {
+    pub fn op_mul_vec(
+        &self,
+        rhs: &VecInstance,
+        stage: ShaderStage,
+    ) -> Result<VecInstance, E> {
         rhs.op_mul_sca(self, stage)
     }
-    pub fn op_div_vec(&self, rhs: &VecInstance, stage: ShaderStage) -> Result<VecInstance, E> {
+    pub fn op_div_vec(
+        &self,
+        rhs: &VecInstance,
+        stage: ShaderStage,
+    ) -> Result<VecInstance, E> {
         let (lhs, rhs) = convert_inner(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Division, self.ty(), rhs.ty()))?;
         rhs.compwise_unary(|r| lhs.op_div(r, stage))
     }
-    pub fn op_rem_vec(&self, rhs: &VecInstance, stage: ShaderStage) -> Result<VecInstance, E> {
+    pub fn op_rem_vec(
+        &self,
+        rhs: &VecInstance,
+        stage: ShaderStage,
+    ) -> Result<VecInstance, E> {
         let (lhs, rhs) = convert_inner(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Remainder, self.ty(), rhs.ty()))?;
         rhs.compwise_unary(|r| lhs.op_rem(r, stage))
     }
-    pub fn op_mul_mat(&self, rhs: &MatInstance, stage: ShaderStage) -> Result<MatInstance, E> {
+    pub fn op_mul_mat(
+        &self,
+        rhs: &MatInstance,
+        stage: ShaderStage,
+    ) -> Result<MatInstance, E> {
         rhs.op_mul_sca(self, stage)
     }
 }
@@ -515,57 +613,101 @@ impl VecInstance {
     pub fn op_neg(&self) -> Result<Self, E> {
         self.compwise_unary(|c| c.op_neg())
     }
-    pub fn op_add(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_add(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         let (lhs, rhs) = convert(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Addition, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_add(r, stage))
     }
-    pub fn op_sub(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_sub(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         let (lhs, rhs) = convert(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Subtraction, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_sub(r, stage))
     }
-    pub fn op_mul(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_mul(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         let (lhs, rhs) = convert(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Multiplication, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_mul(r, stage))
     }
-    pub fn op_div(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_div(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         let (lhs, rhs) = convert(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Division, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_div(r, stage))
     }
-    pub fn op_rem(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_rem(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         let (lhs, rhs) = convert(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Remainder, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_rem(r, stage))
     }
-    pub fn op_add_sca(&self, rhs: &LiteralInstance, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_add_sca(
+        &self,
+        rhs: &LiteralInstance,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         let (lhs, rhs) = convert_inner(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Addition, self.ty(), rhs.ty()))?;
         lhs.compwise_unary(|l| l.op_add(&rhs, stage))
     }
-    pub fn op_sub_sca(&self, rhs: &LiteralInstance, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_sub_sca(
+        &self,
+        rhs: &LiteralInstance,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         let (lhs, rhs) = convert_inner(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Subtraction, self.ty(), rhs.ty()))?;
         lhs.compwise_unary(|l| l.op_sub(&rhs, stage))
     }
-    pub fn op_mul_sca(&self, rhs: &LiteralInstance, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_mul_sca(
+        &self,
+        rhs: &LiteralInstance,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         let (lhs, rhs) = convert_inner(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Multiplication, self.ty(), rhs.ty()))?;
         lhs.compwise_unary(|l| l.op_mul(&rhs, stage))
     }
-    pub fn op_div_sca(&self, rhs: &LiteralInstance, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_div_sca(
+        &self,
+        rhs: &LiteralInstance,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         let (lhs, rhs) = convert_inner(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Division, self.ty(), rhs.ty()))?;
         lhs.compwise_unary(|l| l.op_div(&rhs, stage))
     }
-    pub fn op_rem_sca(&self, rhs: &LiteralInstance, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_rem_sca(
+        &self,
+        rhs: &LiteralInstance,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         let (lhs, rhs) = convert_inner(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Remainder, self.ty(), rhs.ty()))?;
         lhs.compwise_unary(|l| l.op_rem(&rhs, stage))
     }
-    pub fn op_mul_mat(&self, rhs: &MatInstance, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_mul_mat(
+        &self,
+        rhs: &MatInstance,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         let (vec, mat) = convert_inner(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Multiplication, self.ty(), rhs.ty()))?;
         let mat = mat.transpose();
@@ -578,25 +720,41 @@ impl VecInstance {
 }
 
 impl MatInstance {
-    pub fn op_add(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_add(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         let (lhs, rhs) = convert(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Addition, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_add(r, stage))
     }
 
-    pub fn op_sub(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_sub(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         let (lhs, rhs) = convert(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Subtraction, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_sub(r, stage))
     }
 
-    pub fn op_mul_sca(&self, rhs: &LiteralInstance, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_mul_sca(
+        &self,
+        rhs: &LiteralInstance,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         let (lhs, rhs) = convert_inner(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Multiplication, self.ty(), rhs.ty()))?;
         lhs.compwise_unary(|l| l.op_mul(&rhs, stage))
     }
 
-    pub fn op_mul_vec(&self, rhs: &VecInstance, stage: ShaderStage) -> Result<VecInstance, E> {
+    pub fn op_mul_vec(
+        &self,
+        rhs: &VecInstance,
+        stage: ShaderStage,
+    ) -> Result<VecInstance, E> {
         let (lhs, rhs) = convert_inner(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Multiplication, self.ty(), rhs.ty()))?;
 
@@ -606,12 +764,16 @@ impl MatInstance {
             .unwrap()
     }
 
-    pub fn op_mul(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_mul(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         let (lhs, rhs) = convert_inner(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Multiplication, self.ty(), rhs.ty()))?;
         let lhs = lhs.transpose();
 
-        Ok(MatInstance::from_cols(
+        Ok(Self::from_cols(
             rhs.iter_cols()
                 .map(|col| {
                     Ok(VecInstance::new(
@@ -638,21 +800,31 @@ impl Instance {
             _ => Err(E::Unary(UnaryOperator::Negation, self.ty())),
         }
     }
-    pub fn op_or(&self, rhs: &Self) -> Result<Self, E> {
-        let err = || E::Binary(BinaryOperator::ShortCircuitOr, self.ty(), rhs.ty());
+    pub fn op_or(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::ShortCircuitOr, self.ty(), rhs.ty());
         match (self, rhs) {
             both!(Self::Literal, lhs, rhs) => (lhs.op_or(rhs)).map(Into::into),
-            _ => Err(err()),
+            _ => Err(error()),
         }
     }
-    pub fn op_and(&self, rhs: &Self) -> Result<Self, E> {
-        let err = || E::Binary(BinaryOperator::ShortCircuitAnd, self.ty(), rhs.ty());
+    pub fn op_and(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::ShortCircuitAnd, self.ty(), rhs.ty());
         match (self, rhs) {
             both!(Self::Literal, lhs, rhs) => (lhs.op_or(rhs)).map(Into::into),
-            _ => Err(err()),
+            _ => Err(error()),
         }
     }
-    pub fn op_add(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_add(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         match (self, rhs) {
             both!(Self::Literal, lhs, rhs) => (lhs.op_add(rhs, stage)).map(Into::into),
             (Self::Vec(lhs), Self::Literal(rhs)) => lhs.op_add_sca(rhs, stage).map(Into::into),
@@ -662,7 +834,11 @@ impl Instance {
             _ => Err(E::Binary(BinaryOperator::Addition, self.ty(), rhs.ty())),
         }
     }
-    pub fn op_sub(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_sub(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         match (self, rhs) {
             both!(Self::Literal, lhs, rhs) => lhs.op_sub(rhs, stage).map(Into::into),
             (Self::Vec(lhs), Self::Literal(rhs)) => lhs.op_sub_sca(rhs, stage).map(Into::into),
@@ -672,7 +848,11 @@ impl Instance {
             _ => Err(E::Binary(BinaryOperator::Subtraction, self.ty(), rhs.ty())),
         }
     }
-    pub fn op_mul(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_mul(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         match (self, rhs) {
             both!(Self::Literal, lhs, rhs) => lhs.op_mul(rhs, stage).map(Into::into),
             (Self::Vec(lhs), Self::Literal(rhs)) => lhs.op_mul_sca(rhs, stage).map(Into::into),
@@ -690,28 +870,36 @@ impl Instance {
             )),
         }
     }
-    pub fn op_div(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_div(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         match (self, rhs) {
             both!(Self::Literal, lhs, rhs) => lhs.op_div(rhs, stage).map(Into::into),
             (Self::Literal(s), Self::Vec(v)) => {
                 v.compwise_unary(|k| s.op_div(k, stage)).map(Into::into)
-            }
+            },
             (Self::Vec(v), Self::Literal(s)) => {
                 v.compwise_unary(|k| k.op_div(s, stage)).map(Into::into)
-            }
+            },
             both!(Self::Vec, lhs, rhs) => lhs.op_div(rhs, stage).map(Into::into),
             _ => Err(E::Binary(BinaryOperator::Division, self.ty(), rhs.ty())),
         }
     }
-    pub fn op_rem(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_rem(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         match (self, rhs) {
             both!(Self::Literal, lhs, rhs) => lhs.op_rem(rhs, stage).map(Into::into),
             (Self::Literal(s), Self::Vec(v)) => {
                 v.compwise_unary(|k| s.op_rem(k, stage)).map(Into::into)
-            }
+            },
             (Self::Vec(v), Self::Literal(s)) => {
                 v.compwise_unary(|k| k.op_rem(s, stage)).map(Into::into)
-            }
+            },
             both!(Self::Vec, lhs, rhs) => lhs.op_rem(rhs, stage).map(Into::into),
             _ => Err(E::Binary(BinaryOperator::Remainder, self.ty(), rhs.ty())),
         }
@@ -724,9 +912,12 @@ impl Instance {
 // reference: https://www.w3.org/TR/WGSL/#comparison-expr
 
 impl LiteralInstance {
-    pub fn op_eq(&self, rhs: &Self) -> Result<bool, E> {
-        let err = || E::Binary(BinaryOperator::Equality, self.ty(), rhs.ty());
-        match convert(self, rhs).ok_or_else(err)? {
+    pub fn op_eq(
+        &self,
+        rhs: &Self,
+    ) -> Result<bool, E> {
+        let error = || E::Binary(BinaryOperator::Equality, self.ty(), rhs.ty());
+        match convert(self, rhs).ok_or_else(error)? {
             both!(Self::Bool, lhs, rhs) => Ok(lhs == rhs),
             both!(Self::AbstractInt, lhs, rhs) => Ok(lhs == rhs),
             both!(Self::AbstractFloat, lhs, rhs) => Ok(lhs == rhs),
@@ -740,12 +931,15 @@ impl LiteralInstance {
             both!(Self::U64, lhs, rhs) => Ok(lhs == rhs),
             #[cfg(feature = "naga-ext")]
             both!(Self::F64, lhs, rhs) => Ok(lhs == rhs),
-            _ => Err(err()),
+            _ => Err(error()),
         }
     }
-    pub fn op_ne(&self, rhs: &Self) -> Result<bool, E> {
-        let err = || E::Binary(BinaryOperator::Inequality, self.ty(), rhs.ty());
-        match convert(self, rhs).ok_or_else(err)? {
+    pub fn op_ne(
+        &self,
+        rhs: &Self,
+    ) -> Result<bool, E> {
+        let error = || E::Binary(BinaryOperator::Inequality, self.ty(), rhs.ty());
+        match convert(self, rhs).ok_or_else(error)? {
             both!(Self::Bool, lhs, rhs) => Ok(lhs != rhs),
             both!(Self::AbstractInt, lhs, rhs) => Ok(lhs != rhs),
             both!(Self::AbstractFloat, lhs, rhs) => Ok(lhs != rhs),
@@ -759,12 +953,15 @@ impl LiteralInstance {
             both!(Self::U64, lhs, rhs) => Ok(lhs != rhs),
             #[cfg(feature = "naga-ext")]
             both!(Self::F64, lhs, rhs) => Ok(lhs != rhs),
-            _ => Err(err()),
+            _ => Err(error()),
         }
     }
-    pub fn op_lt(&self, rhs: &Self) -> Result<bool, E> {
-        let err = || E::Binary(BinaryOperator::LessThan, self.ty(), rhs.ty());
-        match convert(self, rhs).ok_or_else(err)? {
+    pub fn op_lt(
+        &self,
+        rhs: &Self,
+    ) -> Result<bool, E> {
+        let error = || E::Binary(BinaryOperator::LessThan, self.ty(), rhs.ty());
+        match convert(self, rhs).ok_or_else(error)? {
             both!(Self::Bool, lhs, rhs) => Ok(!lhs & rhs),
             both!(Self::AbstractInt, lhs, rhs) => Ok(lhs < rhs),
             both!(Self::AbstractFloat, lhs, rhs) => Ok(lhs < rhs),
@@ -778,12 +975,15 @@ impl LiteralInstance {
             both!(Self::U64, lhs, rhs) => Ok(lhs < rhs),
             #[cfg(feature = "naga-ext")]
             both!(Self::F64, lhs, rhs) => Ok(lhs < rhs),
-            _ => Err(err()),
+            _ => Err(error()),
         }
     }
-    pub fn op_le(&self, rhs: &Self) -> Result<bool, E> {
-        let err = || E::Binary(BinaryOperator::LessThanEqual, self.ty(), rhs.ty());
-        match convert(self, rhs).ok_or_else(err)? {
+    pub fn op_le(
+        &self,
+        rhs: &Self,
+    ) -> Result<bool, E> {
+        let error = || E::Binary(BinaryOperator::LessThanEqual, self.ty(), rhs.ty());
+        match convert(self, rhs).ok_or_else(error)? {
             both!(Self::Bool, lhs, rhs) => Ok(lhs <= rhs),
             both!(Self::AbstractInt, lhs, rhs) => Ok(lhs <= rhs),
             both!(Self::AbstractFloat, lhs, rhs) => Ok(lhs <= rhs),
@@ -797,13 +997,16 @@ impl LiteralInstance {
             both!(Self::U64, lhs, rhs) => Ok(lhs <= rhs),
             #[cfg(feature = "naga-ext")]
             both!(Self::F64, lhs, rhs) => Ok(lhs <= rhs),
-            _ => Err(err()),
+            _ => Err(error()),
         }
     }
-    pub fn op_gt(&self, rhs: &Self) -> Result<bool, E> {
-        let err = || E::Binary(BinaryOperator::GreaterThan, self.ty(), rhs.ty());
-        match convert(self, rhs).ok_or_else(err)? {
-            both!(Self::Bool, lhs, rhs) => Ok(lhs & !rhs),
+    pub fn op_gt(
+        &self,
+        rhs: &Self,
+    ) -> Result<bool, E> {
+        let error = || E::Binary(BinaryOperator::GreaterThan, self.ty(), rhs.ty());
+        match convert(self, rhs).ok_or_else(error)? {
+            both!(Self::Bool, lhs, rhs) => Ok(lhs && !rhs),
             both!(Self::AbstractInt, lhs, rhs) => Ok(lhs > rhs),
             both!(Self::AbstractFloat, lhs, rhs) => Ok(lhs > rhs),
             both!(Self::I32, lhs, rhs) => Ok(lhs > rhs),
@@ -816,12 +1019,15 @@ impl LiteralInstance {
             both!(Self::U64, lhs, rhs) => Ok(lhs > rhs),
             #[cfg(feature = "naga-ext")]
             both!(Self::F64, lhs, rhs) => Ok(lhs > rhs),
-            _ => Err(err()),
+            _ => Err(error()),
         }
     }
-    pub fn op_ge(&self, rhs: &Self) -> Result<bool, E> {
-        let err = || E::Binary(BinaryOperator::GreaterThanEqual, self.ty(), rhs.ty());
-        match convert(self, rhs).ok_or_else(err)? {
+    pub fn op_ge(
+        &self,
+        rhs: &Self,
+    ) -> Result<bool, E> {
+        let error = || E::Binary(BinaryOperator::GreaterThanEqual, self.ty(), rhs.ty());
+        match convert(self, rhs).ok_or_else(error)? {
             both!(Self::Bool, lhs, rhs) => Ok(lhs >= rhs),
             both!(Self::AbstractInt, lhs, rhs) => Ok(lhs >= rhs),
             both!(Self::AbstractFloat, lhs, rhs) => Ok(lhs >= rhs),
@@ -835,38 +1041,56 @@ impl LiteralInstance {
             both!(Self::U64, lhs, rhs) => Ok(lhs >= rhs),
             #[cfg(feature = "naga-ext")]
             both!(Self::F64, lhs, rhs) => Ok(lhs >= rhs),
-            _ => Err(err()),
+            _ => Err(error()),
         }
     }
 }
 
 impl VecInstance {
-    pub fn op_eq(&self, rhs: &Self) -> Result<Self, E> {
+    pub fn op_eq(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
         let (lhs, rhs) = convert(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Equality, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_eq(r).map(Into::into))
     }
-    pub fn op_ne(&self, rhs: &Self) -> Result<Self, E> {
+    pub fn op_ne(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
         let (lhs, rhs) = convert(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::Inequality, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_ne(r).map(Into::into))
     }
-    pub fn op_lt(&self, rhs: &Self) -> Result<Self, E> {
+    pub fn op_lt(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
         let (lhs, rhs) = convert(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::LessThan, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_lt(r).map(Into::into))
     }
-    pub fn op_le(&self, rhs: &Self) -> Result<Self, E> {
+    pub fn op_le(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
         let (lhs, rhs) = convert(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::LessThanEqual, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_le(r).map(Into::into))
     }
-    pub fn op_gt(&self, rhs: &Self) -> Result<Self, E> {
+    pub fn op_gt(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
         let (lhs, rhs) = convert(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::GreaterThan, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_gt(r).map(Into::into))
     }
-    pub fn op_ge(&self, rhs: &Self) -> Result<Self, E> {
+    pub fn op_ge(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
         let (lhs, rhs) = convert(self, rhs)
             .ok_or_else(|| E::Binary(BinaryOperator::GreaterThanEqual, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_ge(r).map(Into::into))
@@ -874,7 +1098,10 @@ impl VecInstance {
 }
 
 impl Instance {
-    pub fn op_eq(&self, rhs: &Self) -> Result<Self, E> {
+    pub fn op_eq(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
         match (self, rhs) {
             both!(Self::Literal, lhs, rhs) => lhs
                 .op_eq(rhs)
@@ -883,7 +1110,10 @@ impl Instance {
             _ => Err(E::Binary(BinaryOperator::Equality, self.ty(), rhs.ty())),
         }
     }
-    pub fn op_ne(&self, rhs: &Self) -> Result<Self, E> {
+    pub fn op_ne(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
         match (self, rhs) {
             both!(Self::Literal, lhs, rhs) => lhs
                 .op_ne(rhs)
@@ -892,7 +1122,10 @@ impl Instance {
             _ => Err(E::Binary(BinaryOperator::Inequality, self.ty(), rhs.ty())),
         }
     }
-    pub fn op_lt(&self, rhs: &Self) -> Result<Self, E> {
+    pub fn op_lt(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
         match (self, rhs) {
             both!(Self::Literal, lhs, rhs) => lhs
                 .op_lt(rhs)
@@ -901,7 +1134,10 @@ impl Instance {
             _ => Err(E::Binary(BinaryOperator::LessThan, self.ty(), rhs.ty())),
         }
     }
-    pub fn op_le(&self, rhs: &Self) -> Result<Self, E> {
+    pub fn op_le(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
         match (self, rhs) {
             both!(Self::Literal, lhs, rhs) => lhs
                 .op_le(rhs)
@@ -914,7 +1150,10 @@ impl Instance {
             )),
         }
     }
-    pub fn op_gt(&self, rhs: &Self) -> Result<Self, E> {
+    pub fn op_gt(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
         match (self, rhs) {
             both!(Self::Literal, lhs, rhs) => lhs
                 .op_gt(rhs)
@@ -923,7 +1162,10 @@ impl Instance {
             _ => Err(E::Binary(BinaryOperator::GreaterThan, self.ty(), rhs.ty())),
         }
     }
-    pub fn op_ge(&self, rhs: &Self) -> Result<Self, E> {
+    pub fn op_ge(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
         match (self, rhs) {
             both!(Self::Literal, lhs, rhs) => lhs
                 .op_ge(rhs)
@@ -957,9 +1199,12 @@ impl LiteralInstance {
         }
     }
     /// Note: this is both the "bitwise OR" and "logical OR" operator.
-    pub fn op_bitor(&self, rhs: &Self) -> Result<Self, E> {
-        let err = || E::Binary(BinaryOperator::BitwiseOr, self.ty(), rhs.ty());
-        match convert(self, rhs).ok_or_else(err)? {
+    pub fn op_bitor(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::BitwiseOr, self.ty(), rhs.ty());
+        match convert(self, rhs).ok_or_else(error)? {
             both!(Self::Bool, rhs, lhs) => Ok(Self::Bool(lhs | rhs)),
             both!(Self::AbstractInt, rhs, lhs) => Ok(Self::AbstractInt(lhs | rhs)),
             both!(Self::I32, rhs, lhs) => Ok(Self::I32(lhs | rhs)),
@@ -968,13 +1213,16 @@ impl LiteralInstance {
             both!(Self::I64, rhs, lhs) => Ok(Self::I64(lhs | rhs)),
             #[cfg(feature = "naga-ext")]
             both!(Self::U64, rhs, lhs) => Ok(Self::U64(lhs | rhs)),
-            _ => Err(err()),
+            _ => Err(error()),
         }
     }
     /// Note: this is both the "bitwise AND" and "logical AND" operator.
-    pub fn op_bitand(&self, rhs: &Self) -> Result<Self, E> {
-        let err = || E::Binary(BinaryOperator::BitwiseAnd, self.ty(), rhs.ty());
-        match convert(self, rhs).ok_or_else(err)? {
+    pub fn op_bitand(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::BitwiseAnd, self.ty(), rhs.ty());
+        match convert(self, rhs).ok_or_else(error)? {
             both!(Self::Bool, rhs, lhs) => Ok(Self::Bool(lhs & rhs)),
             both!(Self::AbstractInt, rhs, lhs) => Ok(Self::AbstractInt(lhs & rhs)),
             both!(Self::I32, rhs, lhs) => Ok(Self::I32(lhs & rhs)),
@@ -983,12 +1231,15 @@ impl LiteralInstance {
             both!(Self::I64, rhs, lhs) => Ok(Self::I64(lhs & rhs)),
             #[cfg(feature = "naga-ext")]
             both!(Self::U64, rhs, lhs) => Ok(Self::U64(lhs & rhs)),
-            _ => Err(err()),
+            _ => Err(error()),
         }
     }
-    pub fn op_bitxor(&self, rhs: &Self) -> Result<Self, E> {
-        let err = || E::Binary(BinaryOperator::BitwiseXor, self.ty(), rhs.ty());
-        match convert(self, rhs).ok_or_else(err)? {
+    pub fn op_bitxor(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::BitwiseXor, self.ty(), rhs.ty());
+        match convert(self, rhs).ok_or_else(error)? {
             both!(Self::AbstractInt, rhs, lhs) => Ok(Self::AbstractInt(lhs ^ rhs)),
             both!(Self::I32, rhs, lhs) => Ok(Self::I32(lhs ^ rhs)),
             both!(Self::U32, rhs, lhs) => Ok(Self::U32(lhs ^ rhs)),
@@ -996,12 +1247,16 @@ impl LiteralInstance {
             both!(Self::I64, rhs, lhs) => Ok(Self::I64(lhs ^ rhs)),
             #[cfg(feature = "naga-ext")]
             both!(Self::U64, rhs, lhs) => Ok(Self::U64(lhs ^ rhs)),
-            _ => Err(err()),
+            _ => Err(error()),
         }
     }
-    pub fn op_shl(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
-        let err = || E::Binary(BinaryOperator::ShiftLeft, self.ty(), rhs.ty());
-        let r = rhs.convert_to(&Type::U32).ok_or_else(err)?.unwrap_u32();
+    pub fn op_shl(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::ShiftLeft, self.ty(), rhs.ty());
+        let r = rhs.convert_to(&Type::U32).ok_or_else(error)?.unwrap_u32();
         let stage = stage == ShaderStage::Const || stage == ShaderStage::Override;
 
         // in const and override expressions, shr operation must not overflow (all discarded bits
@@ -1023,7 +1278,7 @@ impl LiteralInstance {
                 } else {
                     Ok(l.wrapping_shl(r).into())
                 }
-            }
+            },
             Self::I32(l) => {
                 let r = r % 32; // "the number of bits to shift is the value of e2, modulo the bit width of e1"
                 if r == 0 {
@@ -1039,7 +1294,7 @@ impl LiteralInstance {
                 } else {
                     Ok(l.wrapping_shl(r).into())
                 }
-            }
+            },
             Self::U32(l) => {
                 let r = r % 32; // "the number of bits to shift is the value of e2, modulo the bit width of e1"
                 if r == 0 {
@@ -1055,7 +1310,7 @@ impl LiteralInstance {
                 } else {
                     Ok(l.wrapping_shl(r).into())
                 }
-            }
+            },
             #[cfg(feature = "naga-ext")]
             Self::I64(l) => {
                 let r = r % 64; // "the number of bits to shift is the value of e2, modulo the bit width of e1"
@@ -1072,7 +1327,7 @@ impl LiteralInstance {
                 } else {
                     Ok(Self::I64(l.wrapping_shl(r)))
                 }
-            }
+            },
             #[cfg(feature = "naga-ext")]
             Self::U64(l) => {
                 let r = r % 64; // "the number of bits to shift is the value of e2, modulo the bit width of e1"
@@ -1089,13 +1344,17 @@ impl LiteralInstance {
                 } else {
                     Ok(Self::U64(l.wrapping_shl(r)))
                 }
-            }
-            _ => Err(err()),
+            },
+            _ => Err(error()),
         }
     }
-    pub fn op_shr(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
-        let err = || E::Binary(BinaryOperator::ShiftRight, self.ty(), rhs.ty());
-        let r = rhs.convert_to(&Type::U32).ok_or_else(err)?.unwrap_u32();
+    pub fn op_shr(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
+        let error = || E::Binary(BinaryOperator::ShiftRight, self.ty(), rhs.ty());
+        let r = rhs.convert_to(&Type::U32).ok_or_else(error)?.unwrap_u32();
         let stage = stage == ShaderStage::Const || stage == ShaderStage::Override;
 
         // shift by 0 is no-op
@@ -1119,7 +1378,7 @@ impl LiteralInstance {
             Self::AbstractInt(l) => {
                 // we shr twice because x >> 64 is panic(overflow) and wrapping_shr only allow x >> 63.
                 Ok((l >> 1).wrapping_shr(r - 1).into())
-            }
+            },
             #[cfg(feature = "naga-ext")]
             Self::I64(l) => Ok(if stage {
                 Self::I64(l.checked_shr(r).ok_or(E::ShrOverflow(r, *self))?)
@@ -1142,20 +1401,37 @@ impl VecInstance {
         self.compwise_unary(LiteralInstance::op_bitnot)
     }
     /// Note: this is both the "bitwise OR" and "logical OR" operator.
-    pub fn op_bitor(&self, rhs: &Self) -> Result<Self, E> {
+    pub fn op_bitor(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
         self.compwise_binary(rhs, |l, r| l.op_bitor(r))
     }
     /// Note: this is both the "bitwise AND" and "logical AND" operator.
-    pub fn op_bitand(&self, rhs: &Self) -> Result<Self, E> {
+    pub fn op_bitand(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
         self.compwise_binary(rhs, |l, r| l.op_bitand(r))
     }
-    pub fn op_bitxor(&self, rhs: &Self) -> Result<Self, E> {
+    pub fn op_bitxor(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
         self.compwise_binary(rhs, |l, r| l.op_bitxor(r))
     }
-    pub fn op_shl(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_shl(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         self.compwise_binary(rhs, |l, r| l.op_shl(r, stage))
     }
-    pub fn op_shr(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_shr(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         self.compwise_binary(rhs, |l, r| l.op_shr(r, stage))
     }
 }
@@ -1163,13 +1439,16 @@ impl VecInstance {
 impl Instance {
     pub fn op_bitnot(&self) -> Result<Self, E> {
         match self {
-            Instance::Literal(l) => l.op_bitnot().map(Into::into),
-            Instance::Vec(v) => v.op_bitnot().map(Into::into),
+            Self::Literal(l) => l.op_bitnot().map(Into::into),
+            Self::Vec(v) => v.op_bitnot().map(Into::into),
             _ => Err(E::Unary(UnaryOperator::BitwiseComplement, self.ty())),
         }
     }
     /// Note: this is both the "bitwise OR" and "logical OR" operator.
-    pub fn op_bitor(&self, rhs: &Self) -> Result<Self, E> {
+    pub fn op_bitor(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
         match (self, rhs) {
             both!(Self::Literal, lhs, rhs) => lhs.op_bitor(rhs).map(Into::into),
             both!(Self::Vec, lhs, rhs) => lhs.op_bitor(rhs).map(Into::into),
@@ -1177,28 +1456,42 @@ impl Instance {
         }
     }
     /// Note: this is both the "bitwise AND" and "logical AND" operator.
-    pub fn op_bitand(&self, rhs: &Self) -> Result<Self, E> {
+    pub fn op_bitand(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
         match (self, rhs) {
             both!(Self::Literal, lhs, rhs) => lhs.op_bitand(rhs).map(Into::into),
             both!(Self::Vec, lhs, rhs) => lhs.op_bitand(rhs).map(Into::into),
             _ => Err(E::Binary(BinaryOperator::BitwiseAnd, self.ty(), rhs.ty())),
         }
     }
-    pub fn op_bitxor(&self, rhs: &Self) -> Result<Self, E> {
+    pub fn op_bitxor(
+        &self,
+        rhs: &Self,
+    ) -> Result<Self, E> {
         match (self, rhs) {
             both!(Self::Literal, lhs, rhs) => lhs.op_bitxor(rhs).map(Into::into),
             both!(Self::Vec, lhs, rhs) => lhs.op_bitxor(rhs).map(Into::into),
             _ => Err(E::Binary(BinaryOperator::BitwiseXor, self.ty(), rhs.ty())),
         }
     }
-    pub fn op_shl(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_shl(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         match (self, rhs) {
             both!(Self::Literal, lhs, rhs) => lhs.op_shl(rhs, stage).map(Into::into),
             both!(Self::Vec, lhs, rhs) => lhs.op_shl(rhs, stage).map(Into::into),
             _ => Err(E::Binary(BinaryOperator::ShiftLeft, self.ty(), rhs.ty())),
         }
     }
-    pub fn op_shr(&self, rhs: &Self, stage: ShaderStage) -> Result<Self, E> {
+    pub fn op_shr(
+        &self,
+        rhs: &Self,
+        stage: ShaderStage,
+    ) -> Result<Self, E> {
         match (self, rhs) {
             both!(Self::Literal, lhs, rhs) => lhs.op_shr(rhs, stage).map(Into::into),
             both!(Self::Vec, lhs, rhs) => lhs.op_shr(rhs, stage).map(Into::into),
@@ -1214,9 +1507,9 @@ impl Instance {
 // reference: https://www.w3.org/TR/WGSL/#indirection-expr
 
 impl Instance {
-    pub fn op_ref(&self) -> Result<Instance, E> {
+    pub fn op_ref(&self) -> Result<Self, E> {
         match self {
-            Instance::Ref(r) => {
+            Self::Ref(r) => {
                 if r.space == AddressSpace::Handle {
                     // "It is a shader-creation error if AS is the handle address space."
                     Err(E::PtrHandle)
@@ -1226,14 +1519,14 @@ impl Instance {
                 } else {
                     Ok(PtrInstance::from(r.clone()).into())
                 }
-            }
+            },
             _ => Err(E::Unary(UnaryOperator::AddressOf, self.ty())),
         }
     }
 
-    pub fn op_deref(&self) -> Result<Instance, E> {
+    pub fn op_deref(&self) -> Result<Self, E> {
         match self {
-            Instance::Ptr(p) => Ok(RefInstance::from(p.clone()).into()),
+            Self::Ptr(p) => Ok(RefInstance::from(p.clone()).into()),
             _ => Err(E::Unary(UnaryOperator::Indirection, self.ty())),
         }
     }

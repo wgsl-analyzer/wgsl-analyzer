@@ -11,19 +11,19 @@
 //! * User-defined functions can shadow WGSL built-in functions.
 //! * Type aliases must be resolved: WGSL allows calling functions with the name of the alias.
 
-use itertools::Itertools;
-use num_traits::{One, ToPrimitive, Zero};
+use itertools::Itertools as _;
+use num_traits::{One as _, ToPrimitive as _, Zero as _};
 
 use crate::{
     CallSignature, Error, ShaderStage,
-    conv::{Convert, convert_all, convert_all_inner_to, convert_all_to, convert_all_ty},
+    conv::{Convert as _, convert_all, convert_all_inner_to, convert_all_to, convert_all_ty},
     f16,
     inst::{
         ArrayInstance, AtomicInstance, Instance, LiteralInstance, MatInstance, StructInstance,
         VecInstance,
     },
     tplt::{ArrayTemplate, MatTemplate, TpltParam, VecTemplate},
-    ty::{StructType, Ty, Type},
+    ty::{StructType, Ty as _, Type},
 };
 
 type E = Error;
@@ -51,7 +51,11 @@ pub fn is_ctor(name: &str) -> bool {
 /// `array<T,N>()` constructor.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#array-builtin>
-pub fn array_t(tplt_ty: &Type, tplt_n: usize, args: &[Instance]) -> Result<Instance, E> {
+pub fn array_t(
+    tplt_ty: &Type,
+    tplt_n: usize,
+    args: &[Instance],
+) -> Result<Instance, E> {
     let args = args
         .iter()
         .map(|a| {
@@ -61,7 +65,7 @@ pub fn array_t(tplt_ty: &Type, tplt_n: usize, args: &[Instance]) -> Result<Insta
         .collect::<Result<Vec<_>, _>>()?;
 
     if args.len() != tplt_n {
-        return Err(E::ParamCount("array".to_string(), tplt_n, args.len()));
+        return Err(E::ParamCount("array".to_owned(), tplt_n, args.len()));
     }
 
     Ok(ArrayInstance::new(args, false).into())
@@ -88,7 +92,7 @@ pub fn bool(a1: &Instance) -> Result<Instance, E> {
         Instance::Literal(l) => {
             let zero = LiteralInstance::zero_value(&l.ty())?;
             Ok(LiteralInstance::Bool(*l != zero).into())
-        }
+        },
         _ => Err(E::Builtin("bool constructor expects a scalar argument")),
     }
 }
@@ -105,7 +109,7 @@ pub fn i32(a1: &Instance) -> Result<Instance, E> {
                 LiteralInstance::AbstractFloat(n) => Some(*n as i32), // rounding towards 0
                 LiteralInstance::I32(n) => Some(*n),           // identity operation
                 LiteralInstance::U32(n) => Some(*n as i32),    // reinterpretation of bits
-                LiteralInstance::F32(n) => Some((*n as i32).min(2147483520)), // rounding towards 0 AND representable in f32
+                LiteralInstance::F32(n) => Some((*n as i32).min(2_147_483_520)), // rounding towards 0 AND representable in f32
                 LiteralInstance::F16(n) => Some((f16::to_f32(*n) as i32).clamp(-65504, 65504)), // rounding towards 0 AND representable in f16
                 #[cfg(feature = "naga-ext")]
                 LiteralInstance::I64(n) => n.to_i32(), // identity if representable
@@ -116,7 +120,7 @@ pub fn i32(a1: &Instance) -> Result<Instance, E> {
             }
             .ok_or(E::ConvOverflow(*l, Type::I32))?;
             Ok(LiteralInstance::I32(val).into())
-        }
+        },
         _ => Err(E::Builtin("i32 constructor expects a scalar argument")),
     }
 }
@@ -133,7 +137,7 @@ pub fn u32(a1: &Instance) -> Result<Instance, E> {
                 LiteralInstance::AbstractFloat(n) => Some(*n as u32), // rounding towards 0
                 LiteralInstance::I32(n) => Some(*n as u32),    // reinterpretation of bits
                 LiteralInstance::U32(n) => Some(*n),           // identity operation
-                LiteralInstance::F32(n) => Some((*n as u32).min(4294967040)), // rounding towards 0 AND representable in f32
+                LiteralInstance::F32(n) => Some((*n as u32).min(4_294_967_040)), // rounding towards 0 AND representable in f32
                 LiteralInstance::F16(n) => Some((f16::to_f32(*n) as u32).min(65504)), // rounding towards 0 AND representable in f16
                 #[cfg(feature = "naga-ext")]
                 LiteralInstance::I64(n) => n.to_u32(), // identity if representable
@@ -144,15 +148,18 @@ pub fn u32(a1: &Instance) -> Result<Instance, E> {
             }
             .ok_or(E::ConvOverflow(*l, Type::U32))?;
             Ok(LiteralInstance::U32(val).into())
-        }
+        },
         _ => Err(E::Builtin("u32 constructor expects a scalar argument")),
     }
 }
 
 /// `f32()` constructor.
 ///
-/// Reference: <https://www.w3.org/TR/WGSL/#f32-builtin>
-pub fn f32(a1: &Instance, stage: ShaderStage) -> Result<Instance, E> {
+/// Reference: <https://www.w3.org/TR/WGSL/#f32-builtin>.
+pub fn f32(
+    a1: &Instance,
+    stage: ShaderStage,
+) -> Result<Instance, E> {
     match a1 {
         Instance::Literal(l) => {
             let val = match l {
@@ -166,7 +173,7 @@ pub fn f32(a1: &Instance, stage: ShaderStage) -> Result<Instance, E> {
                     } else {
                         Some(*n as f32)
                     }
-                }
+                },
                 LiteralInstance::I32(n) => Some(*n as f32), // i32 never leaves f32's finite range
                 LiteralInstance::U32(n) => Some(*n as f32), // u32 never leaves f32's finite range
                 LiteralInstance::F32(n) => Some(*n),        // identity operation
@@ -184,12 +191,12 @@ pub fn f32(a1: &Instance, stage: ShaderStage) -> Result<Instance, E> {
                     } else {
                         Some(*n as f32)
                     }
-                }
+                },
             }
             .ok_or(E::ConvOverflow(*l, Type::F32))?;
 
             Ok(LiteralInstance::F32(val).into())
-        }
+        },
         _ => Err(E::Builtin("f32 constructor expects a scalar argument")),
     }
 }
@@ -197,7 +204,10 @@ pub fn f32(a1: &Instance, stage: ShaderStage) -> Result<Instance, E> {
 /// `f16()` constructor.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#f16-builtin>
-pub fn f16(a1: &Instance, stage: ShaderStage) -> Result<Instance, E> {
+pub fn f16(
+    a1: &Instance,
+    stage: ShaderStage,
+) -> Result<Instance, E> {
     match a1 {
         Instance::Literal(l) => {
             let val = match l {
@@ -210,7 +220,7 @@ pub fn f16(a1: &Instance, stage: ShaderStage) -> Result<Instance, E> {
                     } else {
                         Some(f16::from_f32(*n as f32))
                     }
-                }
+                },
                 LiteralInstance::AbstractFloat(n) => {
                     // shader-creation error if overflows f16's finite range during const-eval.
                     let range = f16::MIN.to_f64()..=f16::MAX.to_f64();
@@ -219,7 +229,7 @@ pub fn f16(a1: &Instance, stage: ShaderStage) -> Result<Instance, E> {
                     } else {
                         Some(f16::from_f32(*n as f32))
                     }
-                }
+                },
                 LiteralInstance::I32(n) => {
                     // shader-creation error if overflows f16's finite range during const-eval.
                     let range = f16::MIN.to_i32().unwrap()..=f16::MAX.to_i32().unwrap();
@@ -228,7 +238,7 @@ pub fn f16(a1: &Instance, stage: ShaderStage) -> Result<Instance, E> {
                     } else {
                         Some(f16::from_f32(*n as f32))
                     }
-                }
+                },
                 LiteralInstance::U32(n) => {
                     // shader-creation error if overflows f16's finite range during const-eval.
                     let range = 0..=f16::MAX.to_u32().unwrap();
@@ -237,7 +247,7 @@ pub fn f16(a1: &Instance, stage: ShaderStage) -> Result<Instance, E> {
                     } else {
                         Some(f16::from_f32(*n as f32))
                     }
-                }
+                },
                 LiteralInstance::F32(n) => {
                     // shader-creation error if overflows f16's finite range during const-eval.
                     let range = f16::MIN.to_f32()..=f16::MAX.to_f32();
@@ -246,7 +256,7 @@ pub fn f16(a1: &Instance, stage: ShaderStage) -> Result<Instance, E> {
                     } else {
                         Some(f16::from_f32(*n))
                     }
-                }
+                },
                 LiteralInstance::F16(n) => Some(*n), // identity operation
                 #[cfg(feature = "naga-ext")]
                 LiteralInstance::I64(n) => {
@@ -257,7 +267,7 @@ pub fn f16(a1: &Instance, stage: ShaderStage) -> Result<Instance, E> {
                     } else {
                         Some(f16::from_f32(*n as f32))
                     }
-                }
+                },
                 #[cfg(feature = "naga-ext")]
                 LiteralInstance::U64(n) => {
                     // shader-creation error if overflows f16's finite range during const-eval.
@@ -267,7 +277,7 @@ pub fn f16(a1: &Instance, stage: ShaderStage) -> Result<Instance, E> {
                     } else {
                         Some(f16::from_f32(*n as f32))
                     }
-                }
+                },
                 #[cfg(feature = "naga-ext")]
                 LiteralInstance::F64(n) => {
                     // shader-creation error if overflows f16's finite range during const-eval.
@@ -277,11 +287,11 @@ pub fn f16(a1: &Instance, stage: ShaderStage) -> Result<Instance, E> {
                     } else {
                         Some(f16::from_f32(*n as f32))
                     }
-                }
+                },
             }
             .ok_or(E::ConvOverflow(*l, Type::F16))?;
             Ok(LiteralInstance::F16(val).into())
-        }
+        },
         _ => Err(E::Builtin("f16 constructor expects a scalar argument")),
     }
 }
@@ -291,7 +301,7 @@ pub fn f16(a1: &Instance, stage: ShaderStage) -> Result<Instance, E> {
 /// TODO: This built-in is not implemented!
 #[cfg(feature = "naga-ext")]
 pub fn i64(_a1: &Instance) -> Result<Instance, E> {
-    Err(E::Todo("i64".to_string()))
+    Err(E::Todo("i64".to_owned()))
 }
 
 /// `u64()` constructor (naga extension).
@@ -299,15 +309,18 @@ pub fn i64(_a1: &Instance) -> Result<Instance, E> {
 /// TODO: This built-in is not implemented!
 #[cfg(feature = "naga-ext")]
 pub fn u64(_a1: &Instance) -> Result<Instance, E> {
-    Err(E::Todo("u64".to_string()))
+    Err(E::Todo("u64".to_owned()))
 }
 
 /// `f64()` constructor (naga extension).
 ///
 /// TODO: This built-in is not implemented!
 #[cfg(feature = "naga-ext")]
-pub fn f64(_a1: &Instance, _stage: ShaderStage) -> Result<Instance, E> {
-    Err(E::Todo("f64".to_string()))
+pub fn f64(
+    _a1: &Instance,
+    _stage: ShaderStage,
+) -> Result<Instance, E> {
+    Err(E::Todo("f64".to_owned()))
 }
 
 /// `matCxR<T>()` constructor.
@@ -396,7 +409,11 @@ pub fn mat_t(
 /// `matCxR()` constructor.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#mat2x2-builtin>
-pub fn mat(c: usize, r: usize, args: &[Instance]) -> Result<Instance, E> {
+pub fn mat(
+    c: usize,
+    r: usize,
+    args: &[Instance],
+) -> Result<Instance, E> {
     // overload 1: mat conversion constructor
     if let [Instance::Mat(m)] = args {
         if m.c() != c || m.r() != r {
@@ -534,7 +551,10 @@ pub fn vec_t(
 /// `vecN()` constructor.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#vec2-builtin>
-pub fn vec(n: usize, args: &[Instance]) -> Result<Instance, E> {
+pub fn vec(
+    n: usize,
+    args: &[Instance],
+) -> Result<Instance, E> {
     // overload 1: vec init from single scalar value
     if let [Instance::Literal(l)] = args {
         let ty = l.ty();
@@ -586,7 +606,10 @@ pub fn vec(n: usize, args: &[Instance]) -> Result<Instance, E> {
 }
 
 /// User-defined struct constructor.
-pub fn struct_ctor(struct_ty: &StructType, args: &[Instance]) -> Result<StructInstance, E> {
+pub fn struct_ctor(
+    struct_ty: &StructType,
+    args: &[Instance],
+) -> Result<StructInstance, E> {
     if args.is_empty() {
         return StructInstance::zero_value(struct_ty);
     }
@@ -617,7 +640,10 @@ pub fn struct_ctor(struct_ty: &StructType, args: &[Instance]) -> Result<StructIn
 /// Check a struct constructor call signature.
 ///
 /// Validates the type and number of arguments passed.
-pub fn typecheck_struct_ctor(struct_ty: &StructType, args: &[Type]) -> Result<(), E> {
+pub fn typecheck_struct_ctor(
+    struct_ty: &StructType,
+    args: &[Type],
+) -> Result<(), E> {
     if args.is_empty() {
         // zero-value constructor
         return Ok(());
@@ -649,7 +675,11 @@ pub fn typecheck_struct_ctor(struct_ty: &StructType, args: &[Type]) -> Result<()
 /// Expects `tplt_ty` to be valid.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#array-builtin>
-fn array_ctor_ty_t(tplt_ty: &Type, tplt_n: usize, args: &[Type]) -> Result<Type, E> {
+fn array_ctor_ty_t(
+    tplt_ty: &Type,
+    tplt_n: usize,
+    args: &[Type],
+) -> Result<Type, E> {
     if let Some(arg) = args.iter().find(|arg| !arg.is_convertible_to(tplt_ty)) {
         Err(E::Conversion(arg.clone(), tplt_ty.clone()))
     } else {
@@ -670,7 +700,12 @@ fn array_ctor_ty(args: &[Type]) -> Result<Type, E> {
 /// Expects `tplt_ty` to be valid (a float).
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#mat2x2-builtin>
-fn mat_ctor_ty_t(c: u8, r: u8, tplt_ty: &Type, args: &[Type]) -> Result<Type, E> {
+fn mat_ctor_ty_t(
+    c: u8,
+    r: u8,
+    tplt_ty: &Type,
+    args: &[Type],
+) -> Result<Type, E> {
     // overload 1: mat conversion constructor
     if let [ty @ Type::Mat(c2, r2, _)] = args {
         // note: this is an explicit conversion, not automatic conversion
@@ -718,8 +753,12 @@ fn mat_ctor_ty_t(c: u8, r: u8, tplt_ty: &Type, args: &[Type]) -> Result<Type, E>
 
 /// Return type of `matCxR()` constructor.
 ///
-/// Reference: <https://www.w3.org/TR/WGSL/#mat2x2-builtin>
-fn mat_ctor_ty(c: u8, r: u8, args: &[Type]) -> Result<Type, E> {
+/// Reference: <https://www.w3.org/TR/WGSL/#mat2x2-builtin>.
+fn mat_ctor_ty(
+    c: u8,
+    r: u8,
+    args: &[Type],
+) -> Result<Type, E> {
     // overload 1: mat conversion constructor
     if let [ty @ Type::Mat(c2, r2, ty2)] = args {
         // note: this is an explicit conversion, not automatic conversion
@@ -772,7 +811,11 @@ fn mat_ctor_ty(c: u8, r: u8, args: &[Type]) -> Result<Type, E> {
 /// Expects `tplt_ty` to be valid (a scalar).
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#vec2-builtin>
-fn vec_ctor_ty_t(n: u8, tplt_ty: &Type, args: &[Type]) -> Result<Type, E> {
+fn vec_ctor_ty_t(
+    n: u8,
+    tplt_ty: &Type,
+    args: &[Type],
+) -> Result<Type, E> {
     if let [arg] = args {
         // overload 1: vec init from single scalar value
         if arg.is_scalar() {
@@ -813,7 +856,10 @@ fn vec_ctor_ty_t(n: u8, tplt_ty: &Type, args: &[Type]) -> Result<Type, E> {
 /// Return type of `vecN()` constructor.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#vec2-builtin>
-fn vec_ctor_ty(n: u8, args: &[Type]) -> Result<Type, E> {
+fn vec_ctor_ty(
+    n: u8,
+    args: &[Type],
+) -> Result<Type, E> {
     if let [arg] = args {
         // overload 1: vec init from single scalar value
         if arg.is_scalar() {
@@ -865,7 +911,11 @@ fn vec_ctor_ty(n: u8, args: &[Type]) -> Result<Type, E> {
 /// Includes built-in constructors and zero-value constructors, *but not* the struct
 /// constructors, since they require knowledge of the struct type.
 /// You can type-check a struct constructor call with [`typecheck_struct_ctor`].
-pub fn type_ctor(name: &str, tplt: Option<&[TpltParam]>, args: &[Type]) -> Result<Type, E> {
+pub fn type_ctor(
+    name: &str,
+    tplt: Option<&[TpltParam]>,
+    args: &[Type],
+) -> Result<Type, E> {
     match (name, tplt, args) {
         ("array", Some(t), []) => {
             let tplt = ArrayTemplate::parse(t)?;
@@ -873,7 +923,7 @@ pub fn type_ctor(name: &str, tplt: Option<&[TpltParam]>, args: &[Type]) -> Resul
                 .is_some()
                 .then(|| tplt.ty())
                 .ok_or(E::TemplateArgs("array"))
-        }
+        },
         ("array", Some(t), a) => {
             let tplt = ArrayTemplate::parse(t)?;
             array_ctor_ty_t(
@@ -881,7 +931,7 @@ pub fn type_ctor(name: &str, tplt: Option<&[TpltParam]>, args: &[Type]) -> Resul
                 tplt.n().ok_or(E::TemplateArgs("array"))?,
                 a,
             )
-        }
+        },
         ("array", None, _) => array_ctor_ty(args),
         ("bool", None, []) => Ok(Type::Bool),
         ("bool", None, [a]) if a.is_scalar() => Ok(Type::Bool),
@@ -942,7 +992,7 @@ pub fn type_ctor(name: &str, tplt: Option<&[TpltParam]>, args: &[Type]) -> Resul
         #[cfg(feature = "naga-ext")]
         ("f64", None, [a]) if a.is_scalar() => Ok(Type::F64),
         _ => Err(E::Signature(CallSignature {
-            name: name.to_string(),
+            name: name.to_owned(),
             tplt: tplt.map(|t| t.to_vec()),
             args: args.to_vec(),
         })),
@@ -982,7 +1032,7 @@ impl Instance {
             #[cfg(feature = "naga-ext")]
             Type::BindingArray(_, _) | Type::RayQuery(_) | Type::AccelerationStructure(_) => {
                 Err(E::NotConstructible(ty.clone()))
-            }
+            },
         }
     }
 
@@ -1002,7 +1052,7 @@ impl Instance {
             Type::Struct(s) => StructInstance::storable_zero_value(s).map(Into::into),
             Type::Array(a_ty, Some(n)) => {
                 ArrayInstance::storable_zero_value(a_ty, *n).map(Into::into)
-            }
+            },
             Type::Atomic(a_ty) => AtomicInstance::storable_zero_value(a_ty).map(Into::into),
             _ => Self::zero_value(ty),
         }
@@ -1013,19 +1063,19 @@ impl LiteralInstance {
     /// The zero-value constructor.
     pub fn zero_value(ty: &Type) -> Result<Self, E> {
         match ty {
-            Type::Bool => Ok(LiteralInstance::Bool(false)),
-            Type::AbstractInt => Ok(LiteralInstance::AbstractInt(0)),
-            Type::AbstractFloat => Ok(LiteralInstance::AbstractFloat(0.0)),
-            Type::I32 => Ok(LiteralInstance::I32(0)),
-            Type::U32 => Ok(LiteralInstance::U32(0)),
-            Type::F32 => Ok(LiteralInstance::F32(0.0)),
-            Type::F16 => Ok(LiteralInstance::F16(f16::zero())),
+            Type::Bool => Ok(Self::Bool(false)),
+            Type::AbstractInt => Ok(Self::AbstractInt(0)),
+            Type::AbstractFloat => Ok(Self::AbstractFloat(0.0)),
+            Type::I32 => Ok(Self::I32(0)),
+            Type::U32 => Ok(Self::U32(0)),
+            Type::F32 => Ok(Self::F32(0.0)),
+            Type::F16 => Ok(Self::F16(f16::zero())),
             #[cfg(feature = "naga-ext")]
-            Type::I64 => Ok(LiteralInstance::I64(0)),
+            Type::I64 => Ok(Self::I64(0)),
             #[cfg(feature = "naga-ext")]
-            Type::U64 => Ok(LiteralInstance::U64(0)),
+            Type::U64 => Ok(Self::U64(0)),
             #[cfg(feature = "naga-ext")]
-            Type::F64 => Ok(LiteralInstance::F64(0.0)),
+            Type::F64 => Ok(Self::F64(0.0)),
             _ => Err(E::NotScalar(ty.clone())),
         }
     }
@@ -1043,7 +1093,7 @@ impl StructInstance {
             })
             .collect::<Result<Vec<_>, _>>()?;
 
-        Ok(StructInstance::new(s.clone(), members))
+        Ok(Self::new(s.clone(), members))
     }
 
     /// See [`Instance::storable_zero_value`].
@@ -1057,42 +1107,55 @@ impl StructInstance {
             })
             .collect::<Result<Vec<_>, _>>()?;
 
-        Ok(StructInstance::new(s.clone(), members))
+        Ok(Self::new(s.clone(), members))
     }
 }
 
 impl ArrayInstance {
     /// Zero-value initialize an `array` instance.
-    pub fn zero_value(ty: &Type, n: usize) -> Result<Self, E> {
+    pub fn zero_value(
+        ty: &Type,
+        n: usize,
+    ) -> Result<Self, E> {
         let zero = Instance::zero_value(ty)?;
         let comps = (0..n).map(|_| zero.clone()).collect_vec();
-        Ok(ArrayInstance::new(comps, false))
+        Ok(Self::new(comps, false))
     }
 
     /// See [`Instance::storable_zero_value`].
-    pub fn storable_zero_value(ty: &Type, n: usize) -> Result<Self, E> {
+    pub fn storable_zero_value(
+        ty: &Type,
+        n: usize,
+    ) -> Result<Self, E> {
         let zero = Instance::storable_zero_value(ty)?;
         let comps = (0..n).map(|_| zero.clone()).collect_vec();
-        Ok(ArrayInstance::new(comps, false))
+        Ok(Self::new(comps, false))
     }
 }
 
 impl VecInstance {
     /// Zero-value initialize a `vec` instance.
-    pub fn zero_value(n: u8, ty: &Type) -> Result<Self, E> {
+    pub fn zero_value(
+        n: u8,
+        ty: &Type,
+    ) -> Result<Self, E> {
         let zero = Instance::Literal(LiteralInstance::zero_value(ty)?);
         let comps = (0..n).map(|_| zero.clone()).collect_vec();
-        Ok(VecInstance::new(comps))
+        Ok(Self::new(comps))
     }
 }
 
 impl MatInstance {
     /// Zero-value initialize a `mat` instance.
-    pub fn zero_value(c: u8, r: u8, ty: &Type) -> Result<Self, E> {
+    pub fn zero_value(
+        c: u8,
+        r: u8,
+        ty: &Type,
+    ) -> Result<Self, E> {
         let zero = Instance::Literal(LiteralInstance::zero_value(ty)?);
         let zero_col = Instance::Vec(VecInstance::new((0..r).map(|_| zero.clone()).collect_vec()));
         let comps = (0..c).map(|_| zero_col.clone()).collect_vec();
-        Ok(MatInstance::from_cols(comps))
+        Ok(Self::from_cols(comps))
     }
 }
 
@@ -1100,6 +1163,6 @@ impl AtomicInstance {
     /// See [`Instance::storable_zero_value`].
     pub fn storable_zero_value(ty: &Type) -> Result<Self, E> {
         let zero = Instance::zero_value(ty)?;
-        Ok(AtomicInstance::new(zero))
+        Ok(Self::new(zero))
     }
 }

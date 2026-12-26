@@ -1,6 +1,6 @@
 //! [`Instance`]s of WGSL [`Type`]s.
 
-use itertools::Itertools;
+use itertools::Itertools as _;
 use std::{
     cell::{Ref, RefCell, RefMut},
     ops::Index,
@@ -10,22 +10,22 @@ use std::{
 use crate::{
     Error, f16,
     syntax::{AccessMode, AddressSpace},
-    ty::{StructType, Ty, Type},
+    ty::{StructType, Ty as _, Type},
 };
 
 type E = Error;
 
 /// Path to a memory view of an instance.
 ///
-/// See [Instance::view]
+/// See [`Instance::view`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MemView {
     /// View the whole instance.
     Whole,
     /// Access a `struct` member or `vec` component.
-    Member(String, Box<MemView>),
+    Member(String, Box<Self>),
     /// Access an `array`, `vec` or `mat` component.
-    Index(usize, Box<MemView>),
+    Index(usize, Box<Self>),
 }
 
 impl MemView {
@@ -34,8 +34,8 @@ impl MemView {
         comp: String,
     ) {
         match self {
-            MemView::Whole => *self = MemView::Member(comp, Box::new(MemView::Whole)),
-            MemView::Member(_, v) | MemView::Index(_, v) => v.append_member(comp),
+            Self::Whole => *self = Self::Member(comp, Box::new(Self::Whole)),
+            Self::Member(_, v) | Self::Index(_, v) => v.append_member(comp),
         }
     }
     pub fn append_index(
@@ -43,15 +43,15 @@ impl MemView {
         index: usize,
     ) {
         match self {
-            MemView::Whole => *self = MemView::Index(index, Box::new(MemView::Whole)),
-            MemView::Member(_, v) | MemView::Index(_, v) => v.append_index(index),
+            Self::Whole => *self = Self::Index(index, Box::new(Self::Whole)),
+            Self::Member(_, v) | Self::Index(_, v) => v.append_index(index),
         }
     }
 }
 
 /// Instance of a plain type.
 ///
-/// Reference: <https://www.w3.org/TR/WGSL/#plain-types-section>
+/// Reference: <https://www.w3.org/TR/WGSL/#plain-types-section>.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Instance {
     Literal(LiteralInstance),
@@ -71,31 +71,31 @@ pub enum Instance {
 impl Instance {
     pub fn unwrap_literal(self) -> LiteralInstance {
         match self {
-            Instance::Literal(field_0) => field_0,
+            Self::Literal(field_0) => field_0,
             val => panic!("called `Instance::unwrap_literal()` on a `{val}` value"),
         }
     }
     pub fn unwrap_literal_ref(&self) -> &LiteralInstance {
         match self {
-            Instance::Literal(field_0) => field_0,
+            Self::Literal(field_0) => field_0,
             val => panic!("called `Instance::unwrap_literal_ref()` on a `{val}` value"),
         }
     }
     pub fn unwrap_vec(self) -> VecInstance {
         match self {
-            Instance::Vec(field_0) => field_0,
+            Self::Vec(field_0) => field_0,
             val => panic!("called `Instance::unwrap_vec()` on a `{val}` value"),
         }
     }
     pub fn unwrap_vec_ref(&self) -> &VecInstance {
         match self {
-            Instance::Vec(field_0) => field_0,
+            Self::Vec(field_0) => field_0,
             val => panic!("called `Instance::unwrap_vec_ref()` on a `{val}` value"),
         }
     }
     pub fn unwrap_vec_mut(&mut self) -> &mut VecInstance {
         match self {
-            Instance::Vec(field_0) => field_0,
+            Self::Vec(field_0) => field_0,
             val => panic!("called `Instance::unwrap_vec_mut()` on a `{val}` value"),
         }
     }
@@ -152,32 +152,32 @@ impl Instance {
     pub fn view(
         &self,
         view: &MemView,
-    ) -> Result<&Instance, E> {
+    ) -> Result<&Self, E> {
         match view {
             MemView::Whole => Ok(self),
             MemView::Member(m, v) => match self {
-                Instance::Struct(s) => {
+                Self::Struct(s) => {
                     let inst = s.member(m).ok_or_else(|| E::Component(s.ty(), m.clone()))?;
                     inst.view(v)
                 },
                 _ => Err(E::Component(self.ty(), m.clone())),
             },
             MemView::Index(i, view) => match self {
-                Instance::Array(a) => {
+                Self::Array(a) => {
                     let inst = a
                         .components
                         .get(*i)
                         .ok_or(E::OutOfBounds(*i, a.ty(), a.n()))?;
                     inst.view(view)
                 },
-                Instance::Vec(v) => {
+                Self::Vec(v) => {
                     let inst = v
                         .components
                         .get(*i)
                         .ok_or(E::OutOfBounds(*i, v.ty(), v.n()))?;
                     inst.view(view)
                 },
-                Instance::Mat(m) => {
+                Self::Mat(m) => {
                     let inst = m
                         .components
                         .get(*i)
@@ -191,33 +191,33 @@ impl Instance {
 
     /// Get an instance representing a memory view.
     ///
-    /// See [Self::view]
+    /// See [`Self::view`]
     pub fn view_mut(
         &mut self,
         view: &MemView,
-    ) -> Result<&mut Instance, E> {
+    ) -> Result<&mut Self, E> {
         let ty = self.ty();
         match view {
             MemView::Whole => Ok(self),
             MemView::Member(m, v) => match self {
-                Instance::Struct(s) => {
+                Self::Struct(s) => {
                     let inst = s.member_mut(m).ok_or_else(|| E::Component(ty, m.clone()))?;
                     inst.view_mut(v)
                 },
                 _ => Err(E::Component(ty, m.clone())),
             },
             MemView::Index(i, view) => match self {
-                Instance::Array(a) => {
+                Self::Array(a) => {
                     let n = a.n();
                     let inst = a.components.get_mut(*i).ok_or(E::OutOfBounds(*i, ty, n))?;
                     inst.view_mut(view)
                 },
-                Instance::Vec(v) => {
+                Self::Vec(v) => {
                     let n = v.n();
                     let inst = v.components.get_mut(*i).ok_or(E::OutOfBounds(*i, ty, n))?;
                     inst.view_mut(view)
                 },
-                Instance::Mat(m) => {
+                Self::Mat(m) => {
                     let c = m.c();
                     let inst = m.components.get_mut(*i).ok_or(E::OutOfBounds(*i, ty, c))?;
                     inst.view_mut(view)
@@ -232,8 +232,8 @@ impl Instance {
     /// This is the operation performed by the assignment operator.
     pub fn write(
         &mut self,
-        value: Instance,
-    ) -> Result<Instance, E> {
+        value: Self,
+    ) -> Result<Self, E> {
         if value.ty() != self.ty() {
             return Err(E::WriteRefType(value.ty(), self.ty()));
         }
@@ -243,6 +243,8 @@ impl Instance {
 }
 
 /// Instance of a numeric literal type.
+///
+/// Comparable with a total order for floats.
 #[derive(Clone, Copy, Debug)]
 pub enum LiteralInstance {
     Bool(bool),
@@ -286,7 +288,6 @@ impl PartialEq for LiteralInstance {
     }
 }
 
-// Safety: We redefined the float comparisons to not have the NaN special cases anymore.
 impl Eq for LiteralInstance {}
 
 from_enum!(LiteralInstance::Bool(bool));
@@ -300,65 +301,65 @@ from_enum!(LiteralInstance::F16(f16));
 impl LiteralInstance {
     pub fn unwrap_bool(self) -> bool {
         match self {
-            LiteralInstance::Bool(field_0) => field_0,
+            Self::Bool(field_0) => field_0,
             val => panic!("called `LiteralInstance::unwrap_bool()` on a `{val}` value"),
         }
     }
 
     pub fn unwrap_abstract_int(self) -> i64 {
         match self {
-            LiteralInstance::AbstractInt(field_0) => field_0,
+            Self::AbstractInt(field_0) => field_0,
             val => panic!("called `LiteralInstance::unwrap_abstract_int()` on a `{val}` value"),
         }
     }
     pub fn unwrap_abstract_float(self) -> f64 {
         match self {
-            LiteralInstance::AbstractFloat(field_0) => field_0,
+            Self::AbstractFloat(field_0) => field_0,
             val => panic!("called `LiteralInstance::unwrap_abstract_float()` on a `{val}` value"),
         }
     }
     pub fn unwrap_i32(self) -> i32 {
         match self {
-            LiteralInstance::I32(field_0) => field_0,
+            Self::I32(field_0) => field_0,
             val => panic!("called `LiteralInstance::unwrap_i32()` on a `{val}` value"),
         }
     }
     pub fn unwrap_u32(self) -> u32 {
         match self {
-            LiteralInstance::U32(field_0) => field_0,
+            Self::U32(field_0) => field_0,
             val => panic!("called `LiteralInstance::unwrap_u32()` on a `{val}` value"),
         }
     }
     pub fn unwrap_f32(self) -> f32 {
         match self {
-            LiteralInstance::F32(field_0) => field_0,
+            Self::F32(field_0) => field_0,
             val => panic!("called `LiteralInstance::unwrap_f32()` on a `{val}` value"),
         }
     }
     pub fn unwrap_f16(self) -> f16 {
         match self {
-            LiteralInstance::F16(field_0) => field_0,
+            Self::F16(field_0) => field_0,
             val => panic!("called `LiteralInstance::unwrap_f16()` on a `{val}` value"),
         }
     }
     #[cfg(feature = "naga-ext")]
     pub fn unwrap_i64(self) -> i64 {
         match self {
-            LiteralInstance::I64(field_0) => field_0,
+            Self::I64(field_0) => field_0,
             val => panic!("called `LiteralInstance::unwrap_i64()` on a `{val}` value"),
         }
     }
     #[cfg(feature = "naga-ext")]
     pub fn unwrap_u64(self) -> u64 {
         match self {
-            LiteralInstance::U64(field_0) => field_0,
+            Self::U64(field_0) => field_0,
             val => panic!("called `LiteralInstance::unwrap_u64()` on a `{val}` value"),
         }
     }
     #[cfg(feature = "naga-ext")]
     pub fn unwrap_f64(self) -> f64 {
         match self {
-            LiteralInstance::F64(field_0) => field_0,
+            Self::F64(field_0) => field_0,
             val => panic!("called `LiteralInstance::unwrap_f64()` on a `{val}` value"),
         }
     }
@@ -627,7 +628,7 @@ impl MatInstance {
         col: usize,
         row: usize,
     ) -> Option<&Instance> {
-        self.col(col).and_then(|v| v.unwrap_vec_ref().get(row))
+        self.col(col)?.unwrap_vec_ref().get(row)
     }
     /// Get a component.
     pub fn get_mut(
@@ -635,7 +636,7 @@ impl MatInstance {
         i: usize,
         j: usize,
     ) -> Option<&mut Instance> {
-        self.col_mut(i).and_then(|v| v.unwrap_vec_mut().get_mut(j))
+        self.col_mut(i)?.unwrap_vec_mut().get_mut(j)
     }
     pub fn iter_cols(&self) -> impl Iterator<Item = &Instance> {
         self.components.iter()
@@ -774,7 +775,7 @@ impl RefInstance {
         }
         let mut r = self.ptr.borrow_mut();
         let view = r.view_mut(&self.view).expect("invalid reference");
-        assert!(view.ty() == value.ty());
+        assert_eq!(view.ty(), value.ty());
         std::mem::replace(view, value);
         Ok(())
     }

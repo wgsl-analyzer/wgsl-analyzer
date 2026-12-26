@@ -1,12 +1,12 @@
 //! Type conversion algorithms.
 //!
-//! Implementation of the [conversion_rank] algorithm and utilities to convert
+//! Implementation of the [`conversion_rank`] algorithm and utilities to convert
 //! [`Type`]s and [`Instance`]s using [automatic conversions].
 //!
 //! [automatic conversions]: https://www.w3.org/TR/WGSL/#feasible-automatic-conversion
 
-use itertools::Itertools;
-use num_traits::{FromPrimitive, ToPrimitive};
+use itertools::Itertools as _;
+use num_traits::{FromPrimitive as _, ToPrimitive as _};
 
 use crate::{
     Error, Instance, f16,
@@ -21,7 +21,10 @@ pub trait Convert: Sized + Clone + Ty {
     /// E.g. `array<u32>.convert_inner_to(array<f32>)` becomes `array<f32>`.
     ///
     /// Reference: <https://www.w3.org/TR/WGSL/#conversion-rank>
-    fn convert_to(&self, ty: &Type) -> Option<Self>;
+    fn convert_to(
+        &self,
+        ty: &Type,
+    ) -> Option<Self>;
 
     /// Convert an instance by changing its inner type to another.
     ///
@@ -34,7 +37,10 @@ pub trait Convert: Sized + Clone + Ty {
     ///
     /// See [`Ty::inner_ty`]
     /// See [`Convert::convert_to`]
-    fn convert_inner_to(&self, ty: &Type) -> Option<Self> {
+    fn convert_inner_to(
+        &self,
+        ty: &Type,
+    ) -> Option<Self> {
         self.convert_to(ty)
     }
 
@@ -47,22 +53,28 @@ pub trait Convert: Sized + Clone + Ty {
 }
 
 impl Convert for Type {
-    fn convert_to(&self, ty: &Type) -> Option<Self> {
+    fn convert_to(
+        &self,
+        ty: &Self,
+    ) -> Option<Self> {
         self.is_convertible_to(ty).then_some(ty.clone())
     }
-    fn convert_inner_to(&self, ty: &Type) -> Option<Self> {
+    fn convert_inner_to(
+        &self,
+        ty: &Self,
+    ) -> Option<Self> {
         match self {
-            Type::Array(inner, n) => inner
+            Self::Array(inner, n) => inner
                 .convert_to(ty)
-                .map(|inner| Type::Array(inner.into(), *n)),
-            Type::Vec(n, inner) => inner
+                .map(|inner| Self::Array(inner.into(), *n)),
+            Self::Vec(n, inner) => inner
                 .convert_to(ty)
-                .map(|inner| Type::Vec(*n, inner.into())),
-            Type::Mat(c, r, inner) => inner
+                .map(|inner| Self::Vec(*n, inner.into())),
+            Self::Mat(c, r, inner) => inner
                 .convert_to(ty)
-                .map(|inner| Type::Mat(*c, *r, inner.into())),
-            Type::Atomic(_) => (self == ty).then_some(ty.clone()),
-            Type::Ptr(_, _, _) => (self == ty).then_some(ty.clone()),
+                .map(|inner| Self::Mat(*c, *r, inner.into())),
+            Self::Atomic(_) => (self == ty).then_some(ty.clone()),
+            Self::Ptr(_, _, _) => (self == ty).then_some(ty.clone()),
             _ => self.convert_to(ty), // for types that don't have an inner ty
         }
     }
@@ -72,16 +84,20 @@ impl Convert for Type {
 }
 
 impl Type {
-    pub fn is_convertible_to(&self, ty: &Type) -> bool {
+    pub fn is_convertible_to(
+        &self,
+        ty: &Self,
+    ) -> bool {
         conversion_rank(self, ty).is_some()
     }
+    #[expect(clippy::same_name_method, reason = "inherited from wesl-rs")]
     pub fn concretize(&self) -> Self {
         match self {
-            Self::AbstractInt => Type::I32,
-            Self::AbstractFloat => Type::F32,
-            Self::Array(ty, n) => Type::Array(ty.concretize().into(), *n),
-            Self::Vec(n, ty) => Type::Vec(*n, ty.concretize().into()),
-            Self::Mat(c, r, ty) if ty.is_abstract() => Type::Mat(*c, *r, Type::F32.into()),
+            Self::AbstractInt => Self::I32,
+            Self::AbstractFloat => Self::F32,
+            Self::Array(ty, n) => Self::Array(ty.concretize().into(), *n),
+            Self::Vec(n, ty) => Self::Vec(*n, ty.concretize().into()),
+            Self::Mat(c, r, ty) if ty.is_abstract() => Self::Mat(*c, *r, Self::F32.into()),
             _ => self.clone(),
         }
     }
@@ -90,7 +106,7 @@ impl Type {
     ///
     /// Reference: <https://www.w3.org/TR/WGSL/#load-rule>
     pub fn loaded(self) -> Self {
-        if let Type::Ref(_, ty, _) = self {
+        if let Self::Ref(_, ty, _) = self {
             ty.loaded()
         } else {
             self
@@ -99,15 +115,19 @@ impl Type {
 }
 
 impl Instance {
-    pub fn is_convertible_to(&self, ty: &Type) -> bool {
+    pub fn is_convertible_to(
+        &self,
+        ty: &Type,
+    ) -> bool {
         self.ty().is_convertible_to(ty)
     }
 
     /// Apply the load rule.
     ///
     /// Reference: <https://www.w3.org/TR/WGSL/#load-rule>
+    #[expect(clippy::assigning_clones, reason = "inherited from wesl-rs")]
     pub fn loaded(mut self) -> Result<Self, Error> {
-        while let Instance::Ref(r) = self {
+        while let Self::Ref(r) = self {
             self = r.read()?.to_owned();
         }
         Ok(self)
@@ -117,19 +137,19 @@ impl Instance {
 impl LiteralInstance {
     pub fn is_infinite(&self) -> bool {
         match self {
-            LiteralInstance::Bool(_) => false,
-            LiteralInstance::AbstractInt(_) => false,
-            LiteralInstance::AbstractFloat(n) => n.is_infinite(),
-            LiteralInstance::I32(_) => false,
-            LiteralInstance::U32(_) => false,
-            LiteralInstance::F32(n) => n.is_infinite(),
-            LiteralInstance::F16(n) => n.is_infinite(),
+            Self::Bool(_) => false,
+            Self::AbstractInt(_) => false,
+            Self::AbstractFloat(n) => n.is_infinite(),
+            Self::I32(_) => false,
+            Self::U32(_) => false,
+            Self::F32(n) => n.is_infinite(),
+            Self::F16(n) => n.is_infinite(),
             #[cfg(feature = "naga-ext")]
-            LiteralInstance::I64(_) => false,
+            Self::I64(_) => false,
             #[cfg(feature = "naga-ext")]
-            LiteralInstance::U64(_) => false,
+            Self::U64(_) => false,
             #[cfg(feature = "naga-ext")]
-            LiteralInstance::F64(n) => n.is_infinite(),
+            Self::F64(n) => n.is_infinite(),
         }
     }
     pub fn is_finite(&self) -> bool {
@@ -138,7 +158,10 @@ impl LiteralInstance {
 }
 
 impl Convert for LiteralInstance {
-    fn convert_to(&self, ty: &Type) -> Option<Self> {
+    fn convert_to(
+        &self,
+        ty: &Type,
+    ) -> Option<Self> {
         if ty == &self.ty() {
             return Some(*self);
         }
@@ -147,7 +170,7 @@ impl Convert for LiteralInstance {
         // I think they are incorrect. the to_xyz() functions do not perform rounding.
         // reference: <https://www.w3.org/TR/WGSL/#floating-point-conversion>
         // ... except that hex literals must be *exactly* representable in the target type.
-        match (self, ty) {
+        let n = match (self, ty) {
             (Self::AbstractInt(n), Type::AbstractFloat) => n.to_f64().map(Self::AbstractFloat),
             (Self::AbstractInt(n), Type::I32) => n.to_i32().map(Self::I32),
             (Self::AbstractInt(n), Type::U32) => n.to_u32().map(Self::U32),
@@ -156,13 +179,16 @@ impl Convert for LiteralInstance {
             (Self::AbstractFloat(n), Type::F32) => n.to_f32().map(Self::F32),
             (Self::AbstractFloat(n), Type::F16) => Some(Self::F16(f16::from_f64(*n))),
             _ => None,
-        }
-        .and_then(|n| n.is_finite().then_some(n))
+        }?;
+        n.is_finite().then_some(n)
     }
 }
 
 impl Convert for ArrayInstance {
-    fn convert_to(&self, ty: &Type) -> Option<Self> {
+    fn convert_to(
+        &self,
+        ty: &Type,
+    ) -> Option<Self> {
         if let Type::Array(c_ty, Some(n)) = ty {
             if *n == self.n() {
                 self.convert_inner_to(c_ty)
@@ -175,17 +201,23 @@ impl Convert for ArrayInstance {
             None
         }
     }
-    fn convert_inner_to(&self, ty: &Type) -> Option<Self> {
+    fn convert_inner_to(
+        &self,
+        ty: &Type,
+    ) -> Option<Self> {
         let components = self
             .iter()
             .map(|c| c.convert_to(ty))
             .collect::<Option<Vec<_>>>()?;
-        Some(ArrayInstance::new(components, self.runtime_sized))
+        Some(Self::new(components, self.runtime_sized))
     }
 }
 
 impl Convert for VecInstance {
-    fn convert_to(&self, ty: &Type) -> Option<Self> {
+    fn convert_to(
+        &self,
+        ty: &Type,
+    ) -> Option<Self> {
         if let Type::Vec(n, c_ty) = ty {
             if *n as usize == self.n() {
                 self.convert_inner_to(c_ty)
@@ -196,17 +228,23 @@ impl Convert for VecInstance {
             None
         }
     }
-    fn convert_inner_to(&self, ty: &Type) -> Option<Self> {
+    fn convert_inner_to(
+        &self,
+        ty: &Type,
+    ) -> Option<Self> {
         let components = self
             .iter()
             .map(|c| c.convert_to(ty))
             .collect::<Option<Vec<_>>>()?;
-        Some(VecInstance::new(components))
+        Some(Self::new(components))
     }
 }
 
 impl Convert for MatInstance {
-    fn convert_to(&self, ty: &Type) -> Option<Self> {
+    fn convert_to(
+        &self,
+        ty: &Type,
+    ) -> Option<Self> {
         if let Type::Mat(c, r, c_ty) = ty {
             if *c as usize == self.c() && *r as usize == self.r() {
                 self.convert_inner_to(c_ty)
@@ -217,17 +255,23 @@ impl Convert for MatInstance {
             None
         }
     }
-    fn convert_inner_to(&self, ty: &Type) -> Option<Self> {
+    fn convert_inner_to(
+        &self,
+        ty: &Type,
+    ) -> Option<Self> {
         let components = self
             .iter_cols()
             .map(|c| c.convert_inner_to(ty))
             .collect::<Option<Vec<_>>>()?;
-        Some(MatInstance::from_cols(components))
+        Some(Self::from_cols(components))
     }
 }
 
 impl Convert for StructInstance {
-    fn convert_to(&self, ty: &Type) -> Option<Self> {
+    fn convert_to(
+        &self,
+        ty: &Type,
+    ) -> Option<Self> {
         if &self.ty() == ty {
             Some(self.clone())
         } else if let Type::Struct(s2) = ty {
@@ -243,14 +287,14 @@ impl Convert for StructInstance {
                         .iter()
                         .map(|inst| inst.convert_inner_to(&Type::F32))
                         .collect::<Option<Vec<_>>>()?;
-                    Some(StructInstance::new((**s2).clone(), members))
+                    Some(Self::new((**s2).clone(), members))
                 } else if s2.name.ends_with("f16") {
                     let members = self
                         .members
                         .iter()
                         .map(|inst| inst.convert_inner_to(&Type::F16))
                         .collect::<Option<Vec<_>>>()?;
-                    Some(StructInstance::new((**s2).clone(), members))
+                    Some(Self::new((**s2).clone(), members))
                 } else {
                     None
                 }
@@ -264,7 +308,10 @@ impl Convert for StructInstance {
 }
 
 impl Convert for Instance {
-    fn convert_to(&self, ty: &Type) -> Option<Self> {
+    fn convert_to(
+        &self,
+        ty: &Type,
+    ) -> Option<Self> {
         if &self.ty() == ty {
             return Some(self.clone());
         }
@@ -275,13 +322,16 @@ impl Convert for Instance {
             Self::Vec(v) => v.convert_to(ty).map(Self::Vec),
             Self::Mat(m) => m.convert_to(ty).map(Self::Mat),
             Self::Ptr(_) => None,
-            Self::Ref(r) => r.read().ok().and_then(|r| r.convert_to(ty)), // this is the "load rule". Also performed by `eval_value`.
+            Self::Ref(r) => r.read().ok()?.convert_to(ty), // this is the "load rule". Also performed by `eval_value`.
             Self::Atomic(_) => None,
             Self::Opaque(_) => None,
         }
     }
 
-    fn convert_inner_to(&self, ty: &Type) -> Option<Self> {
+    fn convert_inner_to(
+        &self,
+        ty: &Type,
+    ) -> Option<Self> {
         match self {
             Self::Literal(l) => l.convert_inner_to(ty).map(Self::Literal),
             Self::Struct(_) => None,
@@ -289,7 +339,7 @@ impl Convert for Instance {
             Self::Vec(v) => v.convert_inner_to(ty).map(Self::Vec),
             Self::Mat(m) => m.convert_inner_to(ty).map(Self::Mat),
             Self::Ptr(_) => None,
-            Self::Ref(r) => r.read().ok().and_then(|r| r.convert_inner_to(ty)), // this is the "load rule". Also performed by `eval_value`.
+            Self::Ref(r) => r.read().ok()?.convert_inner_to(ty), // this is the "load rule". Also performed by `eval_value`.
             Self::Atomic(_) => None,
             Self::Opaque(_) => None,
         }
@@ -297,13 +347,16 @@ impl Convert for Instance {
 }
 
 /// Implements the [conversion rank algorithm](https://www.w3.org/TR/WGSL/#conversion-rank)
-pub fn conversion_rank(ty1: &Type, ty2: &Type) -> Option<u32> {
+pub fn conversion_rank(
+    ty1: &Type,
+    ty2: &Type,
+) -> Option<u32> {
     // reference: <https://www.w3.org/TR/WGSL/#conversion-rank>
     match (ty1, ty2) {
         (_, _) if ty1 == ty2 => Some(0),
         (Type::Ref(_, ty1, AccessMode::Read | AccessMode::ReadWrite), ty2) if &**ty1 == ty2 => {
             Some(0)
-        }
+        },
         (Type::AbstractInt, Type::AbstractFloat) => Some(5),
         (Type::AbstractInt, Type::I32) => Some(3),
         (Type::AbstractInt, Type::U32) => Some(4),
@@ -324,19 +377,22 @@ pub fn conversion_rank(ty1: &Type, ty2: &Type) -> Option<u32> {
             } else {
                 None
             }
-        }
+        },
         (Type::Array(ty1, n1), Type::Array(ty2, n2)) if n1 == n2 => conversion_rank(ty1, ty2),
         (Type::Vec(n1, ty1), Type::Vec(n2, ty2)) if n1 == n2 => conversion_rank(ty1, ty2),
         (Type::Mat(c1, r1, ty1), Type::Mat(c2, r2, ty2)) if c1 == c2 && r1 == r2 => {
             conversion_rank(ty1, ty2)
-        }
+        },
         _ => None,
     }
 }
 
 /// Performs overload resolution when two instances of T are involved (which is the most common).
 /// it just makes sure that the two instance types are the same. This is sufficient in most cases.
-pub fn convert<T: Convert + Ty + Clone>(i1: &T, i2: &T) -> Option<(T, T)> {
+pub fn convert<T: Convert + Ty + Clone>(
+    i1: &T,
+    i2: &T,
+) -> Option<(T, T)> {
     let (ty1, ty2) = (i1.ty(), i2.ty());
     let ty = convert_ty(&ty1, &ty2)?;
     let i1 = i1.convert_to(ty)?;
@@ -364,7 +420,10 @@ pub fn convert_all<'a, T: Convert + Ty + Clone + 'a>(insts: &[T]) -> Option<Vec<
 }
 
 /// See [`convert`]
-pub fn convert_all_to<'a, T: Convert + Ty + Clone + 'a>(insts: &[T], ty: &Type) -> Option<Vec<T>> {
+pub fn convert_all_to<'a, T: Convert + Ty + Clone + 'a>(
+    insts: &[T],
+    ty: &Type,
+) -> Option<Vec<T>> {
     insts
         .iter()
         .map(|inst| inst.convert_to(ty))
@@ -384,7 +443,10 @@ pub fn convert_all_inner_to<'a, T: Convert + Ty + Clone + 'a>(
 
 /// Performs overload resolution when two instances of T are involved (which is the most common).
 /// it just makes sure that the two types are the same. This is sufficient in most cases.
-pub fn convert_ty<'a>(ty1: &'a Type, ty2: &'a Type) -> Option<&'a Type> {
+pub fn convert_ty<'a>(
+    ty1: &'a Type,
+    ty2: &'a Type,
+) -> Option<&'a Type> {
     conversion_rank(ty1, ty2)
         .map(|_rank| ty2)
         .or_else(|| conversion_rank(ty2, ty1).map(|_rank| ty1))
