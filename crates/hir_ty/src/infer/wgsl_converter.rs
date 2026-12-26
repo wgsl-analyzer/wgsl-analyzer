@@ -39,12 +39,9 @@ impl<'db> WgslTypeConverter<'db> {
     pub fn to_maybe_vec_template(
         &mut self,
         template_parameters: Option<TemplateParameters>,
-    ) -> Result<Option<Vec<wgsl_types::tplt::TpltParam>>, ()> {
-        match self.to_wgsl_template_parameters(template_parameters) {
-            Ok(items) if items.is_empty() => Ok(None),
-            Ok(items) => Ok(Some(items)),
-            Err(()) => Err(()),
-        }
+    ) -> Option<Vec<wgsl_types::tplt::TpltParam>> {
+        let items = self.to_wgsl_template_parameters(template_parameters);
+        if items.is_empty() { None } else { Some(items) }
     }
 
     #[expect(
@@ -211,7 +208,6 @@ impl<'db> WgslTypeConverter<'db> {
         }
     }
 
-    /// Returns `None` if it is an error type.
     pub fn template_parameter_to_wgsl_types(
         &mut self,
         param: TypeOrValue,
@@ -565,16 +561,16 @@ impl<'db> WgslTypeConverter<'db> {
     pub fn to_wgsl_template_parameters(
         &mut self,
         template_parameters: Option<TemplateParameters>,
-    ) -> Result<Vec<wgsl_types::tplt::TpltParam>, ()> {
+    ) -> Vec<wgsl_types::tplt::TpltParam> {
         let Some(mut template_parameters) = template_parameters else {
-            return Ok(vec![]);
+            return Vec::new();
         };
-        let mut template_args = vec![];
+        let mut template_args = Vec::new();
         while let Some((template_parameter, _)) = template_parameters.take_next() {
             let template_parameter = self.template_parameter_to_wgsl_types(template_parameter);
             template_args.push(template_parameter);
         }
-        Ok(template_args)
+        template_args
     }
 }
 

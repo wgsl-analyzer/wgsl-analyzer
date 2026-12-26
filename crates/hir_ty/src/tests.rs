@@ -37,7 +37,7 @@ use crate::{
     db::HirDatabase as _,
     diagnostics::{InferenceDiagnostic, InferenceDiagnosticKind},
     infer::{InferenceResult, TypeExpectation, TypeOrValueExpectation},
-    lower::{LoweredKind, TypeContainer, TypeLoweringError},
+    lower::LoweredKind,
     test_db::TestDatabase,
     ty::{
         Type,
@@ -259,9 +259,7 @@ impl<'db> InferPrinter<'db> {
                     path,
                 );
             },
-            InferenceDiagnosticKind::InvalidType { error } => {
-                self.print_invalid_type(source_map, buffer, error);
-            },
+
             InferenceDiagnosticKind::NoConstructor {
                 expression,
                 parameters,
@@ -475,31 +473,6 @@ impl<'db> InferPrinter<'db> {
             buffer,
             "{range:?} '{}': missing template argument",
             ellipsize(text, 15),
-        )
-        .unwrap();
-    }
-
-    fn print_invalid_type(
-        &self,
-        source_map: &ExpressionSourceMap,
-        buffer: &mut String,
-        error: &TypeLoweringError,
-    ) {
-        let Some((range, text)) = (match error.container {
-            TypeContainer::Expression(expression) => {
-                self.get_expression_range_text(source_map, expression)
-            },
-            TypeContainer::TypeSpecifier(type_specifier) => {
-                self.get_type_range_text(source_map, type_specifier)
-            },
-        }) else {
-            return;
-        };
-        writeln!(
-            buffer,
-            "{range:?} '{}': {}",
-            ellipsize(text, 15),
-            error.kind.display(self.db),
         )
         .unwrap();
     }

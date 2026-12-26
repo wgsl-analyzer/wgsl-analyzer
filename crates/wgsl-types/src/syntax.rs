@@ -190,10 +190,10 @@ impl Display for EnumerantKind {
         f: &mut std::fmt::Formatter<'_>,
     ) -> std::fmt::Result {
         match self {
-            EnumerantKind::AccessMode => write!(f, "access mode"),
-            EnumerantKind::AddressSpace => write!(f, "address space"),
-            EnumerantKind::TexelFormat => write!(f, "texel format"),
-            EnumerantKind::AccelerationStructureTag => write!(f, "acceleration structure tag"),
+            Self::AccessMode => write!(f, "access mode"),
+            Self::AddressSpace => write!(f, "address space"),
+            Self::TexelFormat => write!(f, "texel format"),
+            Self::AccelerationStructureTag => write!(f, "acceleration structure tag"),
         }
     }
 }

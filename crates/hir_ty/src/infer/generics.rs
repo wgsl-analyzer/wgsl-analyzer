@@ -12,7 +12,7 @@ pub enum TypeOrValue {
     Enumerant(Enumerant),
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TemplateParameters {
     inner: VecDeque<(TypeOrValue, ExpressionId)>,
     length: usize,

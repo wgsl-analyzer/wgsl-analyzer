@@ -1,21 +1,20 @@
-use std::{range::RangeInclusive, str::FromStr};
+use std::{range::RangeInclusive, str::FromStr as _};
 
 use base_db::Intern as _;
 use either::Either;
-use hir_def::{item_tree::Name, resolver::ResolutionDiagnostic};
+use hir_def::{expression::ExpressionOrType, item_tree::Name, resolver::ResolutionDiagnostic};
 use syntax::EnableExtension;
 use wgsl_types::{
     Instance,
     inst::LiteralInstance,
-    syntax::{AccessMode, AddressSpace, Enumerant, SampledType, TexelFormat},
+    syntax::{AccessMode, AddressSpace, Enumerant, EnumerantKind, SampledType, TexelFormat},
     tplt::AccelerationStructureTags,
 };
 
 use crate::{
     diagnostics::InferenceDiagnosticKind,
     infer::{
-        EnumerantKind, ExpressionOrType, InferenceResult, TypeExpectation, TypeOrValueExpectation,
-        ValueExpectation,
+        InferenceResult, TypeExpectation, TypeOrValueExpectation, ValueExpectation,
         generics::{TemplateParameters, TypeOrValue},
         infer_expression::{ExpressionInferenceContext, Lowered},
     },
@@ -26,7 +25,7 @@ use crate::{
     },
 };
 
-impl<'db> ExpressionInferenceContext<'db> {
+impl ExpressionInferenceContext<'_> {
     #[expect(
         clippy::too_many_lines,
         reason = "it is just a big match and each arm is not complex at all"

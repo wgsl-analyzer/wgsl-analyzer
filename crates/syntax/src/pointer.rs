@@ -157,6 +157,7 @@ impl<Node: AstNode> AstPointer<Node> {
         })
     }
 
+    #[must_use]
     pub fn wrap_left<Right>(self) -> AstPointer<either::Either<Node, Right>>
     where
         either::Either<Node, Right>: AstNode,
@@ -167,6 +168,7 @@ impl<Node: AstNode> AstPointer<Node> {
         }
     }
 
+    #[must_use]
     pub fn wrap_right<Left>(self) -> AstPointer<either::Either<Left, Node>>
     where
         either::Either<Left, Node>: AstNode,

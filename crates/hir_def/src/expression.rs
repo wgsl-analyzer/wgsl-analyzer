@@ -39,22 +39,18 @@ pub enum Expression {
     IdentExpression(IdentExpression),
 }
 
+// IdentExpression
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IdentExpressionOrType {
+    Ident(ExpressionId),
+    Type(TypeSpecifierId),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExpressionOrType {
     Expression(ExpressionId),
     Type(TypeSpecifierId),
-}
-
-impl From<ExpressionId> for ExpressionOrType {
-    fn from(expression: ExpressionId) -> Self {
-        ExpressionOrType::Expression(expression)
-    }
-}
-
-impl From<TypeSpecifierId> for ExpressionOrType {
-    fn from(r#type: TypeSpecifierId) -> Self {
-        ExpressionOrType::Type(r#type)
-    }
 }
 
 pub type StatementId = Idx<Statement>;

@@ -8,7 +8,7 @@ use syntax::EnableExtension;
 
 use crate::{
     infer::{TypeExpectation, TypeOrValueExpectation},
-    lower::{LoweredKind, TypeLoweringError},
+    lower::LoweredKind,
     ty::Type,
 };
 
@@ -74,9 +74,6 @@ pub enum InferenceDiagnosticKind {
         expression: ExpressionId,
         name: Name,
         parameters: Vec<Type>,
-    },
-    InvalidType {
-        error: TypeLoweringError,
     },
     CyclicType {
         name: Name,

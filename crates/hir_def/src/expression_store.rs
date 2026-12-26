@@ -316,8 +316,8 @@ impl ExpressionSourceMap {
             ExpressionOrType::Expression(expression) => self
                 .expression_to_source(expression)
                 .map(|value| value.clone().wrap_left()),
-            ExpressionOrType::Type(ty) => self
-                .type_specifier_to_source(ty)
+            ExpressionOrType::Type(r#type) => self
+                .type_specifier_to_source(r#type)
                 .map(|value| value.clone().wrap_right()),
         }
     }

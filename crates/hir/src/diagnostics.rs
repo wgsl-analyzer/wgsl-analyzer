@@ -10,12 +10,8 @@ use hir_def::{
     name_resolution::{DefDiagnostic, DefDiagnosticKind},
 };
 use hir_ty::{
-    db::HirDatabase,
-    diagnostics::InferenceDiagnosticKind,
-    infer::TypeExpectation,
-    lower::{LoweredKind, TypeContainer, TypeLoweringError, TypeLoweringErrorKind},
-    ty::Type,
-    validate::AddressSpaceError,
+    db::HirDatabase, diagnostics::InferenceDiagnosticKind, infer::TypeExpectation,
+    lower::LoweredKind, ty::Type, validate::AddressSpaceError,
 };
 use syntax::{EnableExtension, ast, pointer::AstPointer};
 
@@ -101,14 +97,6 @@ pub enum AnyDiagnostic {
     InvalidAddressSpace {
         variable: InFile<AstPointer<ast::VariableDeclaration>>,
         error: AddressSpaceError,
-    },
-    InvalidTypeSpecifier {
-        type_specifier: InFile<AstPointer<ast::TypeSpecifier>>,
-        error: TypeLoweringErrorKind,
-    },
-    InvalidIdentExpression {
-        expression: InFile<AstPointer<ast::Expression>>,
-        error: TypeLoweringErrorKind,
     },
     PrecedenceParensRequired {
         expression: InFile<AstPointer<ast::Expression>>,
@@ -221,7 +209,6 @@ impl AnyDiagnostic {
             | Self::UnexpectedTemplateArgument { expression }
             | Self::TemplateMismatch { expression, expected:_, actual:_ }
             | Self::WgslError { expression, message: _ }
-            | Self::InvalidIdentExpression { expression, error: _ }
             | Self::UnexpectedReturnValue { expression, actual: _ }
             | Self::InvalidAddressOf { expression }
             | Self::UnexpectedRuntimeInitializer { expression } => {
@@ -242,10 +229,6 @@ impl AnyDiagnostic {
             Self::MissingAddressSpace { variable }
             | Self::InvalidAddressSpace { variable, error: _ } => {
                 variable.file_id
-            },
-
-            Self::InvalidTypeSpecifier { type_specifier, error: _ } => {
-                type_specifier.file_id
             },
 
             Self::NagaValidationError { file_id, range: _, message: _, related: _  }
@@ -399,29 +382,6 @@ pub(crate) fn to_any_diagnostic(
                 name: name.clone(),
                 parameters: parameters.clone(),
             }
-        },
-        InferenceDiagnosticKind::InvalidType {
-            error: TypeLoweringError { container, kind },
-        } => match container {
-            TypeContainer::Expression(expression) => {
-                let pointer = source_map.expression_to_source(*expression).ok()?.clone();
-                let source = InFile::new(file_id, pointer);
-                AnyDiagnostic::InvalidIdentExpression {
-                    expression: source,
-                    error: kind.clone(),
-                }
-            },
-            TypeContainer::TypeSpecifier(type_specifier) => {
-                let pointer = source_map
-                    .type_specifier_to_source(*type_specifier)
-                    .ok()?
-                    .clone();
-                let source = InFile::new(file_id, pointer);
-                AnyDiagnostic::InvalidTypeSpecifier {
-                    type_specifier: source,
-                    error: kind.clone(),
-                }
-            },
         },
         InferenceDiagnosticKind::CyclicType { name, range } => AnyDiagnostic::CyclicType {
             file_id,

@@ -4,7 +4,7 @@ use base_db::{EditionedFileId, Intern as _, Lookup as _};
 use hir_def::{
     body::BindingId,
     db::{DefinitionWithBodyId, GlobalConstantId, GlobalVariableId, OverrideId, StructId},
-    expression::{BinaryOperation, Expression, ExpressionId, UnaryOperator},
+    expression::{BinaryOperation, Expression, ExpressionId, ExpressionOrType, UnaryOperator},
     expression_store::{ExpressionStore, path::Path},
     item_tree::Name,
     resolver::{ResolveKind, Resolver},
@@ -24,13 +24,11 @@ use crate::{
     diagnostics::InferenceDiagnosticKind,
     function::ResolvedFunctionId,
     infer::{
-        ExpressionOrType, InferenceResult, TypeExpectation, generics::TemplateParameters,
-        wgsl_converter::WgslTypeConverter,
+        InferenceResult, TypeExpectation,
+        generics::TemplateParameters,
+        wgsl_converter::{WgslTypeConverter, to_wgsl_binary_operator, to_wgsl_unary_operator},
     },
-    lower::{
-        ConstructibleTypeGenerator, DefaultTypes, LoweredKind, ResolvedCall,
-        to_wgsl_binary_operator, to_wgsl_unary_operator,
-    },
+    lower::{ConstructibleTypeGenerator, DefaultTypes, LoweredKind, ResolvedCall},
     ty::{
         ArraySize, ArrayType, BuiltinStruct, IndexList, MatrixType, ParseIndexListError, Pointer,
         Reference, ScalarType, SwizzleView, Type, TypeKind, VecIndex, VectorType,
@@ -42,7 +40,7 @@ use crate::{
 pub struct ExpressionInferenceContext<'db> {
     pub(crate) db: &'db dyn HirDatabase,
     pub(crate) extensions: &'db ExtensionsConfig,
-    pub(crate) store: ExpressionStore,
+    pub(crate) store: &'db ExpressionStore,
 
     // TODO: Hmmm
     pub(crate) types: DefaultTypes,
@@ -52,7 +50,7 @@ impl<'db> ExpressionInferenceContext<'db> {
     pub fn new(
         db: &'db dyn HirDatabase,
         file_id: EditionedFileId,
-        store: ExpressionStore,
+        store: &'db ExpressionStore,
     ) -> Self {
         let types = DefaultTypes::new(db);
         let extensions = file_id.extensions(db);
@@ -65,7 +63,7 @@ impl<'db> ExpressionInferenceContext<'db> {
     }
 
     #[expect(clippy::too_many_lines, reason = "match with many small cases")]
-    fn infer_expression(
+    pub(crate) fn infer_expression(
         &self,
         expression: ExpressionId,
         resolver: &Resolver<'_>,
@@ -258,6 +256,27 @@ impl<'db> ExpressionInferenceContext<'db> {
         r#type
     }
 
+    pub(crate) fn infer_expression_expect(
+        &self,
+        expression: ExpressionId,
+        resolver: &Resolver<'_>,
+        expected: TypeExpectation,
+        result: &mut InferenceResult,
+    ) -> Type {
+        let r#type = self.infer_expression(expression, resolver, result);
+        if expected.matches(self.db, r#type).is_err() {
+            result.push_diagnostic(
+                self.store.store_source,
+                InferenceDiagnosticKind::TypeMismatch {
+                    expression,
+                    actual: r#type,
+                    expected,
+                },
+            );
+        }
+        r#type
+    }
+
     fn infer_field_expression(
         &self,
         expression: ExpressionId,
@@ -408,7 +427,7 @@ impl<'db> ExpressionInferenceContext<'db> {
         }
     }
 
-    fn infer_binary_op(
+    pub(crate) fn infer_binary_op(
         &self,
         expression: ExpressionId,
         left_side: ExpressionId,
@@ -758,9 +777,7 @@ impl<'db> ExpressionInferenceContext<'db> {
     ) -> Type {
         let mut converter = WgslTypeConverter::new(self.db);
         let wgsl_arguments = converter.to_wt_vec(argument_types);
-        let Ok(template) = converter.to_maybe_vec_template(template_parameters) else {
-            return self.error_type();
-        };
+        let template = converter.to_maybe_vec_template(template_parameters);
         let return_type = wgsl_types::builtin::type_builtin_fn(
             name.as_str(),
             template.as_deref(),
@@ -1337,12 +1354,13 @@ impl<'db> ExpressionInferenceContext<'db> {
         .intern(self.db)
     }
 
-    pub(crate) fn error_type(&self) -> Type {
+    #[must_use]
+    pub(crate) const fn error_type(&self) -> Type {
         self.types.error
     }
 }
 
-impl<'db> ExpressionInferenceContext<'db> {
+impl ExpressionInferenceContext<'_> {
     pub fn lower_expression_or_type(
         &self,
         expression: ExpressionOrType,

@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 
 use base_db::Intern as _;
 use hir_def::{
-    expression::{BinaryOperation, Expression, ExpressionId, UnaryOperator},
+    expression::{BinaryOperation, Expression, ExpressionId, ExpressionOrType, UnaryOperator},
     resolver::Resolver,
 };
 use wgsl_types::inst::Instance;
@@ -10,14 +10,14 @@ use wgsl_types::inst::Instance;
 use crate::{
     diagnostics::InferenceDiagnosticKind,
     infer::{
-        ExpressionOrType, InferenceResult,
+        InferenceResult,
         generics::{TemplateParameters, TypeOrValue},
         infer_expression::{ExpressionInferenceContext, Lowered},
     },
     ty::TypeKind,
 };
 
-impl<'db> ExpressionInferenceContext<'db> {
+impl ExpressionInferenceContext<'_> {
     /// Used for template checking.
     /// There, many expressions are guaranteed to evaluate to a type, or a scalar.
     /// For example, `array<f32, 3 + 5>`.
@@ -67,7 +67,6 @@ impl<'db> ExpressionInferenceContext<'db> {
     }
 
     #[expect(
-        clippy::needless_pass_by_ref_mut,
         clippy::unused_self,
         clippy::missing_const_for_fn,
         reason = "TODO, see below"
@@ -116,7 +115,7 @@ impl<'db> ExpressionInferenceContext<'db> {
                             message: error.to_string(),
                         },
                     );
-                    return Instance::Unknown;
+                    Instance::Unknown
                 },
             }
         } else {
@@ -131,7 +130,7 @@ impl<'db> ExpressionInferenceContext<'db> {
                                 message: error.to_string(),
                             },
                         );
-                        return Instance::Unknown;
+                        Instance::Unknown
                     },
                 },
                 Err(error) => {
@@ -142,7 +141,7 @@ impl<'db> ExpressionInferenceContext<'db> {
                             message: error.to_string(),
                         },
                     );
-                    return Instance::Unknown;
+                    Instance::Unknown
                 },
             }
         }
