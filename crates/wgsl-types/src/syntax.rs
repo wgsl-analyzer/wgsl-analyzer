@@ -5,8 +5,6 @@ use std::{fmt::Display, str::FromStr};
 
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-#[cfg(feature = "tokrepr")]
-use tokrepr::TokRepr;
 
 // ------------
 // ENUMERATIONS
@@ -16,7 +14,6 @@ use tokrepr::TokRepr;
 /// Address space enumeration.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#address-spaces>
-#[cfg_attr(feature = "tokrepr", derive(TokRepr))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum AddressSpace {
@@ -60,7 +57,6 @@ impl AddressSpace {
 /// Memory access mode enumeration.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#access-mode>
-#[cfg_attr(feature = "tokrepr", derive(TokRepr))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum AccessMode {
@@ -74,7 +70,6 @@ pub enum AccessMode {
 /// Texel format enumeration.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#texel-format>
-#[cfg_attr(feature = "tokrepr", derive(TokRepr))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TexelFormat {
@@ -147,7 +142,6 @@ pub enum TexelFormat {
 
 /// Acceleration structure flags (naga extension)
 #[cfg(feature = "naga-ext")]
-#[cfg_attr(feature = "tokrepr", derive(TokRepr))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum AccelerationStructureTag {
@@ -192,7 +186,6 @@ impl FromStr for Enumerant {
 /// Context-dependent tokens.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#builtin-value-names>
-#[cfg_attr(feature = "tokrepr", derive(TokRepr))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BuiltinValue {
@@ -297,7 +290,6 @@ pub enum BuiltinValue {
 /// Context-dependent tokens.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#diagnostic-severity-control-names>
-#[cfg_attr(feature = "tokrepr", derive(TokRepr))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DiagnosticSeverity {
@@ -312,7 +304,6 @@ pub enum DiagnosticSeverity {
 /// Context-dependent tokens.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#interpolation-type-names>
-#[cfg_attr(feature = "tokrepr", derive(TokRepr))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InterpolationType {
@@ -326,7 +317,6 @@ pub enum InterpolationType {
 /// Context-dependent tokens.
 ///
 /// Reference: <https://www.w3.org/TR/WGSL/#interpolation-sampling-names>
-#[cfg_attr(feature = "tokrepr", derive(TokRepr))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InterpolationSampling {
@@ -339,7 +329,6 @@ pub enum InterpolationSampling {
 
 /// Naga extension: Conservative Depth.
 #[cfg(feature = "naga-ext")]
-#[cfg_attr(feature = "tokrepr", derive(TokRepr))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConservativeDepth {
@@ -353,7 +342,6 @@ pub enum ConservativeDepth {
 // -----------------------
 // reference: <https://www.w3.org/TR/WGSL/#context-dependent-names>
 
-#[cfg_attr(feature = "tokrepr", derive(TokRepr))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UnaryOperator {
@@ -369,7 +357,6 @@ pub enum UnaryOperator {
     Indirection,
 }
 
-#[cfg_attr(feature = "tokrepr", derive(TokRepr))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BinaryOperator {
@@ -413,7 +400,6 @@ pub enum BinaryOperator {
     ShiftRight,
 }
 
-#[cfg_attr(feature = "tokrepr", derive(TokRepr))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AssignmentOperator {
@@ -456,7 +442,6 @@ impl AccessMode {
     }
 }
 
-#[cfg_attr(feature = "tokrepr", derive(TokRepr))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SampledType {
@@ -902,7 +887,10 @@ impl FromStr for SampledType {
 // -------------
 
 impl Display for AddressSpace {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(
+        &self,
+        f: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
         match self {
             Self::Function => write!(f, "function"),
             Self::Private => write!(f, "private"),
@@ -922,7 +910,10 @@ impl Display for AddressSpace {
 }
 
 impl Display for AccessMode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(
+        &self,
+        f: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
         match self {
             Self::Read => write!(f, "read"),
             Self::Write => write!(f, "write"),
@@ -934,7 +925,10 @@ impl Display for AccessMode {
 }
 
 impl Display for TexelFormat {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(
+        &self,
+        f: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
         match self {
             TexelFormat::Rgba8Unorm => write!(f, "rgba8unorm"),
             TexelFormat::Rgba8Snorm => write!(f, "rgba8snorm"),
@@ -1007,7 +1001,10 @@ impl Display for TexelFormat {
 
 #[cfg(feature = "naga-ext")]
 impl Display for AccelerationStructureTag {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(
+        &self,
+        f: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
         match self {
             Self::VertexReturn => write!(f, "vertex_return"),
         }
@@ -1015,7 +1012,10 @@ impl Display for AccelerationStructureTag {
 }
 
 impl Display for BuiltinValue {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(
+        &self,
+        f: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
         match self {
             Self::VertexIndex => write!(f, "vertex_index"),
             Self::InstanceIndex => write!(f, "instance_index"),
@@ -1099,7 +1099,10 @@ impl Display for BuiltinValue {
 }
 
 impl Display for InterpolationType {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(
+        &self,
+        f: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
         match self {
             InterpolationType::Perspective => write!(f, "perspective"),
             InterpolationType::Linear => write!(f, "linear"),
@@ -1109,7 +1112,10 @@ impl Display for InterpolationType {
 }
 
 impl Display for InterpolationSampling {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(
+        &self,
+        f: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
         match self {
             Self::Center => write!(f, "center"),
             Self::Centroid => write!(f, "centroid"),
@@ -1121,7 +1127,10 @@ impl Display for InterpolationSampling {
 }
 
 impl Display for UnaryOperator {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(
+        &self,
+        f: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
         match self {
             UnaryOperator::LogicalNegation => write!(f, "!"),
             UnaryOperator::Negation => write!(f, "-"),
@@ -1133,7 +1142,10 @@ impl Display for UnaryOperator {
 }
 
 impl Display for BinaryOperator {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(
+        &self,
+        f: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
         match self {
             BinaryOperator::ShortCircuitOr => write!(f, "||"),
             BinaryOperator::ShortCircuitAnd => write!(f, "&&"),
@@ -1158,7 +1170,10 @@ impl Display for BinaryOperator {
 }
 
 impl Display for AssignmentOperator {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(
+        &self,
+        f: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
         match self {
             AssignmentOperator::Equal => write!(f, "="),
             AssignmentOperator::PlusEqual => write!(f, "+="),
@@ -1177,7 +1192,10 @@ impl Display for AssignmentOperator {
 
 #[cfg(feature = "naga-ext")]
 impl Display for ConservativeDepth {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(
+        &self,
+        f: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
         match self {
             Self::GreaterEqual => write!(f, "greater_equal"),
             Self::LessEqual => write!(f, "less_equal"),
@@ -1187,7 +1205,10 @@ impl Display for ConservativeDepth {
 }
 
 impl Display for DiagnosticSeverity {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(
+        &self,
+        f: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
         match self {
             Self::Error => write!(f, "error"),
             Self::Warning => write!(f, "warning"),
@@ -1198,7 +1219,10 @@ impl Display for DiagnosticSeverity {
 }
 
 impl Display for SampledType {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(
+        &self,
+        f: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
         match self {
             SampledType::I32 => write!(f, "i32"),
             SampledType::U32 => write!(f, "u32"),
