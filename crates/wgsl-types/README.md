@@ -1,4 +1,4 @@
-# wgsl-types
+# `wgsl-types`
 
 Implementation of type-checking and constant evaluation of WGSL types.
 
