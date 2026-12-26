@@ -2229,6 +2229,7 @@ dependencies = [
  "half",
  "itertools 0.15.0",
  "num-traits",
+ "serde",
 ]
 
 [[package]]

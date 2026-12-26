@@ -10,11 +10,13 @@ license.workspace = true
 [features]
 default = ["naga-ext"]
 naga-ext = []
+serde = ["dep:serde"]
 
 [dependencies]
 half = { version = "2.7.1", features = ["num-traits"] }
 itertools.workspace = true
 num-traits = "0.2.19"
+serde = { workspace = true, optional = true }
 
 [lints]
 workspace = true
