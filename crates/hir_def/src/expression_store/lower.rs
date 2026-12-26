@@ -5,10 +5,11 @@ use syntax::{
     pointer::AstPointer,
 };
 use triomphe::Arc;
+use wgsl_types::inst::LiteralInstance;
 
 use crate::{
     InFile,
-    expression::{Expression, ExpressionId, Literal},
+    expression::{Expression, ExpressionId},
     expression_store::{
         ExpressionSourceMap, ExpressionStoreBuilder, ExpressionStoreDiagnostic,
         ExpressionStoreSource, SyntheticSyntax, literal, path::Path,
@@ -161,19 +162,14 @@ impl ExprCollector<'_> {
     pub fn collect_literal(
         &mut self,
         literal_node: ast::Literal,
-    ) -> Literal {
+    ) -> LiteralInstance {
         let (literal, error) = match literal_node.kind() {
             ast::LiteralToken::IntLiteral(literal) => literal::parse_int(literal.text()),
             ast::LiteralToken::HexIntLiteral(literal) => literal::parse_hex_int(literal.text()),
             ast::LiteralToken::FloatLiteral(literal) => literal::parse_float(literal.text()),
             ast::LiteralToken::HexFloatLiteral(literal) => literal::parse_hex_float(literal.text()),
-            ast::LiteralToken::True(_) => {
-                (Literal(wgsl_types::inst::LiteralInstance::Bool(true)), None)
-            },
-            ast::LiteralToken::False(_) => (
-                Literal(wgsl_types::inst::LiteralInstance::Bool(false)),
-                None,
-            ),
+            ast::LiteralToken::True(_) => (LiteralInstance::Bool(true), None),
+            ast::LiteralToken::False(_) => (LiteralInstance::Bool(false), None),
         };
         if let Some(error) = error {
             self.push_diagnostic(ExpressionStoreDiagnostic::from_parse_literal_error(
@@ -182,8 +178,8 @@ impl ExprCollector<'_> {
             ));
         }
 
-        match literal.0 {
-            wgsl_types::inst::LiteralInstance::F16(f16) => {
+        match literal {
+            LiteralInstance::F16(f16) => {
                 if !self.extensions.f16 {
                     self.push_diagnostic(ExpressionStoreDiagnostic::MissingF16Extension {
                         node: InFile::new(
@@ -193,8 +189,7 @@ impl ExprCollector<'_> {
                     });
                 }
             },
-            wgsl_types::inst::LiteralInstance::I64(_)
-            | wgsl_types::inst::LiteralInstance::U64(_) => {
+            LiteralInstance::I64(_) | LiteralInstance::U64(_) => {
                 if !self.extensions.wgpu_int64 {
                     self.push_diagnostic(ExpressionStoreDiagnostic::MissingInt64Extension {
                         node: InFile::new(
@@ -204,7 +199,7 @@ impl ExprCollector<'_> {
                     });
                 }
             },
-            wgsl_types::inst::LiteralInstance::F64(_) => {
+            LiteralInstance::F64(_) => {
                 if !self.extensions.wgpu_f64 {
                     self.push_diagnostic(ExpressionStoreDiagnostic::MissingF64Extension {
                         node: InFile::new(
@@ -214,12 +209,12 @@ impl ExprCollector<'_> {
                     });
                 }
             },
-            wgsl_types::inst::LiteralInstance::Bool(_)
-            | wgsl_types::inst::LiteralInstance::AbstractInt(_)
-            | wgsl_types::inst::LiteralInstance::AbstractFloat(_)
-            | wgsl_types::inst::LiteralInstance::I32(_)
-            | wgsl_types::inst::LiteralInstance::U32(_)
-            | wgsl_types::inst::LiteralInstance::F32(_) => (),
+            LiteralInstance::Bool(_)
+            | LiteralInstance::AbstractInt(_)
+            | LiteralInstance::AbstractFloat(_)
+            | LiteralInstance::I32(_)
+            | LiteralInstance::U32(_)
+            | LiteralInstance::F32(_) => (),
         }
 
         literal

@@ -2224,13 +2224,12 @@ dependencies = [
 
 [[package]]
 name = "wgsl-types"
-version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e119dd12e57d937397535201959ddddb5dbf26505402db5ef305ebb1ca9a7e5f"
+version = "0.0.0"
 dependencies = [
  "half",
  "itertools 0.15.0",
  "num-traits",
+ "serde",
 ]
 
 [[package]]

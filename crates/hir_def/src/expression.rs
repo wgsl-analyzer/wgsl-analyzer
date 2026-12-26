@@ -11,45 +11,6 @@ use crate::{
 
 pub type ExpressionId = Idx<Expression>;
 
-/// Wrapper until `wgsl_types` releases a new version with <https://github.com/webgpu-tools/wesl-rs/pull/365>.
-#[derive(Debug, Clone)]
-pub struct Literal(pub LiteralInstance);
-
-#[expect(
-    clippy::min_ident_chars,
-    reason = "this is temporary code that is due to be removed"
-)]
-#[expect(clippy::match_same_arms, reason = "code clarity")]
-impl PartialEq for Literal {
-    fn eq(
-        &self,
-        other: &Self,
-    ) -> bool {
-        match (&self.0, &other.0) {
-            (LiteralInstance::Bool(a), LiteralInstance::Bool(b)) => a == b,
-            (LiteralInstance::AbstractInt(a), LiteralInstance::AbstractInt(b)) => a == b,
-            (LiteralInstance::AbstractFloat(a), LiteralInstance::AbstractFloat(b)) => {
-                f64::total_cmp(a, b) == std::cmp::Ordering::Equal
-            },
-            (LiteralInstance::I32(a), LiteralInstance::I32(b)) => a == b,
-            (LiteralInstance::U32(a), LiteralInstance::U32(b)) => a == b,
-            (LiteralInstance::F32(a), LiteralInstance::F32(b)) => {
-                f32::total_cmp(a, b) == std::cmp::Ordering::Equal
-            },
-            (LiteralInstance::F16(a), LiteralInstance::F16(b)) => {
-                wgsl_types::f16::total_cmp(a, b) == std::cmp::Ordering::Equal
-            },
-            (LiteralInstance::I64(a), LiteralInstance::I64(b)) => a == b,
-            (LiteralInstance::U64(a), LiteralInstance::U64(b)) => a == b,
-            (LiteralInstance::F64(a), LiteralInstance::F64(b)) => {
-                f64::total_cmp(a, b) == std::cmp::Ordering::Equal
-            },
-            _ => false,
-        }
-    }
-}
-impl Eq for Literal {}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Expression {
     Missing,
@@ -74,7 +35,7 @@ pub enum Expression {
         left_side: ExpressionId,
         index: ExpressionId,
     },
-    Literal(Literal),
+    Literal(LiteralInstance),
     IdentExpression(IdentExpression),
 }
 

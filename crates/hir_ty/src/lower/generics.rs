@@ -9,7 +9,7 @@ use crate::{
 };
 
 /// A single template parameter.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TemplateParameter {
     Type(Type),
     /// The error instance is encoded as a `None`.
@@ -17,7 +17,7 @@ pub enum TemplateParameter {
     Enumerant(Enumerant),
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TemplateParameters {
     container: TypeContainer,
     inner: VecDeque<(TemplateParameter, ExpressionId)>,

@@ -53,7 +53,7 @@ impl TypeLoweringContext<'_> {
             | Expression::IdentExpression(_) => {
                 return None;
             },
-            Expression::Literal(literal) => Instance::Literal(literal.0),
+            Expression::Literal(literal) => Instance::Literal(*literal),
         };
 
         Some(instance)

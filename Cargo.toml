@@ -37,6 +37,7 @@ vfs = { path = "./crates/vfs", version = "0.0.0" }
 vfs-notify = { path = "./crates/vfs-notify", version = "0.0.0" }
 wgsl-formatter = { path = "./crates/wgsl-formatter", version = "0.0.0", features = ["serde"] }
 wgsl-std = { path = "./crates/wgsl-std", version = "0.0.0" }
+wgsl-types = { path = "./crates/wgsl-types", version = "0.0.0" }
 edition = { path = "./crates/edition", version = "0.0.0" }
 stdx = { path = "./crates/stdx", version = "0.0.0" }
 paths = { path = "./crates/paths", version = "0.0.0", features = ["serde1"] }
@@ -64,7 +65,7 @@ expect-test = { version = "1.5.1", default-features = false }
 flate2 = { version = "1.1.11", default-features = false, features = ["runtime_detection", "rust_backend"] }
 glob = { version = "0.3.4", default-features = false }
 indexmap = { version = "2.15.0", default-features = false }
-itertools = { version = "0.15.0", default-features = false, features = ["use_alloc"] }
+itertools = { version = "0.15.0", default-features = false, features = ["use_alloc", "use_std"] }
 jemallocator = { package = "tikv-jemallocator", version = "0.8.0" }
 jod-thread = { version = "1.0.0", default-features = false }
 lelwel = { version = "0.10.4", default-features = false }
@@ -99,7 +100,6 @@ triomphe = { version = "0.1.17", default-features = false, features = ["std"] }
 unicode-ident = { version = "1.0.27", default-features = false }
 walkdir = { version = "2.5.1", default-features = false }
 # wesl_metadata = { version = "0.0.1", default-features = false }
-wgsl-types = { version = "0.6.0", default-features = false, features = ["naga-ext"] }
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Diagnostics_Debug", "Win32_System_Threading"] }
 write-json = { version = "0.1.4", default-features = false }
 xflags = { version = "0.3.2", default-features = false }

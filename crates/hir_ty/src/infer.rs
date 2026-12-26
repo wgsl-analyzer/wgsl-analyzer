@@ -1219,7 +1219,7 @@ impl<'db> InferenceContext<'db> {
                 }
             },
             Expression::Literal(literal) => {
-                let type_kind = match literal.0 {
+                let type_kind = match literal {
                     LiteralInstance::I32(_) => TypeKind::Scalar(ScalarType::I32),
                     LiteralInstance::U32(_) => TypeKind::Scalar(ScalarType::U32),
                     LiteralInstance::I64(_) => TypeKind::Scalar(ScalarType::I64),

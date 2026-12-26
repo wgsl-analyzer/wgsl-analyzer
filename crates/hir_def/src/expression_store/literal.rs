@@ -3,7 +3,7 @@ use std::str::FromStr as _;
 use syntax::{FloatLiteralText, IntLiteralText, ast, pointer::AstPointer};
 use wgsl_types::inst::LiteralInstance;
 
-use crate::{InFile, expression::Literal, expression_store::ExpressionStoreDiagnostic};
+use crate::{InFile, expression_store::ExpressionStoreDiagnostic};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ParseLiteralError {
@@ -12,8 +12,8 @@ pub(crate) enum ParseLiteralError {
 }
 
 #[must_use]
-pub(crate) fn parse_int(mut text: &str) -> (Literal, Option<ParseLiteralError>) {
-    let (value, error) = match IntLiteralText::parse_int(text) {
+pub(crate) fn parse_int(mut text: &str) -> (LiteralInstance, Option<ParseLiteralError>) {
+    match IntLiteralText::parse_int(text) {
         IntLiteralText::I32(value) => match i32::from_str(value) {
             Ok(value) => (LiteralInstance::I32(value), None),
             Err(_) => (LiteralInstance::I32(0), Some(ParseLiteralError::Overflow)),
@@ -37,13 +37,12 @@ pub(crate) fn parse_int(mut text: &str) -> (Literal, Option<ParseLiteralError>) 
                 Some(ParseLiteralError::Overflow),
             ),
         },
-    };
-    (Literal(value), error)
+    }
 }
 
 #[must_use]
-pub(crate) fn parse_hex_int(mut text: &str) -> (Literal, Option<ParseLiteralError>) {
-    let (value, error) = match IntLiteralText::parse_hex_int(text) {
+pub(crate) fn parse_hex_int(mut text: &str) -> (LiteralInstance, Option<ParseLiteralError>) {
+    match IntLiteralText::parse_hex_int(text) {
         IntLiteralText::I32(value) => match i32::from_str_radix(value, 16) {
             Ok(value) => (LiteralInstance::I32(value), None),
             Err(_) => (LiteralInstance::I32(0), Some(ParseLiteralError::Overflow)),
@@ -67,19 +66,17 @@ pub(crate) fn parse_hex_int(mut text: &str) -> (Literal, Option<ParseLiteralErro
                 Some(ParseLiteralError::Overflow),
             ),
         },
-    };
-
-    (Literal(value), error)
+    }
 }
 
 #[must_use]
-pub(crate) fn parse_float(mut text: &str) -> (Literal, Option<ParseLiteralError>) {
+pub(crate) fn parse_float(mut text: &str) -> (LiteralInstance, Option<ParseLiteralError>) {
     let value = match FloatLiteralText::parse_float(text) {
         FloatLiteralText::F16(value) => {
             let result = wgsl_types::f16::from_str(value).expect("Invalid decimal float");
             if !result.is_finite() {
                 return (
-                    Literal(LiteralInstance::F16(wgsl_types::f16::ZERO)),
+                    LiteralInstance::F16(wgsl_types::f16::ZERO),
                     Some(ParseLiteralError::Overflow),
                 );
             }
@@ -88,20 +85,14 @@ pub(crate) fn parse_float(mut text: &str) -> (Literal, Option<ParseLiteralError>
         FloatLiteralText::F32(value) => {
             let result = f32::from_str(value).expect("Invalid decimal float");
             if !result.is_finite() {
-                return (
-                    Literal(LiteralInstance::F32(0.0)),
-                    Some(ParseLiteralError::Overflow),
-                );
+                return (LiteralInstance::F32(0.0), Some(ParseLiteralError::Overflow));
             }
             LiteralInstance::F32(result)
         },
         FloatLiteralText::F64(value) => {
             let result = f64::from_str(value).expect("Invalid decimal float");
             if !result.is_finite() {
-                return (
-                    Literal(LiteralInstance::F64(0.0)),
-                    Some(ParseLiteralError::Overflow),
-                );
+                return (LiteralInstance::F64(0.0), Some(ParseLiteralError::Overflow));
             }
             LiteralInstance::F64(result)
         },
@@ -109,24 +100,24 @@ pub(crate) fn parse_float(mut text: &str) -> (Literal, Option<ParseLiteralError>
             let result = f64::from_str(value).expect("Invalid decimal float");
             if !result.is_finite() {
                 return (
-                    Literal(LiteralInstance::AbstractFloat(0.0)),
+                    LiteralInstance::AbstractFloat(0.0),
                     Some(ParseLiteralError::Overflow),
                 );
             }
             LiteralInstance::AbstractFloat(result)
         },
     };
-    (Literal(value), None)
+    (value, None)
 }
 
 #[must_use]
-pub(crate) fn parse_hex_float(mut text: &str) -> (Literal, Option<ParseLiteralError>) {
+pub(crate) fn parse_hex_float(mut text: &str) -> (LiteralInstance, Option<ParseLiteralError>) {
     let value = match FloatLiteralText::parse_hex_float(text) {
         FloatLiteralText::F16(value) => {
             let result = parse_hex_float_str(value);
             if !result.is_finite() {
                 return (
-                    Literal(LiteralInstance::F16(wgsl_types::f16::ZERO)),
+                    LiteralInstance::F16(wgsl_types::f16::ZERO),
                     Some(ParseLiteralError::Overflow),
                 );
             }
@@ -143,20 +134,14 @@ pub(crate) fn parse_hex_float(mut text: &str) -> (Literal, Option<ParseLiteralEr
         FloatLiteralText::F32(value) => {
             let result = parse_hex_float_str(value);
             if !result.is_finite() {
-                return (
-                    Literal(LiteralInstance::F32(0.0)),
-                    Some(ParseLiteralError::Overflow),
-                );
+                return (LiteralInstance::F32(0.0), Some(ParseLiteralError::Overflow));
             }
             LiteralInstance::F32(result as f32)
         },
         FloatLiteralText::F64(value) => {
             let result = parse_hex_float_str(value);
             if !result.is_finite() {
-                return (
-                    Literal(LiteralInstance::F64(0.0)),
-                    Some(ParseLiteralError::Overflow),
-                );
+                return (LiteralInstance::F64(0.0), Some(ParseLiteralError::Overflow));
             }
             LiteralInstance::F64(result)
         },
@@ -164,14 +149,14 @@ pub(crate) fn parse_hex_float(mut text: &str) -> (Literal, Option<ParseLiteralEr
             let result = parse_hex_float_str(value);
             if !result.is_finite() {
                 return (
-                    Literal(LiteralInstance::AbstractFloat(0.0)),
+                    LiteralInstance::AbstractFloat(0.0),
                     Some(ParseLiteralError::Overflow),
                 );
             }
             LiteralInstance::AbstractFloat(result)
         },
     };
-    (Literal(value), None)
+    (value, None)
 }
 
 /// Parses a hex float string (without the type suffix).
@@ -237,28 +222,13 @@ mod tests {
 
     #[test]
     fn decimal_int() {
-        assert_eq!(
-            parse_int("42"),
-            (Literal(LiteralInstance::AbstractInt(42)), None)
-        );
-        assert_eq!(
-            parse_int("0"),
-            (Literal(LiteralInstance::AbstractInt(0)), None)
-        );
-        assert_eq!(
-            parse_int("123u"),
-            (Literal(LiteralInstance::U32(123)), None)
-        );
-        assert_eq!(
-            parse_int("123i"),
-            (Literal(LiteralInstance::I32(123)), None)
-        );
+        assert_eq!(parse_int("42"), (LiteralInstance::AbstractInt(42), None));
+        assert_eq!(parse_int("0"), (LiteralInstance::AbstractInt(0), None));
+        assert_eq!(parse_int("123u"), (LiteralInstance::U32(123), None));
+        assert_eq!(parse_int("123i"), (LiteralInstance::I32(123), None));
         assert_eq!(
             parse_int("999999999999999999999999999999i"),
-            (
-                Literal(LiteralInstance::I32(0)),
-                Some(ParseLiteralError::Overflow)
-            )
+            (LiteralInstance::I32(0), Some(ParseLiteralError::Overflow))
         );
     }
 
@@ -266,57 +236,39 @@ mod tests {
     fn hex_int() {
         assert_eq!(
             parse_hex_int("0x1"),
-            (Literal(LiteralInstance::AbstractInt(1)), None)
+            (LiteralInstance::AbstractInt(1), None)
         );
-        assert_eq!(
-            parse_hex_int("0xf2fu"),
-            (Literal(LiteralInstance::U32(0xf2f)), None)
-        );
-        assert_eq!(
-            parse_hex_int("0x00fi"),
-            (Literal(LiteralInstance::I32(0xf)), None)
-        );
+        assert_eq!(parse_hex_int("0xf2fu"), (LiteralInstance::U32(0xf2f), None));
+        assert_eq!(parse_hex_int("0x00fi"), (LiteralInstance::I32(0xf), None));
         assert_eq!(
             parse_hex_int("0x9999999999999999999999i"),
-            (
-                Literal(LiteralInstance::I32(0)),
-                Some(ParseLiteralError::Overflow)
-            )
+            (LiteralInstance::I32(0), Some(ParseLiteralError::Overflow))
         );
     }
 
     #[test]
     fn decimal_float() {
-        assert_eq!(
-            parse_float("0.e+4f"),
-            (Literal(LiteralInstance::F32(0.0)), None)
-        );
+        assert_eq!(parse_float("0.e+4f"), (LiteralInstance::F32(0.0), None));
         assert_eq!(
             parse_float("01."),
-            (Literal(LiteralInstance::AbstractFloat(1.0)), None)
+            (LiteralInstance::AbstractFloat(1.0), None)
         );
         assert_eq!(
             parse_float(".01"),
-            (Literal(LiteralInstance::AbstractFloat(0.01)), None)
+            (LiteralInstance::AbstractFloat(0.01), None)
         );
-        assert_eq!(
-            parse_float(".0f"),
-            (Literal(LiteralInstance::F32(0.0)), None)
-        );
+        assert_eq!(parse_float(".0f"), (LiteralInstance::F32(0.0), None));
         assert_eq!(
             parse_float("0h"),
-            (
-                Literal(LiteralInstance::F16(wgsl_types::f16::from_f32(0.0))),
-                None
-            )
+            (LiteralInstance::F16(wgsl_types::f16::from_f32(0.0)), None)
         );
         assert_eq!(
             parse_float("1e-3"),
-            (Literal(LiteralInstance::AbstractFloat(1e-3)), None)
+            (LiteralInstance::AbstractFloat(1e-3), None)
         );
         assert_eq!(
             parse_float("123.456e99lf"),
-            (Literal(LiteralInstance::F64(123.456e99)), None)
+            (LiteralInstance::F64(123.456e99), None)
         );
     }
 
@@ -324,15 +276,15 @@ mod tests {
     fn hex_float() {
         assert_eq!(
             parse_hex_float("0x0f"),
-            (Literal(LiteralInstance::AbstractFloat(15.0)), None)
+            (LiteralInstance::AbstractFloat(15.0), None)
         );
         assert_eq!(
             parse_hex_float("0x0fp0f"),
-            (Literal(LiteralInstance::F32(15.0)), None)
+            (LiteralInstance::F32(15.0), None)
         );
         assert_eq!(
             parse_hex_float("0x0fp1f"),
-            (Literal(LiteralInstance::F32(30.0)), None)
+            (LiteralInstance::F32(30.0), None)
         );
     }
 
