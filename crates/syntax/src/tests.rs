@@ -97,7 +97,9 @@ fn function_call_statement() {
     let Statement::FunctionCallStatement(function_call) = body.statements().next().unwrap() else {
         panic!()
     };
-    let expression: FunctionCall = function_call.expression().unwrap();
+    let Expression::FunctionCall(expression) = function_call.expression().unwrap() else {
+        panic!()
+    };
     let path = expression.ident_expression().unwrap().path().unwrap();
     assert_eq!(path.segments().count(), 1);
     assert_eq!(path.segments().next().unwrap().text(), "foo");

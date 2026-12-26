@@ -1,4 +1,4 @@
-use std::fmt;
+use std::{fmt, range::RangeInclusive};
 
 use base_db::Intern as _;
 
@@ -127,6 +127,16 @@ pub enum ConstructibleTypeGenerator {
     Array(ArrayType),
 }
 
+impl ConstructibleTypeGenerator {
+    #[must_use]
+    pub fn expected_template_count(&self) -> RangeInclusive<usize> {
+        match self {
+            Self::Vector(_) | Self::Matrix(_) => RangeInclusive::from(1..=1),
+            Self::Array(_) => RangeInclusive::from(1..=2),
+        }
+    }
+}
+
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum LoweredKind {
     Type,
@@ -137,6 +147,7 @@ pub enum LoweredKind {
     Override,
     Local,
     Enumerant,
+    Error,
 }
 
 impl std::fmt::Display for LoweredKind {
@@ -153,6 +164,7 @@ impl std::fmt::Display for LoweredKind {
             Self::Override => write!(f, "override"),
             Self::Local => write!(f, "local variable"),
             Self::Enumerant => write!(f, "enumerant"),
+            Self::Error => write!(f, "[error]"),
         }
     }
 }

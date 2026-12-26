@@ -621,7 +621,7 @@ pub const fn to_wgsl_binary_operator(
 }
 
 #[must_use]
-pub const fn from_wgsl_binary_operator(
+pub const fn _from_wgsl_binary_operator(
     operation: wgsl_types::syntax::BinaryOperator
 ) -> BinaryOperation {
     use syntax::ast::operators::BinaryOperation as Bo;
@@ -661,7 +661,7 @@ pub const fn to_wgsl_unary_operator(operation: UnaryOperator) -> wgsl_types::syn
 }
 
 #[must_use]
-pub const fn from_wgsl_unary_operator(
+pub const fn _from_wgsl_unary_operator(
     operation: wgsl_types::syntax::UnaryOperator
 ) -> UnaryOperator {
     use wgsl_types::syntax::UnaryOperator as Wtuo;

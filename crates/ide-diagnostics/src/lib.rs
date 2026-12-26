@@ -19,7 +19,7 @@ use hir_ty::ty::{self, pretty::pretty_type};
 use ide_db::RootDatabase;
 use itertools::Itertools as _;
 use paths::Utf8PathBuf;
-use rowan::NodeOrToken;
+use rowan::{NodeOrToken, TextSize};
 use syntax::{AstNode as _, Edition};
 use vfs::FileId;
 
@@ -463,17 +463,26 @@ pub fn semantic_diagnostics(
                     message.source = DiagnosticSource::WeslRs;
                     message
                 },
+                AnyDiagnostic::WgslErrorForFunction {
+                    expression,
+                    message,
+                } => {
+                    let source = expression.value.to_node(&root);
+                    let frange = original_file_range(db, expression.file_id, source.syntax());
+                    let mut message = Diagnostic::new(DiagnosticCode("22"), message, frange.range);
+                    message.source = DiagnosticSource::WeslRs;
+                    message
+                },
                 AnyDiagnostic::ExpectedLoweredKind {
                     expression,
                     expected,
                     actual,
-                    path,
                 } => {
                     let source = expression.value.to_node(&root);
                     let frange = original_file_range(db, expression.file_id, source.syntax());
                     Diagnostic::new(
                         DiagnosticCode("23"),
-                        format!("{actual} {} is not a {expected}", path.mod_path()),
+                        format!("{actual} is not a {expected}"),
                         frange.range,
                     )
                 },
@@ -613,12 +622,33 @@ pub fn semantic_diagnostics(
                         frange.range,
                     )
                 },
+                AnyDiagnostic::MissingEnableExtensionForExpression {
+                    expression,
+                    enable_extension,
+                } => {
+                    let source = expression.value.to_node(&root);
+                    let frange = original_file_range(db, expression.file_id, source.syntax());
+                    Diagnostic::new(
+                        DiagnosticCode("38"),
+                        format!("missing enable extension: {enable_extension}"),
+                        frange.range,
+                    )
+                },
                 AnyDiagnostic::FunctionCallMissing { expression } => {
                     let source = expression.value.to_node(&root);
                     let frange = original_file_range(db, expression.file_id, source.syntax());
                     Diagnostic::new(
                         DiagnosticCode("39"),
                         "function call is missing the `(arguments)`".to_owned(),
+                        frange.range,
+                    )
+                },
+                AnyDiagnostic::FunctionReturnsVoid { expression } => {
+                    let source = expression.value.to_node(&root);
+                    let frange = original_file_range(db, expression.file_id, source.syntax());
+                    Diagnostic::new(
+                        DiagnosticCode("40"),
+                        "function returns void".to_owned(),
                         frange.range,
                     )
                 },
@@ -633,24 +663,131 @@ pub fn semantic_diagnostics(
                         ty::pretty::pretty_type_or_value_expectation(db, expected);
                     let actual_pretty = actual;
                     Diagnostic::new(
-                        DiagnosticCode("40"),
+                        DiagnosticCode("41"),
                         format!("expected `{expected_pretty}`, found `{actual_pretty}`"),
                         frange.range,
                     )
                 },
-                AnyDiagnostic::MissingTemplateArgument { expression } => {
+                AnyDiagnostic::TemplateCountMismatch {
+                    expression,
+                    expected,
+                    actual,
+                } => {
                     let source = expression.value.to_node(&root);
                     let frange = original_file_range(db, expression.file_id, source.syntax());
-                    Diagnostic::new(
-                        DiagnosticCode("41"),
-                        "missing template argument".to_owned(),
-                        frange.range,
-                    )
+                    if expected.start == expected.last {
+                        Diagnostic::new(
+                            DiagnosticCode("42"),
+                            format!(
+                                "expected {} template arguments but got {actual}",
+                                expected.start,
+                            ),
+                            frange.range,
+                        )
+                    } else {
+                        Diagnostic::new(
+                            DiagnosticCode("42"),
+                            format!(
+                                "expected {} to {} template arguments but got {actual}",
+                                expected.start, expected.last,
+                            ),
+                            frange.range,
+                        )
+                    }
                 },
                 AnyDiagnostic::ResolutionDiagnostic {
                     expression,
                     diagnostic,
-                } => todo!("this duplicates some error reporting"),
+                } => {
+                    let source = expression.value.to_node(&root);
+                    let frange = original_file_range(db, expression.file_id, source.syntax());
+                    // TODO: This duplicates some error reporting from further above.
+                    // Adopt a pattern like SpanAst from r-a.
+                    match diagnostic {
+                        hir_def::resolver::ResolutionDiagnostic::UnresolvedName { name } => {
+                            Diagnostic::new(
+                                DiagnosticCode("42"),
+                                format!("`{}` not found in scope", name.as_str()),
+                                frange.range,
+                            )
+                        },
+                        hir_def::resolver::ResolutionDiagnostic::UnresolvedFile {
+                            package,
+                            path,
+                        } => Diagnostic::new(
+                            DiagnosticCode("43"),
+                            format!(
+                                "could not find file for `{path}` in package `{}`",
+                                package
+                                    .package(db)
+                                    .data(db)
+                                    .display_name
+                                    .as_deref()
+                                    .unwrap_or("[unnamed package]")
+                            ),
+                            frange.range,
+                        ),
+                        hir_def::resolver::ResolutionDiagnostic::UnresolvedPackage { name } => {
+                            Diagnostic::new(
+                                DiagnosticCode("26"),
+                                format!("package `{}` not found", name.as_str()),
+                                frange.range,
+                            )
+                        },
+                        hir_def::resolver::ResolutionDiagnostic::UnresolvedItem {
+                            file_id,
+                            name,
+                        } => {
+                            let mut message = Diagnostic::new(
+                                DiagnosticCode("44"),
+                                format!("`{}` not found", name.as_str()),
+                                frange.range,
+                            );
+                            let related_range = FileRange {
+                                file_id: file_id.file_id(db),
+                                range: TextRange::empty(TextSize::new(0)),
+                            };
+                            message.related = vec![(
+                                format!("`{}` not found in this file", name.as_str()),
+                                related_range,
+                            )];
+                            message
+                        },
+                        hir_def::resolver::ResolutionDiagnostic::PrivateItem {
+                            name,
+                            visibility,
+                        } => Diagnostic::new(
+                            DiagnosticCode("45"),
+                            format!("`{}` is {visibility}", name.as_str()),
+                            frange.range,
+                        ),
+                        hir_def::resolver::ResolutionDiagnostic::TooManySupers => Diagnostic::new(
+                            DiagnosticCode("46"),
+                            "too many leading `super` keywords".to_owned(),
+                            frange.range,
+                        ),
+                        hir_def::resolver::ResolutionDiagnostic::DetachedFile => Diagnostic::new(
+                            DiagnosticCode("47"),
+                            "file is detached. Include it with a wesl.toml".to_owned(),
+                            frange.range,
+                        ),
+                        hir_def::resolver::ResolutionDiagnostic::MissingName => Diagnostic::new(
+                            DiagnosticCode("48"),
+                            "path is missing a name".to_owned(),
+                            frange.range,
+                        ),
+                        hir_def::resolver::ResolutionDiagnostic::UnsupportedBuiltin { name } => {
+                            Diagnostic::new(
+                                DiagnosticCode("49"),
+                                format!(
+                                    "builtin type `{}` not yet supported in wgsl-analyzer",
+                                    name.as_str()
+                                ),
+                                frange.range,
+                            )
+                        },
+                    }
+                },
             }
         })
         .collect()

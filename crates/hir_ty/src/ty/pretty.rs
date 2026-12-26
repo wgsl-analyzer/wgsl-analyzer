@@ -3,13 +3,16 @@ use std::fmt::{self, Write as _};
 use base_db::{TextRange, TextSize};
 use hir_def::signature::StructSignature;
 use itertools::Itertools as _;
-use wgsl_types::{tplt::AccelerationStructureTags, ty::SamplerType};
+use wgsl_types::{Instance, tplt::AccelerationStructureTags, ty::SamplerType};
 
 use super::{Type, TypeKind};
 use crate::{
     db::HirDatabase,
     function::FunctionDetails,
-    infer::{TypeExpectation, TypeOrValueExpectation, ValueExpectation},
+    infer::{
+        TypeExpectation, TypeOrValueExpectation, ValueExpectation,
+        expectation::EnumerantExpectation, generics::TypeOrValue,
+    },
     ty::{ArraySize, ScalarType, TextureKind},
 };
 
@@ -61,6 +64,7 @@ pub fn pretty_value_expectation_with_verbosity(
 
     match expectation {
         ValueExpectation::IntegerScalar => _ = write!(&mut str, "integer"),
+        ValueExpectation::Any => _ = write!(&mut str, "const value"),
     }
     str
 }
@@ -81,7 +85,10 @@ pub fn pretty_type_or_value_expectation_with_verbosity(
         TypeOrValueExpectation::Type(type_expectation) => {
             pretty_type_expectation_with_verbosity(db, type_expectation, verbosity)
         },
-        TypeOrValueExpectation::Enumerant(enumerant_kind) => enumerant_kind.to_string(),
+        TypeOrValueExpectation::Enumerant(enumerant_expectation) => match enumerant_expectation {
+            EnumerantExpectation::Exact(enumerant) => enumerant.to_string(),
+            EnumerantExpectation::Kind(enumerant_kind) => enumerant_kind.to_string(),
+        },
         TypeOrValueExpectation::Value(value_expectation) => {
             pretty_value_expectation_with_verbosity(db, value_expectation, verbosity)
         },
@@ -109,6 +116,47 @@ pub fn pretty_type_with_verbosity(
     let mut str = String::new();
     write_type(db, r#type, &mut str, verbosity).unwrap();
     str
+}
+
+pub fn pretty_instance(
+    db: &dyn HirDatabase,
+    instance: &Instance,
+) -> String {
+    pretty_instance_with_verbosity(db, instance, TypeVerbosity::default())
+}
+
+/// Pretty-print a instance.
+///
+/// # Panics
+///
+/// Panics if writing to the internal buffer fails.
+pub fn pretty_instance_with_verbosity(
+    db: &dyn HirDatabase,
+    instance: &Instance,
+    verbosity: TypeVerbosity,
+) -> String {
+    let mut str = String::new();
+    write_instance(db, instance, &mut str, verbosity).unwrap();
+    str
+}
+
+pub fn pretty_type_or_value(
+    db: &dyn HirDatabase,
+    value: &TypeOrValue,
+) -> String {
+    pretty_type_or_value_with_verbosity(db, value, TypeVerbosity::default())
+}
+
+pub fn pretty_type_or_value_with_verbosity(
+    db: &dyn HirDatabase,
+    value: &TypeOrValue,
+    verbosity: TypeVerbosity,
+) -> String {
+    match value {
+        TypeOrValue::Type(r#type) => pretty_type_with_verbosity(db, *r#type, verbosity),
+        TypeOrValue::Instance(value) => pretty_instance_with_verbosity(db, value, verbosity),
+        TypeOrValue::Enumerant(enumerant) => enumerant.to_string(),
+    }
 }
 
 pub fn pretty_fn(
@@ -370,6 +418,15 @@ fn write_type(
             Ok(())
         },
     }
+}
+
+fn write_instance(
+    _db: &dyn HirDatabase,
+    instance: &Instance,
+    formatter: &mut String,
+    _verbosity: TypeVerbosity,
+) -> fmt::Result {
+    write!(formatter, "{instance}")
 }
 
 fn display_tags(tags: &AccelerationStructureTags) -> String {

@@ -1,8 +1,11 @@
+use std::range::RangeInclusive;
+
 use hir_def::{
-    expression::{ExpressionId, ExpressionOrType},
-    expression_store::{ExpressionStoreSource, path::Path},
+    expression::ExpressionId,
+    expression_store::ExpressionStoreSource,
     item_tree::Name,
     resolver::ResolutionDiagnostic,
+    type_specifier::{IdentExpressionId, IdentOrTypeId},
 };
 use syntax::EnableExtension;
 
@@ -35,11 +38,13 @@ pub enum InferenceDiagnosticKind {
     TemplateMismatch {
         expression: ExpressionId,
         expected: TypeOrValueExpectation,
-        // TODO: Temporary hack until I fix the struct instances
+        // TODO: Instances cannot be printed, see: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1720
         actual: String, //TypeOrValue,
     },
-    MissingTemplateArgument {
-        expression: ExpressionOrType,
+    TemplateCountMismatch {
+        expression: IdentOrTypeId,
+        expected: RangeInclusive<usize>,
+        actual: usize,
     },
     UnexpectedTemplateArgument {
         expression: ExpressionId,
@@ -54,24 +59,27 @@ pub enum InferenceDiagnosticKind {
         r#type: Type,
     },
     NotConstructible {
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         r#type: Type,
     },
     NoConstructor {
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         r#type: Type,
         parameters: Vec<Type>,
     },
     FunctionCallArgCountMismatch {
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         n_expected: usize,
         n_actual: usize,
     },
     FunctionCallMissing {
         expression: ExpressionId,
     },
-    NoOverload {
+    FunctionReturnsVoid {
         expression: ExpressionId,
+    },
+    NoOverload {
+        expression: IdentExpressionId,
         name: Name,
         parameters: Vec<Type>,
     },
@@ -83,16 +91,18 @@ pub enum InferenceDiagnosticKind {
         expression: ExpressionId,
         actual: Type,
     },
-
     WgslError {
         expression: ExpressionId,
         message: String,
     },
+    WgslErrorForFunction {
+        expression: IdentExpressionId,
+        message: String,
+    },
     UnexpectedLoweredKind {
-        expression: ExpressionOrType,
+        expression: IdentOrTypeId,
         expected: LoweredKind,
         actual: LoweredKind,
-        path: Path,
     },
     UnexpectedReturnValue {
         expression: ExpressionId,
@@ -105,11 +115,11 @@ pub enum InferenceDiagnosticKind {
         expression: ExpressionId,
     },
     ResolutionDiagnostic {
-        expression: ExpressionOrType,
+        expression: IdentOrTypeId,
         diagnostic: ResolutionDiagnostic,
     },
     MissingEnableExtension {
-        expression: ExpressionOrType,
+        expression: IdentOrTypeId,
         extension: EnableExtension,
     },
 }

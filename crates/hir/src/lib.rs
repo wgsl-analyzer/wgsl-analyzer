@@ -22,6 +22,7 @@ use hir_def::{
     item_tree::{ItemTree, ModuleItemId},
     resolver::Resolver,
     signature::{FieldId, FunctionSignature, ParameterId, StructSignature, TypeAliasSignature},
+    type_specifier::IdentExpressionId,
 };
 pub use hir_ty::{AddressSpace, db::HirDatabase};
 use hir_ty::{infer::InferenceResult, ty::Type};
@@ -477,6 +478,15 @@ impl<'db> SourceAnalyzer<'db> {
     ) -> Option<ExpressionId> {
         self.body_source_map
             .lookup_expression(&AstPointer::new(source))
+    }
+
+    #[must_use]
+    pub fn ident_expression_id(
+        &self,
+        source: &ast::IdentExpression,
+    ) -> Option<IdentExpressionId> {
+        self.body_source_map
+            .lookup_ident_expression(&AstPointer::new(source))
     }
 
     #[must_use]

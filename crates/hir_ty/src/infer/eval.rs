@@ -2,8 +2,9 @@ use std::collections::VecDeque;
 
 use base_db::Intern as _;
 use hir_def::{
-    expression::{BinaryOperation, Expression, ExpressionId, ExpressionOrType, UnaryOperator},
+    expression::{BinaryOperation, Expression, ExpressionId, UnaryOperator},
     resolver::Resolver,
+    type_specifier::IdentOrTypeId,
 };
 use wgsl_types::inst::Instance;
 
@@ -54,10 +55,10 @@ impl ExpressionInferenceContext<'_> {
                 index: _,
             }
             | Expression::Call {
-                ident_expression: _,
+                identifier: _,
                 arguments: _,
             }
-            | Expression::IdentExpression(_) => {
+            | Expression::Ident(_) => {
                 return Instance::Unknown;
             },
             Expression::Literal(literal) => Instance::Literal(*literal),
@@ -154,22 +155,22 @@ impl ExpressionInferenceContext<'_> {
         result: &mut InferenceResult,
     ) -> TypeOrValue {
         match &self.store[template_argument] {
-            Expression::IdentExpression(ident_expression) => {
-                let resolved_type = self.lower_expression_or_type(
-                    ExpressionOrType::Expression(template_argument),
-                    &ident_expression.path,
-                    &ident_expression.template_parameters,
+            Expression::Ident(ident_expression) => {
+                let resolved_type = self.lower_ident_or_type(
+                    IdentOrTypeId::Ident(*ident_expression),
                     resolver,
                     result,
                 );
                 match resolved_type {
                     Lowered::Type(r#type) => TypeOrValue::Type(r#type),
-                    Lowered::ConstructibleTypeGenerator(_) => {
+                    Lowered::ConstructibleTypeGenerator(generator) => {
                         // Expressions like `foo<vec3>`, where one should be writing `foo<vec3<f32>>` or `foo<vec3f>`
                         result.push_diagnostic(
                             self.store.store_source,
-                            InferenceDiagnosticKind::MissingTemplateArgument {
-                                expression: ExpressionOrType::Expression(template_argument),
+                            InferenceDiagnosticKind::TemplateCountMismatch {
+                                expression: IdentOrTypeId::Ident(*ident_expression),
+                                expected: generator.expected_template_count(),
+                                actual: 0,
                             },
                         );
                         TypeOrValue::Type(TypeKind::Error.intern(self.db))
@@ -194,6 +195,7 @@ impl ExpressionInferenceContext<'_> {
                         result,
                     )),
                     Lowered::BuiltinDeclaration(_, value) => TypeOrValue::Instance(value),
+                    Lowered::Error => TypeOrValue::Type(TypeKind::Error.intern(self.db)),
                 }
             },
             Expression::Missing
@@ -211,7 +213,7 @@ impl ExpressionInferenceContext<'_> {
                 name: _,
             }
             | Expression::Call {
-                ident_expression: _,
+                identifier: _,
                 arguments: _,
             }
             | Expression::Index {

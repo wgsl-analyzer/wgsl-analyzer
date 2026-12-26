@@ -13,7 +13,7 @@ use hir_def::{
     HasSource as _,
     body::{BindingId, Body, scope::ExprScopes},
     db::{DefinitionWithBodyId, ModuleDefinitionId},
-    expression::{ExpressionId, Statement, StatementId, SwitchCaseSelector},
+    expression::{Expression, ExpressionId, Statement, StatementId, SwitchCaseSelector},
     expression_store::{ExpressionStore, ExpressionStoreSource},
     item_tree::Name,
     resolver::Resolver,
@@ -21,7 +21,7 @@ use hir_def::{
         AssertStatementSignature, ConstantSignature, FieldId, FunctionSignature, OverrideSignature,
         StructSignature, TypeAliasSignature, VariableSignature,
     },
-    type_specifier::TypeSpecifierId,
+    type_specifier::{IdentExpressionId, TypeSpecifierId},
 };
 use la_arena::ArenaMap;
 use rustc_hash::FxHashMap;
@@ -147,7 +147,7 @@ pub struct InferenceResult {
     pub(crate) type_of_binding: ArenaMap<BindingId, Type>,
     diagnostics: Vec<InferenceDiagnostic>,
     return_type: Type,
-    call_resolutions: FxHashMap<ExpressionId, ResolvedCall>,
+    call_resolutions: FxHashMap<IdentExpressionId, ResolvedCall>,
     field_resolutions: FxHashMap<ExpressionId, FieldId>,
     error_type: Type,
 }
@@ -201,7 +201,7 @@ impl InferenceResult {
     #[must_use]
     pub fn call_resolution(
         &self,
-        expression: ExpressionId,
+        expression: IdentExpressionId,
     ) -> Option<ResolvedCall> {
         self.call_resolutions.get(&expression).copied()
     }
@@ -578,6 +578,7 @@ impl<'db> InferenceContext<'db> {
     }
 
     #[expect(clippy::too_many_lines, reason = "match with many small cases")]
+    #[expect(clippy::cognitive_complexity, reason = "match with many small cases")]
     fn infer_statement(
         &mut self,
         statement: StatementId,
@@ -818,10 +819,7 @@ impl<'db> InferenceContext<'db> {
                     left_type
                 };
 
-                if TypeExpectation::IntegerScalar
-                    .matches(self.db, left_inner)
-                    .is_err()
-                {
+                if !TypeExpectation::IntegerScalar.matches(self.db, left_inner) {
                     self.push_diagnostic(
                         body.store_source,
                         InferenceDiagnosticKind::TypeMismatch {
@@ -953,8 +951,25 @@ impl<'db> InferenceContext<'db> {
                 );
             },
             Statement::FunctionCall { expression } => {
-                inference.infer_expression(*expression, &resolver, &mut self.result);
                 // check must_use and report diagnostic here
+                if let Expression::Call {
+                    identifier,
+                    arguments,
+                } = &body[*expression]
+                {
+                    let r#type = inference.infer_function_call(
+                        *identifier,
+                        arguments,
+                        &resolver,
+                        &mut self.result,
+                    );
+                    if let Some(r#type) = r#type {
+                        self.result.set_expression_type(*expression, r#type);
+                    }
+                } else {
+                    // This should never happen, but we handle it anyways
+                    inference.infer_expression(*expression, &resolver, &mut self.result);
+                }
             },
         }
     }

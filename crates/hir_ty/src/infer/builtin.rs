@@ -2,7 +2,7 @@ use std::{range::RangeInclusive, str::FromStr as _};
 
 use base_db::Intern as _;
 use either::Either;
-use hir_def::{expression::ExpressionOrType, item_tree::Name, resolver::ResolutionDiagnostic};
+use hir_def::{item_tree::Name, resolver::ResolutionDiagnostic, type_specifier::IdentOrTypeId};
 use syntax::EnableExtension;
 use wgsl_types::{
     Instance,
@@ -15,6 +15,7 @@ use crate::{
     diagnostics::InferenceDiagnosticKind,
     infer::{
         InferenceResult, TypeExpectation, TypeOrValueExpectation, ValueExpectation,
+        expectation::EnumerantExpectation,
         generics::{TemplateParameters, TypeOrValue},
         infer_expression::{ExpressionInferenceContext, Lowered},
     },
@@ -22,6 +23,7 @@ use crate::{
     ty::{
         ArraySize, ArrayType, AtomicType, MatrixType, Pointer, ScalarType, TextureDimensionality,
         TextureKind, TextureType, Type, TypeKind, VecSize, VectorType,
+        pretty::pretty_type_or_value,
     },
 };
 
@@ -33,7 +35,7 @@ impl ExpressionInferenceContext<'_> {
     pub fn lower_builtin_type(
         &self,
         name: Name,
-        expression: ExpressionOrType,
+        expression: IdentOrTypeId,
         template_parameters: &TemplateParameters,
         result: &mut InferenceResult,
     ) -> Lowered {
@@ -192,7 +194,7 @@ impl ExpressionInferenceContext<'_> {
     )]
     pub fn lower_builtin_type_generator(
         &self,
-        expression: ExpressionOrType,
+        expression: IdentOrTypeId,
         name: &Name,
         template_parameters: &mut TemplateParameters,
         result: &mut InferenceResult,
@@ -556,7 +558,7 @@ impl ExpressionInferenceContext<'_> {
 
     fn array_template(
         &self,
-        expression: ExpressionOrType,
+        expression: IdentOrTypeId,
         template_parameters: &TemplateParameters,
         result: &mut InferenceResult,
     ) -> ArrayTemplate {
@@ -575,16 +577,13 @@ impl ExpressionInferenceContext<'_> {
                     InferenceDiagnosticKind::TemplateMismatch {
                         expression,
                         expected: TypeOrValueExpectation::Type(TypeExpectation::Any),
-                        actual: format!("{template_parameter:?}"),
+                        actual: pretty_type_or_value(self.db, &template_parameter),
                     },
                 );
                 TypeKind::Error.intern(self.db)
             },
             None => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::MissingTemplateArgument { expression },
-                );
+                // expect_n_templates emitted the error
                 TypeKind::Error.intern(self.db)
             },
         };
@@ -601,7 +600,7 @@ impl ExpressionInferenceContext<'_> {
                     InferenceDiagnosticKind::TemplateMismatch {
                         expression,
                         expected: TypeOrValueExpectation::Value(ValueExpectation::IntegerScalar),
-                        actual: format!("{template_parameter:?}"),
+                        actual: pretty_type_or_value(self.db, &template_parameter),
                     },
                 );
                 // Fallback size
@@ -616,7 +615,7 @@ impl ExpressionInferenceContext<'_> {
 
     fn vector_template(
         &self,
-        expression: ExpressionOrType,
+        expression: IdentOrTypeId,
         template_parameters: &TemplateParameters,
         result: &mut InferenceResult,
     ) -> Type {
@@ -640,16 +639,13 @@ impl ExpressionInferenceContext<'_> {
                     InferenceDiagnosticKind::TemplateMismatch {
                         expression,
                         expected: TypeOrValueExpectation::Type(TypeExpectation::IntegerScalar),
-                        actual: format!("{template_parameter:?}"),
+                        actual: pretty_type_or_value(self.db, &template_parameter),
                     },
                 );
                 TypeKind::Error.intern(self.db)
             },
             None => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::MissingTemplateArgument { expression },
-                );
+                // expect_n_templates emitted the error
                 TypeKind::Error.intern(self.db)
             },
         }
@@ -657,7 +653,7 @@ impl ExpressionInferenceContext<'_> {
 
     fn matrix_template(
         &self,
-        expression: ExpressionOrType,
+        expression: IdentOrTypeId,
         template_parameters: &TemplateParameters,
         result: &mut InferenceResult,
     ) -> Type {
@@ -681,17 +677,13 @@ impl ExpressionInferenceContext<'_> {
                     InferenceDiagnosticKind::TemplateMismatch {
                         expression,
                         expected: TypeOrValueExpectation::Type(TypeExpectation::IntegerScalar),
-                        actual: format!("{template_parameter:?}"),
+                        actual: pretty_type_or_value(self.db, &template_parameter),
                     },
                 );
                 TypeKind::Error.intern(self.db)
             },
             None => {
-                // TODO this is duplicated with expect_n_templates
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::MissingTemplateArgument { expression },
-                );
+                // expect_n_templates emitted the error
                 TypeKind::Error.intern(self.db)
             },
         }
@@ -699,7 +691,7 @@ impl ExpressionInferenceContext<'_> {
 
     fn pointer_template(
         &self,
-        expression: ExpressionOrType,
+        expression: IdentOrTypeId,
         template_parameters: &TemplateParameters,
         result: &mut InferenceResult,
     ) -> Result<PointerTemplate, ()> {
@@ -719,18 +711,16 @@ impl ExpressionInferenceContext<'_> {
                     self.store.store_source,
                     InferenceDiagnosticKind::TemplateMismatch {
                         expression,
-                        expected: TypeOrValueExpectation::Enumerant(EnumerantKind::AddressSpace),
-                        actual: format!("{template_parameter:?}"),
+                        expected: TypeOrValueExpectation::Enumerant(EnumerantExpectation::Kind(
+                            EnumerantKind::AddressSpace,
+                        )),
+                        actual: pretty_type_or_value(self.db, &template_parameter),
                     },
                 );
                 return Err(());
             },
             None => {
-                // TODO this is duplicated with expect_n_templates
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::MissingTemplateArgument { expression },
-                );
+                // expect_n_templates emitted the error
                 return Err(());
             },
         };
@@ -748,18 +738,16 @@ impl ExpressionInferenceContext<'_> {
                     InferenceDiagnosticKind::TemplateMismatch {
                         expression,
                         // TODO: Suboptimal type expectation. It should say "a storable type"
+                        // See: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1721
                         expected: TypeOrValueExpectation::Type(TypeExpectation::Any),
-                        actual: format!("{template_parameter:?}"),
+                        actual: pretty_type_or_value(self.db, &template_parameter),
                     },
                 );
-                return Err(());
+                self.error_type()
             },
             None => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::MissingTemplateArgument { expression },
-                );
-                return Err(());
+                // expect_n_templates emitted the error
+                self.error_type()
             },
         };
 
@@ -775,13 +763,13 @@ impl ExpressionInferenceContext<'_> {
                     self.store.store_source,
                     InferenceDiagnosticKind::TemplateMismatch {
                         expression,
-                        // TODO: Suboptimal type expectation. It should say "`read` access mode for uniforms"
-                        // We should have an exact enumerant thing
-                        expected: TypeOrValueExpectation::Enumerant(EnumerantKind::AccessMode),
-                        actual: format!("{template_parameter:?}"),
+                        expected: TypeOrValueExpectation::Enumerant(EnumerantExpectation::Exact(
+                            Enumerant::AccessMode(AccessMode::Read),
+                        )),
+                        actual: pretty_type_or_value(self.db, &template_parameter),
                     },
                 );
-                return Err(());
+                AccessMode::Read
             },
             Some((TypeOrValue::Enumerant(Enumerant::AccessMode(access_mode)), _)) => access_mode,
             Some((template_parameter, expression)) => {
@@ -789,8 +777,10 @@ impl ExpressionInferenceContext<'_> {
                     self.store.store_source,
                     InferenceDiagnosticKind::TemplateMismatch {
                         expression,
-                        expected: TypeOrValueExpectation::Enumerant(EnumerantKind::AccessMode),
-                        actual: format!("{template_parameter:?}"),
+                        expected: TypeOrValueExpectation::Enumerant(EnumerantExpectation::Kind(
+                            EnumerantKind::AccessMode,
+                        )),
+                        actual: pretty_type_or_value(self.db, &template_parameter),
                     },
                 );
                 return Err(());
@@ -807,7 +797,7 @@ impl ExpressionInferenceContext<'_> {
 
     fn atomic_template(
         &self,
-        expression: ExpressionOrType,
+        expression: IdentOrTypeId,
         template_parameters: &TemplateParameters,
         result: &mut InferenceResult,
     ) -> Type {
@@ -833,17 +823,13 @@ impl ExpressionInferenceContext<'_> {
                     InferenceDiagnosticKind::TemplateMismatch {
                         expression,
                         expected: TypeOrValueExpectation::Type(TypeExpectation::IntegerScalar),
-                        actual: format!("{template_parameter:?}"),
+                        actual: pretty_type_or_value(self.db, &template_parameter),
                     },
                 );
                 TypeKind::Error.intern(self.db)
             },
             None => {
-                // TODO this is duplicated with expect_n_templates
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::MissingTemplateArgument { expression },
-                );
+                // expect_n_templates emitted the error
                 TypeKind::Error.intern(self.db)
             },
         }
@@ -851,7 +837,7 @@ impl ExpressionInferenceContext<'_> {
 
     fn texture_sampled_template(
         &self,
-        expression: ExpressionOrType,
+        expression: IdentOrTypeId,
         template_parameters: &TemplateParameters,
         result: &mut InferenceResult,
     ) -> Result<SampledType, ()> {
@@ -886,17 +872,13 @@ impl ExpressionInferenceContext<'_> {
                     InferenceDiagnosticKind::TemplateMismatch {
                         expression,
                         expected: TypeOrValueExpectation::Type(TypeExpectation::IntegerScalar),
-                        actual: format!("{template_parameter:?}"),
+                        actual: pretty_type_or_value(self.db, &template_parameter),
                     },
                 );
                 Err(())
             },
             None => {
-                // TODO this is duplicated with expect_n_templates
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::MissingTemplateArgument { expression },
-                );
+                // expect_n_templates emitted the error
                 Err(())
             },
         }
@@ -904,7 +886,7 @@ impl ExpressionInferenceContext<'_> {
 
     fn storage_texture_template(
         &self,
-        expression: ExpressionOrType,
+        expression: IdentOrTypeId,
         template_parameters: &TemplateParameters,
         result: &mut InferenceResult,
     ) -> Result<StorageTextureTemplate, ()> {
@@ -923,17 +905,16 @@ impl ExpressionInferenceContext<'_> {
                     self.store.store_source,
                     InferenceDiagnosticKind::TemplateMismatch {
                         expression,
-                        expected: TypeOrValueExpectation::Enumerant(EnumerantKind::TexelFormat),
-                        actual: format!("{template_parameter:?}"),
+                        expected: TypeOrValueExpectation::Enumerant(EnumerantExpectation::Kind(
+                            EnumerantKind::TexelFormat,
+                        )),
+                        actual: pretty_type_or_value(self.db, &template_parameter),
                     },
                 );
                 return Err(());
             },
             None => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::MissingTemplateArgument { expression },
-                );
+                // expect_n_templates emitted the error
                 return Err(());
             },
         };
@@ -945,17 +926,16 @@ impl ExpressionInferenceContext<'_> {
                     self.store.store_source,
                     InferenceDiagnosticKind::TemplateMismatch {
                         expression,
-                        expected: TypeOrValueExpectation::Enumerant(EnumerantKind::AccessMode),
-                        actual: format!("{template_parameter:?}"),
+                        expected: TypeOrValueExpectation::Enumerant(EnumerantExpectation::Kind(
+                            EnumerantKind::AccessMode,
+                        )),
+                        actual: pretty_type_or_value(self.db, &template_parameter),
                     },
                 );
                 return Err(());
             },
             None => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::MissingTemplateArgument { expression },
-                );
+                // expect_n_templates emitted the error
                 return Err(());
             },
         };
@@ -967,22 +947,21 @@ impl ExpressionInferenceContext<'_> {
 
     pub fn lower_builtin_enumerant(
         &self,
-        expression: ExpressionOrType,
+        expression: IdentOrTypeId,
         name: &Name,
         result: &mut InferenceResult,
     ) -> Lowered {
-        match Enumerant::from_str(name.as_str()) {
-            Ok(enumerant) => Lowered::Enumerant(enumerant),
-            Err(()) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::ResolutionDiagnostic {
-                        expression,
-                        diagnostic: ResolutionDiagnostic::UnresolvedName { name: name.clone() },
-                    },
-                );
-                Lowered::Type(self.error_type())
-            },
+        if let Ok(enumerant) = Enumerant::from_str(name.as_str()) {
+            Lowered::Enumerant(enumerant)
+        } else {
+            result.push_diagnostic(
+                self.store.store_source,
+                InferenceDiagnosticKind::ResolutionDiagnostic {
+                    expression,
+                    diagnostic: ResolutionDiagnostic::UnresolvedName { name: name.clone() },
+                },
+            );
+            Lowered::Type(self.error_type())
         }
     }
 
@@ -992,7 +971,7 @@ impl ExpressionInferenceContext<'_> {
     )]
     pub fn lower_builtin_declaration(
         &self,
-        expression: ExpressionOrType,
+        expression: IdentOrTypeId,
         name: Name,
         result: &mut InferenceResult,
     ) -> Lowered {
@@ -1057,7 +1036,9 @@ impl ExpressionInferenceContext<'_> {
         template_parameters: &mut TemplateParameters,
         result: &mut InferenceResult,
     ) -> AccelerationStructureTags {
-        let expected = TypeOrValueExpectation::Enumerant(EnumerantKind::AccelerationStructureTag);
+        let expected = TypeOrValueExpectation::Enumerant(EnumerantExpectation::Kind(
+            EnumerantKind::AccelerationStructureTag,
+        ));
         let mut acceleration_structure_tags = vec![];
         while let Some((template_parameter, expression)) = template_parameters.take_next() {
             if let TypeOrValue::Enumerant(Enumerant::AccelerationStructureTag(tag)) =
@@ -1070,7 +1051,7 @@ impl ExpressionInferenceContext<'_> {
                     InferenceDiagnosticKind::TemplateMismatch {
                         expression,
                         expected,
-                        actual: format!("{template_parameter:?}"),
+                        actual: pretty_type_or_value(self.db, &template_parameter),
                     },
                 );
 

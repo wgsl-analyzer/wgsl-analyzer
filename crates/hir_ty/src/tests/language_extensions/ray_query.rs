@@ -18,7 +18,6 @@ fn foo() {
         expect![[r#"
             29..39 'acc_struct': ref<handle, acceleration_structure, read>
             84..86 'rq': ref<function, ray_query, read_write>
-            103..187 'rayQue...c3()))': [error]
             122..125 '&rq': ptr<function, ray_query, read_write>
             123..125 'rq': ref<function, ray_query, read_write>
             127..137 'acc_struct': ref<handle, acceleration_structure, read>
@@ -48,7 +47,6 @@ fn foo() {
         expect![[r#"
             68..78 'acc_struct': ref<handle, acceleration_structure<vertex_return>, read>
             138..140 'rq': ref<function, ray_query<vertex_return>, read_write>
-            172..256 'rayQue...c3()))': [error]
             191..194 '&rq': ptr<function, ray_query<vertex_return>, read_write>
             192..194 'rq': ref<function, ray_query<vertex_return>, read_write>
             196..206 'acc_struct': ref<handle, acceleration_structure<vertex_return>, read>

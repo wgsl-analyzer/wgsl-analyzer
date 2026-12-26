@@ -167,7 +167,7 @@ fn no_generator_overload_no_arguments() {
     check_diagnostics(
         "fn foo() { var x = mat2x2(); }",
         expect![[r#"
-            19..27 wgsl-analyzer Error 18: no overload of function `mat2x2` found that takes no arguments
+            19..25 wgsl-analyzer Error 18: no overload of function `mat2x2` found that takes no arguments
         "#]],
     );
 }
@@ -177,7 +177,7 @@ fn no_generator_overload_some_arguments() {
     check_diagnostics(
         "fn foo() { var x = mat2x2(1, 2, 3, 4, 5); }",
         expect![[r#"
-            19..40 wgsl-analyzer Error 18: no overload of constructor `mat2x2` found for arguments of type (integer, integer, integer, integer, integer)
+            19..25 wgsl-analyzer Error 18: no overload of constructor `mat2x2` found for arguments of type (integer, integer, integer, integer, integer)
         "#]],
     );
 }
@@ -197,7 +197,7 @@ fn no_constructor() {
     check_diagnostics(
         "fn foo() { var x = vec2f(1, 2, 3); }",
         expect![[r#"
-            19..33 wgsl-analyzer Error 17: no overload of constructor `vec2<f32>` found for arguments of type (integer, integer, integer)
+            19..24 wgsl-analyzer Error 17: no overload of constructor `vec2<f32>` found for arguments of type (integer, integer, integer)
         "#]],
     );
 }
@@ -271,7 +271,7 @@ fn no_host_shareable_error_for_undefined_struct() {
 var<storage> lines: array<LineSegment>;
 ",
         expect![[r#"
-            48..59 wgsl-analyzer Error 14: `LineSegment` not found in scope
+            48..59 wgsl-analyzer Error 42: `LineSegment` not found in scope
         "#]],
     );
 }
@@ -317,7 +317,7 @@ var<storage
             101..101 wgsl-analyzer Error 16: invalid syntax, expected one of: ':', '=', ';'
             22..25 wgsl-analyzer Error 12: address space is only valid for handle or texture types
             26..33 wgsl-analyzer Error 21: unexpected template argument
-            26..33 wgsl-analyzer Error 21: unexpected template argument
+            35..39 wgsl-analyzer Error 21: unexpected template argument
         "#]],
     );
 }
@@ -346,7 +346,7 @@ fn invalid_bitcast() {
 fn foo() { let bar: f32 = bitcast<f32>(vec4u(1, 2, 3, 4)); }
 ",
         expect![[r#"
-            26..57 wesl-rs Error 22: `bitcast` argument must have the same byte length as the template type
+            26..38 wesl-rs Error 22: `bitcast` argument must have the same byte length as the template type
         "#]],
     );
 }
@@ -384,7 +384,7 @@ fn binding_array_invalid() {
 @group(0) @binding(0) var textures: binding_array;
 ",
         expect![[r#"
-            36..49 wgsl-analyzer Error 13: missing template arguments
+            36..49 wgsl-analyzer Error 42: expected 1 to 2 template arguments but got 0
         "#]],
     );
 }
@@ -548,7 +548,7 @@ var<task_payload> foo: f16;
 ",
         expect![[r#"
             0..3 wgsl-analyzer Error 12: type is not compatible with `task_payload` address space
-            23..26 wgsl-analyzer Error 13: missing enable extension f16
+            23..26 wgsl-analyzer Error 38: missing enable extension: f16
         "#]],
     );
 }
@@ -588,16 +588,16 @@ fn foo() {
 }
 ",
         expect![[r#"
-            79..92 wgsl-analyzer Error 6: type `array<bool>` is not constructible
-            128..140 wgsl-analyzer Error 6: type `array<i32>` is not constructible
-            178..190 wgsl-analyzer Error 6: type `array<u32>` is not constructible
-            217..229 wgsl-analyzer Error 6: type `array<f32>` is not constructible
-            256..268 wgsl-analyzer Error 6: type `array<f16>` is not constructible
-            306..319 wgsl-analyzer Error 6: type `atomic<i32>` is not constructible
-            358..371 wgsl-analyzer Error 6: type `atomic<u32>` is not constructible
-            394..399 wgsl-analyzer Error 6: type `Foo` is not constructible
-            420..446 wgsl-analyzer Error 6: type `ptr<u32>` is not constructible
-            513..553 wgsl-analyzer Error 6: type `texture_storage_2d<rgba16float,write>` is not constructible
+            79..90 wgsl-analyzer Error 6: type `array<bool>` is not constructible
+            128..138 wgsl-analyzer Error 6: type `array<i32>` is not constructible
+            178..188 wgsl-analyzer Error 6: type `array<u32>` is not constructible
+            217..227 wgsl-analyzer Error 6: type `array<f32>` is not constructible
+            256..266 wgsl-analyzer Error 6: type `array<f16>` is not constructible
+            306..317 wgsl-analyzer Error 6: type `atomic<i32>` is not constructible
+            358..369 wgsl-analyzer Error 6: type `atomic<u32>` is not constructible
+            394..397 wgsl-analyzer Error 6: type `Foo` is not constructible
+            420..444 wgsl-analyzer Error 6: type `ptr<u32>` is not constructible
+            513..551 wgsl-analyzer Error 6: type `texture_storage_2d<rgba16float,write>` is not constructible
         "#]],
     );
 }
@@ -611,7 +611,7 @@ fn foo() {
 }
 ",
         expect![[r#"
-            15..30 wgsl-analyzer Error 7: expected 0 parameters, found 1
+            23..29 wgsl-analyzer Error 7: expected 0 parameters, found 1
         "#]],
     );
 }
@@ -625,7 +625,8 @@ fn foo() {
 }
 ",
         expect![[r#"
-            15..34 wgsl-analyzer Error 7: expected 0 parameters, found 1
+            27..32 wgsl-analyzer Error 40: function returns void
+            23..33 wgsl-analyzer Error 7: expected 0 parameters, found 1
         "#]],
     );
 }
@@ -639,7 +640,7 @@ fn foo() {
 }
 ",
         expect![[r#"
-            23..34 wesl-rs Error 22: invalid function call signature: `bitcast(f32)`
+            23..30 wesl-rs Error 22: invalid function call signature: `bitcast(f32)`
         "#]],
     );
 }
@@ -654,7 +655,7 @@ fn foo() {
 }
 ",
         expect![[r#"
-            23..36 wesl-rs Error 22: invalid function call signature: `sqrt<f32>(f32)`
+            23..32 wesl-rs Error 22: invalid function call signature: `sqrt<f32>(f32)`
         "#]],
     );
 }
@@ -690,8 +691,8 @@ var<storage> c: vec2<Foo>; // error = optimistic
         expect![[r#"
             22..25 wgsl-analyzer Error 12: type is not host-shareable
             72..75 wgsl-analyzer Error 12: type is not host-shareable
-            144..147 wgsl-analyzer Error 14: `Foo` not found in scope
-            144..147 wgsl-analyzer Error 14: unexpected template argument, expected a scalar, actual: [error]
+            144..147 wgsl-analyzer Error 42: `Foo` not found in scope
+            144..147 wgsl-analyzer Error 41: expected `i32 or u32`, found `[error]`
         "#]],
     );
 }
@@ -733,7 +734,7 @@ fn indeterminate_index() {
 var<storage> x: u32 = vec2(1, 2)[y];
         ",
         expect![[r#"
-            55..56 wgsl-analyzer Error 14: `y` not found in scope
+            55..56 wgsl-analyzer Error 42: `y` not found in scope
         "#]],
     );
 }
@@ -762,7 +763,7 @@ var<workgroup> c: Foo;
         ",
         expect![[r#"
             0..3 wgsl-analyzer Error 12: type is not workgroup compatible
-            71..74 wgsl-analyzer Error 13: `Foo` not found in scope
+            71..74 wgsl-analyzer Error 42: `Foo` not found in scope
         "#]],
     );
 }
@@ -832,7 +833,7 @@ const b: f16 = 4;
 ",
         expect![[r#"
             10..12 wgsl-analyzer Error 38: missing enable extension: f16
-            23..26 wgsl-analyzer Error 13: missing enable extension f16
+            23..26 wgsl-analyzer Error 38: missing enable extension: f16
         "#]],
     );
 }
@@ -846,9 +847,9 @@ const b: i64 = 4li;
 ",
         expect![[r#"
             15..18 wgsl-analyzer Error 38: missing enable extension: wgpu_int64
-            9..12 wgsl-analyzer Error 13: missing enable extension wgpu_int64
+            9..12 wgsl-analyzer Error 38: missing enable extension: wgpu_int64
             35..38 wgsl-analyzer Error 38: missing enable extension: wgpu_int64
-            29..32 wgsl-analyzer Error 13: missing enable extension wgpu_int64
+            29..32 wgsl-analyzer Error 38: missing enable extension: wgpu_int64
         "#]],
     );
 }
@@ -862,7 +863,7 @@ const b: f64 = 4;
 ",
         expect![[r#"
             10..15 wgsl-analyzer Error 38: missing enable extension: wgpu_f64
-            26..29 wgsl-analyzer Error 13: missing enable extension wgpu_f64
+            26..29 wgsl-analyzer Error 38: missing enable extension: wgpu_f64
             32..33 wgsl-analyzer Error 2: expected f64, found integer
         "#]],
     );
@@ -875,7 +876,7 @@ fn atomic_template_valid() {
 var<storage> c: atomic<f32>;
 ",
         expect![[r#"
-            23..26 wgsl-analyzer Error 14: unexpected template argument, expected i32 or u32, actual: f32
+            23..26 wgsl-analyzer Error 41: expected `i32 or u32`, found `f32`
         "#]],
     );
 }
@@ -888,7 +889,7 @@ enable wgpu_int64;
 var<storage> c: atomic<f32>;
 ",
         expect![[r#"
-            42..45 wgsl-analyzer Error 14: unexpected template argument, expected i32, u32, i64, or u64, actual: f32
+            42..45 wgsl-analyzer Error 41: expected `i32 or u32`, found `f32`
         "#]],
     );
 }

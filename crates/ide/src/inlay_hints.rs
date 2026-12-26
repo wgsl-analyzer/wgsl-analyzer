@@ -1,6 +1,6 @@
 use std::{fmt, hash, iter, mem};
 
-use ast::Expression as AstExpression;
+use ast::{Expression as AstExpression, IdentExpression as AstIdentExpression};
 use base_db::{EditionedFileId, FileId, FileRange, Intern as _, Lookup as _, TextRange};
 use hir::{AddressSpace, Field, HasSource as _, Semantics};
 use hir_def::{
@@ -447,7 +447,7 @@ fn get_hints(
                     semantics,
                     config,
                     node,
-                    &expression,
+                    &function_call_expression.ident_expression()?,
                     function_call_expression.parameters()?.arguments(),
                 )?;
             },
@@ -538,12 +538,12 @@ fn function_hints(
     semantics: &Semantics<'_>,
     config: &InlayHintsConfig,
     node: &SyntaxNode,
-    expression: &AstExpression,
+    expression: &AstIdentExpression,
     parameter_expressions: AstChildren<AstExpression>,
 ) -> Option<()> {
-    let container = semantics.find_container(file_id, node)?;
+    let container = semantics.find_container(file_id, expression.syntax())?;
     let analyzed = semantics.analyze(container.as_def_with_body_id()?);
-    let expression = analyzed.expression_id(expression)?;
+    let expression = analyzed.ident_expression_id(expression)?;
     let resolved = analyzed.infer.call_resolution(expression)?;
     let function = match resolved {
         ResolvedCall::Function(function) => function.lookup(analyzed.db),

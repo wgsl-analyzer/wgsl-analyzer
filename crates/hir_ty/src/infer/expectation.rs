@@ -1,4 +1,4 @@
-use wgsl_types::syntax::EnumerantKind;
+use wgsl_types::syntax::{Enumerant, EnumerantKind};
 
 use crate::ty::{ScalarType, Type, TypeKind};
 
@@ -20,42 +20,31 @@ impl TypeExpectation {
         self,
         db: &dyn crate::db::HirDatabase,
         r#type: Type,
-    ) -> Result<(), ()> {
+    ) -> bool {
         // Avoid emitting duplicate errors
         if r#type.is_err(db) {
-            return Ok(());
+            return true;
         }
         match self {
             Self::Exact(expected_type) => {
-                if expected_type.kind(db) == TypeKind::Error
+                expected_type.kind(db) == TypeKind::Error
                     || r#type.is_convertible_to(expected_type, db)
-                {
-                    Ok(())
-                } else {
-                    Err(())
-                }
             },
             Self::IntegerScalar => {
-                if let TypeKind::Scalar(
-                    ScalarType::I32 | ScalarType::U32 | ScalarType::I64 | ScalarType::U64,
-                ) = r#type.kind(db).unref(db).as_ref()
-                {
-                    Ok(())
-                } else {
-                    Err(())
-                }
+                matches!(
+                    r#type.kind(db).unref(db).as_ref(),
+                    TypeKind::Scalar(
+                        ScalarType::I32 | ScalarType::U32 | ScalarType::I64 | ScalarType::U64,
+                    )
+                )
             },
             Self::IntegerIndex => {
-                if let TypeKind::Scalar(
-                    ScalarType::I32 | ScalarType::U32 | ScalarType::AbstractInt,
-                ) = r#type.kind(db).unref(db).as_ref()
-                {
-                    Ok(())
-                } else {
-                    Err(())
-                }
+                matches!(
+                    r#type.kind(db).unref(db).as_ref(),
+                    TypeKind::Scalar(ScalarType::I32 | ScalarType::U32 | ScalarType::AbstractInt,)
+                )
             },
-            Self::Any => Ok(()),
+            Self::Any => true,
         }
     }
 }
@@ -63,14 +52,21 @@ impl TypeExpectation {
 #[derive(PartialEq, Eq, Debug, Clone, Copy)]
 pub enum ValueExpectation {
     IntegerScalar,
+    Any,
 }
 
 #[derive(PartialEq, Eq, Debug, Clone, Copy)]
 pub enum TypeOrValueExpectation {
     Type(TypeExpectation),
-    Enumerant(EnumerantKind),
+    Enumerant(EnumerantExpectation),
     Value(ValueExpectation),
     Any,
+}
+
+#[derive(PartialEq, Eq, Debug, Clone, Copy)]
+pub enum EnumerantExpectation {
+    Exact(Enumerant),
+    Kind(EnumerantKind),
 }
 
 impl TypeOrValueExpectation {

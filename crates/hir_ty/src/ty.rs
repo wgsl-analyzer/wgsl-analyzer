@@ -899,21 +899,21 @@ impl TryFrom<LiteralInstance> for ArraySize {
         match value {
             LiteralInstance::I32(number) => u32::try_from(number)
                 .and_then(NonZeroU32::try_from)
-                .map_err(|_| ())
+                .map_err(|_error| ())
                 .map(ArraySize::Constant),
             LiteralInstance::U32(number) => NonZeroU32::try_from(number)
-                .map_err(|_| ())
+                .map_err(|_error| ())
                 .map(ArraySize::Constant),
             LiteralInstance::AbstractInt(number) | LiteralInstance::I64(number) => {
                 // skips handling array<E, 1li>() or array<E, 99999999999999999999999999>()
                 u32::try_from(number)
                     .and_then(NonZeroU32::try_from)
-                    .map_err(|_| ())
+                    .map_err(|_error| ())
                     .map(ArraySize::Constant)
             },
             LiteralInstance::U64(number) => u32::try_from(number)
                 .and_then(NonZeroU32::try_from)
-                .map_err(|_| ())
+                .map_err(|_error| ())
                 .map(ArraySize::Constant),
             LiteralInstance::Bool(_)
             | LiteralInstance::AbstractFloat(_)

@@ -4,12 +4,12 @@ use base_db::{EditionedFileId, Intern as _, Lookup as _};
 use hir_def::{
     body::BindingId,
     db::{DefinitionWithBodyId, GlobalConstantId, GlobalVariableId, OverrideId, StructId},
-    expression::{BinaryOperation, Expression, ExpressionId, ExpressionOrType, UnaryOperator},
-    expression_store::{ExpressionStore, path::Path},
+    expression::{BinaryOperation, Expression, ExpressionId, UnaryOperator},
+    expression_store::ExpressionStore,
     item_tree::Name,
     resolver::{ResolveKind, Resolver},
     signature::{FieldId, StructSignature},
-    type_specifier::{IdentExpression, TypeSpecifierId},
+    type_specifier::{IdentExpressionId, IdentOrTypeId, TypeSpecifierId},
 };
 use syntax::ExtensionsConfig;
 use wgsl_types::{
@@ -22,7 +22,7 @@ use wgsl_types::{
 use crate::{
     db::HirDatabase,
     diagnostics::InferenceDiagnosticKind,
-    function::ResolvedFunctionId,
+    function::{FunctionDetails, ResolvedFunctionId},
     infer::{
         InferenceResult, TypeExpectation,
         generics::TemplateParameters,
@@ -42,7 +42,6 @@ pub struct ExpressionInferenceContext<'db> {
     pub(crate) extensions: &'db ExtensionsConfig,
     pub(crate) store: &'db ExpressionStore,
 
-    // TODO: Hmmm
     pub(crate) types: DefaultTypes,
 }
 
@@ -92,20 +91,19 @@ impl<'db> ExpressionInferenceContext<'db> {
                 name,
             } => self.infer_field_expression(expression, *field_expression, name, resolver, result),
             Expression::Call {
-                ident_expression,
+                identifier,
                 arguments,
             } => {
-                let arguments: Vec<_> = arguments
-                    .iter()
-                    .map(|&argument| {
-                        (
-                            argument,
-                            self.infer_expression(argument, resolver, result)
-                                .loaded(self.db),
-                        )
-                    })
-                    .collect();
-                self.infer_function_call(expression, ident_expression, &arguments, resolver, result)
+                let r#type = self.infer_function_call(*identifier, arguments, resolver, result);
+                if let Some(r#type) = r#type {
+                    r#type
+                } else {
+                    result.push_diagnostic(
+                        self.store.store_source,
+                        InferenceDiagnosticKind::FunctionReturnsVoid { expression },
+                    );
+                    self.error_type()
+                }
             },
             Expression::Index { left_side, index } => {
                 let left_side = self.infer_expression(*left_side, resolver, result);
@@ -248,8 +246,8 @@ impl<'db> ExpressionInferenceContext<'db> {
                 };
                 type_kind.intern(self.db)
             },
-            Expression::IdentExpression(ident_expression) => {
-                self.infer_identifier_expression(expression, ident_expression, resolver, result)
+            Expression::Ident(ident_expression) => {
+                self.infer_identifier_expression(*ident_expression, resolver, result)
             },
         };
         result.set_expression_type(expression, r#type);
@@ -264,7 +262,7 @@ impl<'db> ExpressionInferenceContext<'db> {
         result: &mut InferenceResult,
     ) -> Type {
         let r#type = self.infer_expression(expression, resolver, result);
-        if expected.matches(self.db, r#type).is_err() {
+        if !expected.matches(self.db, r#type) {
             result.push_diagnostic(
                 self.store.store_source,
                 InferenceDiagnosticKind::TypeMismatch {
@@ -383,6 +381,42 @@ impl<'db> ExpressionInferenceContext<'db> {
         }
     }
 
+    fn infer_function(
+        &self,
+        function: &FunctionDetails,
+        arguments: &[(ExpressionId, Type)],
+        callee: IdentExpressionId,
+        result: &mut InferenceResult,
+    ) -> Option<Type> {
+        if function.parameters.len() == arguments.len() {
+            for (expected, (actual_expression, actual_type)) in
+                function.parameters().zip(arguments.iter().copied())
+            {
+                if !actual_type.is_convertible_to(expected, self.db) {
+                    result.push_diagnostic(
+                        self.store.store_source,
+                        InferenceDiagnosticKind::TypeMismatch {
+                            expression: actual_expression,
+                            actual: actual_type,
+                            expected: TypeExpectation::Exact(expected),
+                        },
+                    );
+                }
+            }
+            function.return_type
+        } else {
+            result.push_diagnostic(
+                self.store.store_source,
+                InferenceDiagnosticKind::FunctionCallArgCountMismatch {
+                    expression: callee,
+                    n_expected: function.parameters.len(),
+                    n_actual: arguments.len(),
+                },
+            );
+            Some(self.error_type())
+        }
+    }
+
     fn infer_unary_op(
         &self,
         expression: ExpressionId,
@@ -464,18 +498,12 @@ impl<'db> ExpressionInferenceContext<'db> {
     }
     fn infer_identifier_expression(
         &self,
-        expression: ExpressionId,
-        ident_expression: &IdentExpression,
+        ident_expression: IdentExpressionId,
         resolver: &Resolver<'_>,
         result: &mut InferenceResult,
     ) -> Type {
-        let lowered = self.lower_expression_or_type(
-            ExpressionOrType::Expression(expression),
-            &ident_expression.path,
-            &ident_expression.template_parameters,
-            resolver,
-            result,
-        );
+        let lowered =
+            self.lower_ident_or_type(IdentOrTypeId::Ident(ident_expression), resolver, result);
 
         match lowered {
             Lowered::GlobalConstant(id) => {
@@ -501,14 +529,14 @@ impl<'db> ExpressionInferenceContext<'db> {
                 result.push_diagnostic(
                     self.store.store_source,
                     InferenceDiagnosticKind::UnexpectedLoweredKind {
-                        expression: ExpressionOrType::Expression(expression),
+                        expression: IdentOrTypeId::Ident(ident_expression),
                         expected: LoweredKind::Variable,
                         actual: lowered.kind(),
-                        path: ident_expression.path.clone(),
                     },
                 );
                 self.error_type()
             },
+            Lowered::Error => self.error_type(),
         }
     }
     fn infer_vector_access_expression(
@@ -682,41 +710,34 @@ impl<'db> ExpressionInferenceContext<'db> {
     }
 
     /// Lowers the function call expression: `identifier(arguments)`.
-    fn infer_function_call(
+    pub(crate) fn infer_function_call(
         &self,
-        function_call_expression: ExpressionId,
         // https://www.w3.org/TR/WGSL/#callee
-        callee: &IdentExpression,
-        argument_value_expressions: &[(ExpressionId, Type)],
+        callee: IdentExpressionId,
+        arguments: &[ExpressionId],
         resolver: &Resolver<'_>,
         result: &mut InferenceResult,
-    ) -> Type {
-        let lowered = self.lower_expression_or_type(
-            ExpressionOrType::Expression(function_call_expression),
-            &callee.path,
-            &callee.template_parameters,
-            resolver,
-            result,
-        );
-
-        let argument_types = argument_value_expressions
+    ) -> Option<Type> {
+        let arguments: Vec<_> = arguments
             .iter()
-            .map(|(_, r#type)| *r#type)
-            .collect::<Vec<_>>();
+            .map(|&argument| {
+                (
+                    argument,
+                    self.infer_expression(argument, resolver, result)
+                        .loaded(self.db),
+                )
+            })
+            .collect();
+
+        let lowered = self.lower_ident_or_type(IdentOrTypeId::Ident(callee), resolver, result);
 
         match lowered {
-            Lowered::Type(r#type) => self.infer_type_constructor(
-                function_call_expression,
-                r#type,
-                argument_value_expressions,
-                result,
-            ),
-            Lowered::ConstructibleTypeGenerator(generator) => self.infer_type_generator(
-                function_call_expression,
-                generator,
-                argument_value_expressions,
-                result,
-            ),
+            Lowered::Type(r#type) => {
+                Some(self.infer_type_constructor(callee, r#type, &arguments, result))
+            },
+            Lowered::ConstructibleTypeGenerator(generator) => {
+                Some(self.infer_type_generator(callee, generator, &arguments, result))
+            },
             // Lowered::BuiltinConstructor(name, template) => {
             //     if argument_types
             //         .iter()
@@ -731,20 +752,19 @@ impl<'db> ExpressionInferenceContext<'db> {
                 let details = id.lookup(self.db);
                 result
                     .call_resolutions
-                    .insert(function_call_expression, ResolvedCall::Function(id));
-                details.return_type.unwrap_or_else(|| self.error_type())
+                    .insert(callee, ResolvedCall::Function(id));
+                self.infer_function(details, &arguments, callee, result)
             },
             Lowered::BuiltinFunction(name, template) => {
+                let argument_types = arguments
+                    .iter()
+                    .map(|(_, r#type)| *r#type)
+                    .collect::<Vec<_>>();
+
                 if argument_types.iter().any(|r#type| r#type.is_err(self.db)) {
-                    return self.error_type();
+                    return Some(self.error_type());
                 }
-                self.infer_builtin_function(
-                    function_call_expression,
-                    &argument_types,
-                    template,
-                    &name,
-                    result,
-                )
+                self.infer_builtin_function(callee, &argument_types, template, &name, result)
             },
             // uncallable as `identifier()`
             Lowered::Enumerant(_)
@@ -756,25 +776,25 @@ impl<'db> ExpressionInferenceContext<'db> {
                 result.push_diagnostic(
                     self.store.store_source,
                     InferenceDiagnosticKind::UnexpectedLoweredKind {
-                        expression: ExpressionOrType::Expression(function_call_expression),
+                        expression: IdentOrTypeId::Ident(callee),
                         expected: LoweredKind::Function,
                         actual: lowered.kind(),
-                        path: callee.path.clone(),
                     },
                 );
-                self.error_type()
+                Some(self.error_type())
             },
+            Lowered::Error => Some(self.error_type()),
         }
     }
 
     fn infer_builtin_function(
         &self,
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         argument_types: &[Type],
         template_parameters: Option<TemplateParameters>,
         name: &Name,
         result: &mut InferenceResult,
-    ) -> Type {
+    ) -> Option<Type> {
         let mut converter = WgslTypeConverter::new(self.db);
         let wgsl_arguments = converter.to_wt_vec(argument_types);
         let template = converter.to_maybe_vec_template(template_parameters);
@@ -784,17 +804,17 @@ impl<'db> ExpressionInferenceContext<'db> {
             &wgsl_arguments,
         );
         match return_type {
-            Ok(Some(r#type)) => converter.from_wgsl_types(r#type),
-            Ok(None) => self.error_type(), // just a function that doesn't have a return value
+            Ok(Some(r#type)) => Some(converter.from_wgsl_types(r#type)),
+            Ok(None) => None, // just a function that doesn't have a return value
             Err(error) => {
                 result.push_diagnostic(
                     self.store.store_source,
-                    InferenceDiagnosticKind::WgslError {
+                    InferenceDiagnosticKind::WgslErrorForFunction {
                         expression,
                         message: error.to_string(),
                     },
                 );
-                self.error_type()
+                Some(self.error_type())
             },
         }
     }
@@ -802,7 +822,7 @@ impl<'db> ExpressionInferenceContext<'db> {
     /// Constructor for a type with a fully specified template.
     fn infer_type_constructor(
         &self,
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         r#type: Type,
         arguments: &[(ExpressionId, Type)],
         result: &mut InferenceResult,
@@ -859,7 +879,7 @@ impl<'db> ExpressionInferenceContext<'db> {
 
     fn infer_array_constructor(
         &self,
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         r#type: Type,
         arguments: &[(ExpressionId, Type)],
         array_type: &ArrayType,
@@ -903,7 +923,7 @@ impl<'db> ExpressionInferenceContext<'db> {
 
     fn infer_vector_constructor(
         &self,
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         r#type: Type,
         arguments: &[(ExpressionId, Type)],
         vec: &VectorType,
@@ -937,7 +957,7 @@ impl<'db> ExpressionInferenceContext<'db> {
 
     fn infer_matrix_constructor(
         &self,
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         r#type: Type,
         arguments: &[(ExpressionId, Type)],
         matrix: &MatrixType,
@@ -975,7 +995,7 @@ impl<'db> ExpressionInferenceContext<'db> {
     /// Constructor for just a type name.
     fn infer_type_generator(
         &self,
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         generator: ConstructibleTypeGenerator,
         arguments: &[(ExpressionId, Type)],
         result: &mut InferenceResult,
@@ -995,7 +1015,7 @@ impl<'db> ExpressionInferenceContext<'db> {
 
     fn infer_array_generator(
         &self,
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         arguments: &[(ExpressionId, Type)],
         array_type: &ArrayType,
         result: &mut InferenceResult,
@@ -1061,7 +1081,7 @@ impl<'db> ExpressionInferenceContext<'db> {
 
     fn infer_vector_generator(
         &self,
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         arguments: &[(ExpressionId, Type)],
         vector_type: &VectorType,
         result: &mut InferenceResult,
@@ -1105,7 +1125,7 @@ impl<'db> ExpressionInferenceContext<'db> {
 
     fn infer_matrix_generator(
         &self,
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         arguments: &[(ExpressionId, Type)],
         matrix_type: &MatrixType,
         result: &mut InferenceResult,
@@ -1150,7 +1170,7 @@ impl<'db> ExpressionInferenceContext<'db> {
 
     fn infer_scalar_constructor(
         &self,
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         r#type: Type,
         arguments: &[(ExpressionId, Type)],
         scalar_type: ScalarType,
@@ -1188,7 +1208,7 @@ impl<'db> ExpressionInferenceContext<'db> {
 
     fn infer_struct_constructor(
         &self,
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         r#type: Type,
         arguments: &[(ExpressionId, Type)],
         struct_id: StructId,
@@ -1245,7 +1265,7 @@ impl<'db> ExpressionInferenceContext<'db> {
 
     fn infer_builtin_struct_constructor(
         &self,
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         r#type: Type,
         arguments: &[(ExpressionId, Type)],
         builtin_struct: &BuiltinStruct,
@@ -1361,14 +1381,24 @@ impl<'db> ExpressionInferenceContext<'db> {
 }
 
 impl ExpressionInferenceContext<'_> {
-    pub fn lower_expression_or_type(
+    pub fn lower_ident_or_type(
         &self,
-        expression: ExpressionOrType,
-        path: &Path,
-        template_parameters: &[ExpressionId],
+        expression: IdentOrTypeId,
         resolver: &Resolver<'_>,
         result: &mut InferenceResult,
     ) -> Lowered {
+        // TODO: Change the ordering. This should stupidly return the resolved type
+        // And the caller should handle template arguments and construct the final type.
+        // (Cause for function overloads, we first have to narrow down the exact function using the argument's types.)
+        let path = match expression {
+            IdentOrTypeId::Ident(index) => &self.store[index].path,
+            IdentOrTypeId::Type(index) => &self.store[index].path,
+        };
+        let template_parameters = match expression {
+            IdentOrTypeId::Ident(index) => &self.store[index].template_parameters,
+            IdentOrTypeId::Type(index) => &self.store[index].template_parameters,
+        };
+
         let resolved_type = resolver.resolve_path(self.db, path);
         let mut template_parameters =
             self.eval_template_args(template_parameters, resolver, result);
@@ -1436,7 +1466,7 @@ impl ExpressionInferenceContext<'_> {
                         diagnostic,
                     },
                 );
-                Lowered::Type(TypeKind::Error.intern(self.db))
+                Lowered::Error
             },
         }
     }
@@ -1447,24 +1477,17 @@ impl ExpressionInferenceContext<'_> {
         resolver: &Resolver<'_>,
         result: &mut InferenceResult,
     ) -> Type {
-        let type_specifier = &self.store[type_specifier_id];
-        let lowered = self.lower_expression_or_type(
-            ExpressionOrType::Type(type_specifier_id),
-            &type_specifier.path,
-            &type_specifier.template_parameters,
-            resolver,
-            result,
-        );
+        let lowered =
+            self.lower_ident_or_type(IdentOrTypeId::Type(type_specifier_id), resolver, result);
         match lowered {
             Lowered::Type(r#type) => r#type,
-            Lowered::ConstructibleTypeGenerator(_) => {
+            Lowered::ConstructibleTypeGenerator(generator) => {
                 result.push_diagnostic(
                     self.store.store_source,
-                    InferenceDiagnosticKind::UnexpectedLoweredKind {
-                        expression: ExpressionOrType::Type(type_specifier_id),
-                        expected: LoweredKind::TypeGenerator,
-                        actual: LoweredKind::Constant,
-                        path: type_specifier.path.clone(),
+                    InferenceDiagnosticKind::TemplateCountMismatch {
+                        expression: IdentOrTypeId::Type(type_specifier_id),
+                        expected: generator.expected_template_count(),
+                        actual: 0,
                     },
                 );
                 TypeKind::Error.intern(self.db)
@@ -1473,10 +1496,9 @@ impl ExpressionInferenceContext<'_> {
                 result.push_diagnostic(
                     self.store.store_source,
                     InferenceDiagnosticKind::UnexpectedLoweredKind {
-                        expression: ExpressionOrType::Type(type_specifier_id),
+                        expression: IdentOrTypeId::Type(type_specifier_id),
                         expected: LoweredKind::Type,
                         actual: LoweredKind::Constant,
-                        path: type_specifier.path.clone(),
                     },
                 );
                 TypeKind::Error.intern(self.db)
@@ -1485,10 +1507,9 @@ impl ExpressionInferenceContext<'_> {
                 result.push_diagnostic(
                     self.store.store_source,
                     InferenceDiagnosticKind::UnexpectedLoweredKind {
-                        expression: ExpressionOrType::Type(type_specifier_id),
+                        expression: IdentOrTypeId::Type(type_specifier_id),
                         expected: LoweredKind::Type,
                         actual: LoweredKind::Enumerant,
-                        path: type_specifier.path.clone(),
                     },
                 );
                 TypeKind::Error.intern(self.db)
@@ -1497,10 +1518,9 @@ impl ExpressionInferenceContext<'_> {
                 result.push_diagnostic(
                     self.store.store_source,
                     InferenceDiagnosticKind::UnexpectedLoweredKind {
-                        expression: ExpressionOrType::Type(type_specifier_id),
+                        expression: IdentOrTypeId::Type(type_specifier_id),
                         expected: LoweredKind::Type,
                         actual: LoweredKind::Function,
-                        path: type_specifier.path.clone(),
                     },
                 );
                 TypeKind::Error.intern(self.db)
@@ -1509,10 +1529,9 @@ impl ExpressionInferenceContext<'_> {
                 result.push_diagnostic(
                     self.store.store_source,
                     InferenceDiagnosticKind::UnexpectedLoweredKind {
-                        expression: ExpressionOrType::Type(type_specifier_id),
+                        expression: IdentOrTypeId::Type(type_specifier_id),
                         expected: LoweredKind::Type,
                         actual: LoweredKind::Local,
-                        path: type_specifier.path.clone(),
                     },
                 );
                 TypeKind::Error.intern(self.db)
@@ -1521,10 +1540,9 @@ impl ExpressionInferenceContext<'_> {
                 result.push_diagnostic(
                     self.store.store_source,
                     InferenceDiagnosticKind::UnexpectedLoweredKind {
-                        expression: ExpressionOrType::Type(type_specifier_id),
+                        expression: IdentOrTypeId::Type(type_specifier_id),
                         expected: LoweredKind::Type,
                         actual: LoweredKind::Override,
-                        path: type_specifier.path.clone(),
                     },
                 );
                 TypeKind::Error.intern(self.db)
@@ -1533,14 +1551,14 @@ impl ExpressionInferenceContext<'_> {
                 result.push_diagnostic(
                     self.store.store_source,
                     InferenceDiagnosticKind::UnexpectedLoweredKind {
-                        expression: ExpressionOrType::Type(type_specifier_id),
+                        expression: IdentOrTypeId::Type(type_specifier_id),
                         expected: LoweredKind::Type,
                         actual: LoweredKind::Variable,
-                        path: type_specifier.path.clone(),
                     },
                 );
                 TypeKind::Error.intern(self.db)
             },
+            Lowered::Error => TypeKind::Error.intern(self.db),
         }
     }
 
@@ -1565,7 +1583,7 @@ impl ExpressionInferenceContext<'_> {
 
     pub(crate) fn expect_n_templates(
         &self,
-        expression: ExpressionOrType,
+        expression: IdentOrTypeId,
         template_parameters: &TemplateParameters,
         expected: RangeInclusive<usize>,
         result: &mut InferenceResult,
@@ -1573,15 +1591,33 @@ impl ExpressionInferenceContext<'_> {
         if template_parameters.len() < expected.start {
             result.push_diagnostic(
                 self.store.store_source,
-                InferenceDiagnosticKind::MissingTemplateArgument { expression },
+                InferenceDiagnosticKind::TemplateCountMismatch {
+                    expression,
+                    expected,
+                    actual: template_parameters.len(),
+                },
             );
         } else if template_parameters.len() > expected.last {
             result.push_diagnostic(
                 self.store.store_source,
-                InferenceDiagnosticKind::UnexpectedTemplateArgument {
-                    expression: todo!("extract from the template arguments"),
+                InferenceDiagnosticKind::TemplateCountMismatch {
+                    expression,
+                    expected,
+                    actual: template_parameters.len(),
                 },
             );
+            let mut template = template_parameters.clone();
+            for _ in expected {
+                std::mem::drop(template.take_next());
+            }
+            while let Some((_, template_expression)) = template.take_next() {
+                result.push_diagnostic(
+                    self.store.store_source,
+                    InferenceDiagnosticKind::UnexpectedTemplateArgument {
+                        expression: template_expression,
+                    },
+                );
+            }
         }
     }
 }
@@ -1599,6 +1635,7 @@ pub enum Lowered {
     BuiltinFunction(Name, Option<TemplateParameters>),
     // BuiltinConstructor(Name, Option<TemplateParameters>),
     BuiltinDeclaration(Name, Instance),
+    Error,
 }
 
 impl Lowered {
@@ -1606,13 +1643,14 @@ impl Lowered {
     pub const fn kind(&self) -> LoweredKind {
         match self {
             Self::Type(_) => LoweredKind::Type,
-            Self::ConstructibleTypeGenerator(_) /*| Self::BuiltinConstructor(_, _) */ => LoweredKind::TypeGenerator,
+            Self::ConstructibleTypeGenerator(_) => LoweredKind::TypeGenerator,
             Self::Function(_) | Self::BuiltinFunction(_, _) => LoweredKind::Function,
             Self::GlobalConstant(_) | Self::BuiltinDeclaration(_, _) => LoweredKind::Constant,
             Self::GlobalVariable(_) => LoweredKind::Variable,
             Self::Override(_) => LoweredKind::Override,
             Self::Local(_) => LoweredKind::Local,
             Self::Enumerant(_) => LoweredKind::Enumerant,
+            Self::Error => LoweredKind::Error,
         }
     }
 }

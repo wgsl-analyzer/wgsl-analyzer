@@ -430,11 +430,7 @@ impl Collector<'_> {
                 Statement::BreakIf { condition }
             },
             ast::Statement::FunctionCallStatement(function_call) => {
-                let expression = self.collect_expression_opt(
-                    function_call
-                        .expression()
-                        .map(ast::Expression::FunctionCall),
-                );
+                let expression = self.collect_expression_opt(function_call.expression());
                 Statement::FunctionCall { expression }
             },
             ast::Statement::LoopStatement(statement) => {

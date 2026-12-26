@@ -18,12 +18,14 @@ use crate::{
     InFile,
     body::Body,
     db::{DefinitionWithBodyId, ModuleDefinitionId},
-    expression::{Expression, ExpressionId, ExpressionOrType},
+    expression::{Expression, ExpressionId},
     signature::{
         AssertStatementSignature, ConstantSignature, FunctionSignature, OverrideSignature,
         StructSignature, TypeAliasSignature, VariableSignature,
     },
-    type_specifier::{TypeSpecifier, TypeSpecifierId},
+    type_specifier::{
+        IdentExpression, IdentExpressionId, IdentOrTypeId, TypeSpecifier, TypeSpecifierId,
+    },
 };
 
 #[derive(PartialEq, Eq, Debug)]
@@ -34,6 +36,7 @@ pub struct SyntheticSyntax;
 pub struct ExpressionStore {
     pub exprs: Arena<Expression>,
     pub types: Arena<TypeSpecifier>,
+    pub idents: Arena<IdentExpression>,
     /// Used for signatures and for bodies.
     /// For example, a `const foo: vec3<f32> = vec3f(1,2,3);` will have two stores.
     /// One for the `const foo: vec3<f32>` part and another one for `vec3f(1,2,3);`.
@@ -77,6 +80,18 @@ impl Index<TypeSpecifierId> for ExpressionStore {
         index: TypeSpecifierId,
     ) -> &TypeSpecifier {
         &self.types[index]
+    }
+}
+
+impl Index<IdentExpressionId> for ExpressionStore {
+    type Output = IdentExpression;
+
+    #[inline]
+    fn index(
+        &self,
+        index: IdentExpressionId,
+    ) -> &IdentExpression {
+        &self.idents[index]
     }
 }
 
@@ -160,6 +175,9 @@ pub struct ExpressionSourceMap {
     type_map: FxHashMap<AstPointer<ast::TypeSpecifier>, TypeSpecifierId>,
     type_map_back:
         ArenaMap<TypeSpecifierId, Result<AstPointer<ast::TypeSpecifier>, SyntheticSyntax>>,
+    ident_map: FxHashMap<AstPointer<ast::IdentExpression>, IdentExpressionId>,
+    ident_map_back:
+        ArenaMap<IdentExpressionId, Result<AstPointer<ast::IdentExpression>, SyntheticSyntax>>,
 
     /// Diagnostics accumulated during lowering. These contain `AstPtr`s and so are stored in
     /// the source map (since they're just as volatile).
@@ -179,11 +197,14 @@ impl PartialEq for ExpressionSourceMap {
             expression_map_back,
             type_map: _,
             type_map_back,
+            ident_map: _,
+            ident_map_back,
             diagnostics,
         }: &Self = self;
 
         *expression_map_back == other.expression_map_back
             && *type_map_back == other.type_map_back
+            && *ident_map_back == other.ident_map_back
             && *diagnostics == other.diagnostics
     }
 }
@@ -193,6 +214,7 @@ impl PartialEq for ExpressionSourceMap {
 pub struct ExpressionStoreBuilder {
     exprs: Arena<Expression>,
     types: Arena<TypeSpecifier>,
+    idents: Arena<IdentExpression>,
     store_source: ExpressionStoreSource,
 
     expression_map: FxHashMap<AstPointer<ast::Expression>, ExpressionId>,
@@ -201,6 +223,9 @@ pub struct ExpressionStoreBuilder {
     type_map: FxHashMap<AstPointer<ast::TypeSpecifier>, TypeSpecifierId>,
     type_map_back:
         ArenaMap<TypeSpecifierId, Result<AstPointer<ast::TypeSpecifier>, SyntheticSyntax>>,
+    ident_map: FxHashMap<AstPointer<ast::IdentExpression>, IdentExpressionId>,
+    ident_map_back:
+        ArenaMap<IdentExpressionId, Result<AstPointer<ast::IdentExpression>, SyntheticSyntax>>,
 
     diagnostics: Vec<ExpressionStoreDiagnostic>,
 }
@@ -246,24 +271,31 @@ impl ExpressionStoreBuilder {
         let Self {
             mut exprs,
             mut types,
+            mut idents,
             store_source,
             mut expression_map,
             mut expression_map_back,
             mut type_map,
             mut type_map_back,
+            mut ident_map,
+            mut ident_map_back,
             mut diagnostics,
         } = self;
         exprs.shrink_to_fit();
         types.shrink_to_fit();
+        idents.shrink_to_fit();
         expression_map.shrink_to_fit();
         expression_map_back.shrink_to_fit();
         type_map.shrink_to_fit();
         type_map_back.shrink_to_fit();
+        ident_map.shrink_to_fit();
+        ident_map_back.shrink_to_fit();
         diagnostics.shrink_to_fit();
         (
             ExpressionStore {
                 exprs,
                 types,
+                idents,
                 store_source,
             },
             ExpressionSourceMap {
@@ -271,6 +303,8 @@ impl ExpressionStoreBuilder {
                 expression_map_back,
                 type_map,
                 type_map_back,
+                ident_map,
+                ident_map_back,
                 diagnostics,
             },
         )
@@ -308,16 +342,32 @@ impl ExpressionSourceMap {
         self.type_map_back[expression].as_ref()
     }
 
-    pub fn expression_or_type_to_source(
+    #[must_use]
+    pub fn lookup_ident_expression(
         &self,
-        expression_or_type: ExpressionOrType,
-    ) -> Result<AstPointer<Either<ast::Expression, ast::TypeSpecifier>>, &SyntheticSyntax> {
-        match expression_or_type {
-            ExpressionOrType::Expression(expression) => self
-                .expression_to_source(expression)
+        source: &AstPointer<ast::IdentExpression>,
+    ) -> Option<IdentExpressionId> {
+        self.ident_map.get(source).copied()
+    }
+
+    pub fn ident_expression_to_source(
+        &self,
+        expression: IdentExpressionId,
+    ) -> Result<&AstPointer<ast::IdentExpression>, &SyntheticSyntax> {
+        self.ident_map_back[expression].as_ref()
+    }
+
+    pub fn ident_or_type_to_source(
+        &self,
+        ident_or_type: IdentOrTypeId,
+    ) -> Result<AstPointer<Either<ast::IdentExpression, ast::TypeSpecifier>>, &SyntheticSyntax>
+    {
+        match ident_or_type {
+            IdentOrTypeId::Ident(id) => self
+                .ident_expression_to_source(id)
                 .map(|value| value.clone().wrap_left()),
-            ExpressionOrType::Type(r#type) => self
-                .type_specifier_to_source(r#type)
+            IdentOrTypeId::Type(id) => self
+                .type_specifier_to_source(id)
                 .map(|value| value.clone().wrap_right()),
         }
     }
