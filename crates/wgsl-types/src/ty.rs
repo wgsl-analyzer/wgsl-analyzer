@@ -532,7 +532,7 @@ impl Ty for Instance {
             Self::Ptr(p) => p.ty(),
             Self::Ref(r) => r.ty(),
             Self::Atomic(a) => a.ty(),
-            Self::Opaque(t) => t.ty(),
+            Self::Unknown => Type::Unknown,
         }
     }
     fn inner_ty(&self) -> Type {
@@ -545,7 +545,7 @@ impl Ty for Instance {
             Self::Ptr(p) => p.inner_ty(),
             Self::Ref(r) => r.inner_ty(),
             Self::Atomic(a) => a.inner_ty(),
-            Self::Opaque(t) => t.inner_ty(),
+            Self::Unknown => Type::Unknown,
         }
     }
 }

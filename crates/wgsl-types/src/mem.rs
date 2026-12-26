@@ -25,7 +25,7 @@ impl Instance {
             Self::Ptr(_) => None,
             Self::Ref(_) => None,
             Self::Atomic(a) => a.inner().to_buffer(),
-            Self::Opaque(_) => None,
+            Self::Unknown => None,
         }
     }
 

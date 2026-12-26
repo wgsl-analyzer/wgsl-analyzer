@@ -57,7 +57,7 @@ impl Display for Instance {
             Self::Ptr(inst) => write!(f, "{inst}"),
             Self::Ref(inst) => write!(f, "{inst}"),
             Self::Atomic(inst) => write!(f, "{inst}"),
-            Self::Opaque(ty) => write!(f, "__opaque<{ty}>"),
+            Self::Unknown => write!(f, "[error]"),
         }
     }
 }

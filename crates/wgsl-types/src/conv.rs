@@ -324,7 +324,7 @@ impl Convert for Instance {
             Self::Ptr(_) => None,
             Self::Ref(r) => r.read().ok()?.convert_to(ty), // this is the "load rule". Also performed by `eval_value`.
             Self::Atomic(_) => None,
-            Self::Opaque(_) => None,
+            Self::Unknown => Some(Self::Unknown),
         }
     }
 
@@ -341,7 +341,7 @@ impl Convert for Instance {
             Self::Ptr(_) => None,
             Self::Ref(r) => r.read().ok()?.convert_inner_to(ty), // this is the "load rule". Also performed by `eval_value`.
             Self::Atomic(_) => None,
-            Self::Opaque(_) => None,
+            Self::Unknown => Some(Self::Unknown),
         }
     }
 }
