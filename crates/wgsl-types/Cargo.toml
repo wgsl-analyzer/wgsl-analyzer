@@ -1,0 +1,20 @@
+[package]
+name = "wgsl-types"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "Type-checking of WGSL types and builtins"
+repository.workspace = true
+license.workspace = true
+
+[features]
+default = ["naga-ext"]
+naga-ext = []
+
+[dependencies]
+half = { version = "2.7.1", features = ["num-traits"] }
+itertools.workspace = true
+num-traits = "0.2.19"
+
+[lints]
+workspace = true
