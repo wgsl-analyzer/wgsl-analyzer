@@ -958,6 +958,7 @@ impl<'db> InferenceContext<'db> {
                 } = &body[*expression]
                 {
                     let r#type = inference.infer_function_call(
+                        *expression,
                         *identifier,
                         arguments,
                         &resolver,

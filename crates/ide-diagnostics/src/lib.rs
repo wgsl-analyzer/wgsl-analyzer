@@ -643,7 +643,7 @@ pub fn semantic_diagnostics(
                         frange.range,
                     )
                 },
-                AnyDiagnostic::FunctionReturnsVoid { expression } => {
+                AnyDiagnostic::FunctionHasNoReturnValue { expression } => {
                     let source = expression.value.to_node(&root);
                     let frange = original_file_range(db, expression.file_id, source.syntax());
                     Diagnostic::new(

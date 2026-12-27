@@ -89,7 +89,7 @@ pub enum AnyDiagnostic {
     FunctionCallMissing {
         expression: InFile<AstPointer<ast::Expression>>,
     },
-    FunctionReturnsVoid {
+    FunctionHasNoReturnValue {
         expression: InFile<AstPointer<ast::Expression>>,
     },
     StoreTypeMustBeStorable {
@@ -162,6 +162,8 @@ pub enum AnyDiagnostic {
         range: TextRange,
     },
     ExpectedLoweredKind {
+        // TODO: Consider unify-ing ast::IdentExpression and ast::TypeSpecifier.
+        // See: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1722
         expression: InFile<AstPointer<Either<ast::IdentExpression, ast::TypeSpecifier>>>,
         expected: LoweredKind,
         actual: LoweredKind,
@@ -214,7 +216,7 @@ impl AnyDiagnostic {
             | Self::NoSuchField { expression, name: _, r#type: _  }
             | Self::ArrayAccessInvalidType { expression, r#type: _  }
             | Self::FunctionCallMissing { expression }
-            | Self::FunctionReturnsVoid { expression }
+            | Self::FunctionHasNoReturnValue { expression }
             | Self::StoreTypeMustBeStorable { expression, actual: _  }
             | Self::PrecedenceParensRequired { expression, operation_a: _, operation_b: _ }
             | Self::UnexpectedTemplateArgument { expression }
@@ -406,10 +408,10 @@ pub(crate) fn to_any_diagnostic(
             let source = InFile::new(file_id, pointer);
             AnyDiagnostic::FunctionCallMissing { expression: source }
         },
-        InferenceDiagnosticKind::FunctionReturnsVoid { expression } => {
+        InferenceDiagnosticKind::FunctionHasNoReturnValue { expression } => {
             let pointer = source_map.expression_to_source(*expression).ok()?.clone();
             let source = InFile::new(file_id, pointer);
-            AnyDiagnostic::FunctionReturnsVoid { expression: source }
+            AnyDiagnostic::FunctionHasNoReturnValue { expression: source }
         },
         InferenceDiagnosticKind::NoOverload {
             expression,

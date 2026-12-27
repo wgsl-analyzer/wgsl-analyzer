@@ -75,7 +75,7 @@ pub enum InferenceDiagnosticKind {
     FunctionCallMissing {
         expression: ExpressionId,
     },
-    FunctionReturnsVoid {
+    FunctionHasNoReturnValue {
         expression: ExpressionId,
     },
     NoOverload {

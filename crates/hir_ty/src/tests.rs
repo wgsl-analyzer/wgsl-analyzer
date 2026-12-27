@@ -337,7 +337,7 @@ impl<'db> InferPrinter<'db> {
             InferenceDiagnosticKind::FunctionCallMissing { expression } => {
                 self.print_function_call_missing(source_map, buffer, *expression);
             },
-            InferenceDiagnosticKind::FunctionReturnsVoid { expression } => {
+            InferenceDiagnosticKind::FunctionHasNoReturnValue { expression } => {
                 self.print_function_returns_void(source_map, buffer, *expression);
             },
             InferenceDiagnosticKind::InvalidAddressOf { expression } => {
@@ -463,10 +463,9 @@ impl<'db> InferPrinter<'db> {
         };
         writeln!(
             buffer,
-            "{range:?} '{}': expected {} but got {}",
+            "{range:?} '{}': expected {} but got {actual}",
             ellipsize(text, 15),
             pretty_type_or_value_expectation_with_verbosity(self.db, expected, self.verbosity),
-            actual
         )
         .unwrap();
     }
@@ -959,9 +958,8 @@ impl<'db> InferPrinter<'db> {
 
         writeln!(
             buffer,
-            "{range:?} '{}': is missing enable extension `{}`",
+            "{range:?} '{}': is missing enable extension `{extension}`",
             ellipsize(text, 15),
-            extension,
         )
         .unwrap();
     }

@@ -31,6 +31,11 @@ pub fn pretty_type_expectation(
     pretty_type_expectation_with_verbosity(db, expectation, TypeVerbosity::default())
 }
 
+/// Pretty-print a type expectation.
+///
+/// # Panics
+///
+/// Panics if writing to the internal buffer fails.
 pub fn pretty_type_expectation_with_verbosity(
     db: &dyn HirDatabase,
     expectation: TypeExpectation,
@@ -40,21 +45,26 @@ pub fn pretty_type_expectation_with_verbosity(
 
     match expectation {
         TypeExpectation::Exact(r#type) => {
-            _ = write_type(db, r#type, &mut str, verbosity);
+            write_type(db, r#type, &mut str, verbosity).unwrap();
         },
         TypeExpectation::IntegerScalar => {
-            _ = write!(&mut str, "i32 or u32");
+            write!(&mut str, "i32 or u32").unwrap();
             // ideally this would list all types, such as i64 if the wgpu_int64 extension is enabled
             // see: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1691
         },
         TypeExpectation::IntegerIndex => {
-            _ = write!(&mut str, "i32 or u32");
+            write!(&mut str, "i32 or u32").unwrap();
         },
-        TypeExpectation::Any => _ = write!(&mut str, "any"),
+        TypeExpectation::Any => write!(&mut str, "a type").unwrap(),
     }
     str
 }
 
+/// Pretty-print a value expectation.
+///
+/// # Panics
+///
+/// Panics if writing to the internal buffer fails.
 pub fn pretty_value_expectation_with_verbosity(
     _db: &dyn HirDatabase,
     expectation: ValueExpectation,
@@ -63,8 +73,8 @@ pub fn pretty_value_expectation_with_verbosity(
     let mut str = String::new();
 
     match expectation {
-        ValueExpectation::IntegerScalar => _ = write!(&mut str, "integer"),
-        ValueExpectation::Any => _ = write!(&mut str, "const value"),
+        ValueExpectation::IntegerScalar => write!(&mut str, "integer").unwrap(),
+        ValueExpectation::Any => write!(&mut str, "const value").unwrap(),
     }
     str
 }

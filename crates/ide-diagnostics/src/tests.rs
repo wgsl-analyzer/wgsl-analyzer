@@ -346,7 +346,7 @@ fn invalid_bitcast() {
 fn foo() { let bar: f32 = bitcast<f32>(vec4u(1, 2, 3, 4)); }
 ",
         expect![[r#"
-            26..38 wesl-rs Error 22: `bitcast` argument must have the same byte length as the template type
+            26..57 wesl-rs Error 22: `bitcast` argument must have the same byte length as the template type
         "#]],
     );
 }
@@ -640,7 +640,7 @@ fn foo() {
 }
 ",
         expect![[r#"
-            23..30 wesl-rs Error 22: invalid function call signature: `bitcast(f32)`
+            23..34 wesl-rs Error 22: invalid function call signature: `bitcast(f32)`
         "#]],
     );
 }
@@ -655,7 +655,7 @@ fn foo() {
 }
 ",
         expect![[r#"
-            23..32 wesl-rs Error 22: invalid function call signature: `sqrt<f32>(f32)`
+            23..36 wesl-rs Error 22: invalid function call signature: `sqrt<f32>(f32)`
         "#]],
     );
 }

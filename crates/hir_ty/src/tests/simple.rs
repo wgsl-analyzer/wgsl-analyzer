@@ -1915,7 +1915,7 @@ fn to_wgsl_types_builtin_struct() {
             42..43 'y': [error]
             46..53 'modf(x)': [error]
             51..52 'x': __modf_result_abstract
-            46..50 'modf': `modf` expects a float scalar or vector argument
+            46..53 'modf(x)': `modf` expects a float scalar or vector argument
         "#]],
     );
 }
@@ -2020,16 +2020,16 @@ fn ptr_template() {
             8..12 'bar1': [error]
             18..28 'rgba8unorm': expected address space but got rgba8unorm
             60..64 'bar2': ptr<storage, [error], read_write>
-            79..83 '123i': expected any but got 123i
+            79..83 '123i': expected a type but got 123i
             110..114 'bar3': [error]
             134..144 'rgba8unorm': expected access mode but got rgba8unorm
             159..163 'bar4': ptr<storage, i32, read>
             196..200 'bar5': [error]
             206..209 'f32': expected address space but got f32
             229..233 'bar6': ptr<storage, [error], read>
-            248..270 'accele...ucture': expected any but got acceleration_structure
+            248..270 'accele...ucture': expected a type but got acceleration_structure
             285..289 'bar7': ptr<uniform, i32, read>
-            309..314 'write': expected access mode but got write
+            309..314 'write': expected read but got write
             329..333 'bar8': [error]
             353..355 '1u': expected access mode but got 1u
         "#]],
@@ -2275,7 +2275,7 @@ fn foo() {
             38..49 'sqrt<&y>(y)': [error]
             47..48 'y': i32
             44..45 'y': cannot use unary operator `&` on type `unknown`
-            38..46 'sqrt<&y>': invalid function call signature: `sqrt<[error]>(i32)`
+            38..49 'sqrt<&y>(y)': invalid function call signature: `sqrt<[error]>(i32)`
         "#]],
     );
 }
@@ -2554,7 +2554,7 @@ fn foo() {
             19..20 'x': array<[error]>
             23..34 'array<1>(1)': array<[error]>
             32..33 '1': integer
-            29..30 '1': expected any but got 1
+            29..30 '1': expected a type but got 1
         "#]],
     );
 }
@@ -2571,7 +2571,7 @@ fn foo() {
             19..20 'x': array<[error]>
             23..39 'array<...32>(1)': array<[error]>
             37..38 '1': integer
-            29..30 '1': expected any but got 1
+            29..30 '1': expected a type but got 1
             32..35 'f32': expected integer but got f32
         "#]],
     );

@@ -94,13 +94,14 @@ impl<'db> ExpressionInferenceContext<'db> {
                 identifier,
                 arguments,
             } => {
-                let r#type = self.infer_function_call(*identifier, arguments, resolver, result);
+                let r#type =
+                    self.infer_function_call(expression, *identifier, arguments, resolver, result);
                 if let Some(r#type) = r#type {
                     r#type
                 } else {
                     result.push_diagnostic(
                         self.store.store_source,
-                        InferenceDiagnosticKind::FunctionReturnsVoid { expression },
+                        InferenceDiagnosticKind::FunctionHasNoReturnValue { expression },
                     );
                     self.error_type()
                 }
@@ -712,6 +713,7 @@ impl<'db> ExpressionInferenceContext<'db> {
     /// Lowers the function call expression: `identifier(arguments)`.
     pub(crate) fn infer_function_call(
         &self,
+        expression: ExpressionId,
         // https://www.w3.org/TR/WGSL/#callee
         callee: IdentExpressionId,
         arguments: &[ExpressionId],
@@ -758,13 +760,19 @@ impl<'db> ExpressionInferenceContext<'db> {
             Lowered::BuiltinFunction(name, template) => {
                 let argument_types = arguments
                     .iter()
-                    .map(|(_, r#type)| *r#type)
+                    .map(|(_, r#type)| -> Type { *r#type })
                     .collect::<Vec<_>>();
 
                 if argument_types.iter().any(|r#type| r#type.is_err(self.db)) {
                     return Some(self.error_type());
                 }
-                self.infer_builtin_function(callee, &argument_types, template, &name, result)
+                self.infer_builtin_function_call(
+                    expression,
+                    &argument_types,
+                    template,
+                    &name,
+                    result,
+                )
             },
             // uncallable as `identifier()`
             Lowered::Enumerant(_)
@@ -784,38 +792,6 @@ impl<'db> ExpressionInferenceContext<'db> {
                 Some(self.error_type())
             },
             Lowered::Error => Some(self.error_type()),
-        }
-    }
-
-    fn infer_builtin_function(
-        &self,
-        expression: IdentExpressionId,
-        argument_types: &[Type],
-        template_parameters: Option<TemplateParameters>,
-        name: &Name,
-        result: &mut InferenceResult,
-    ) -> Option<Type> {
-        let mut converter = WgslTypeConverter::new(self.db);
-        let wgsl_arguments = converter.to_wt_vec(argument_types);
-        let template = converter.to_maybe_vec_template(template_parameters);
-        let return_type = wgsl_types::builtin::type_builtin_fn(
-            name.as_str(),
-            template.as_deref(),
-            &wgsl_arguments,
-        );
-        match return_type {
-            Ok(Some(r#type)) => Some(converter.from_wgsl_types(r#type)),
-            Ok(None) => None, // just a function that doesn't have a return value
-            Err(error) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::WgslErrorForFunction {
-                        expression,
-                        message: error.to_string(),
-                    },
-                );
-                Some(self.error_type())
-            },
         }
     }
 
@@ -1387,9 +1363,6 @@ impl ExpressionInferenceContext<'_> {
         resolver: &Resolver<'_>,
         result: &mut InferenceResult,
     ) -> Lowered {
-        // TODO: Change the ordering. This should stupidly return the resolved type
-        // And the caller should handle template arguments and construct the final type.
-        // (Cause for function overloads, we first have to narrow down the exact function using the argument's types.)
         let path = match expression {
             IdentOrTypeId::Ident(index) => &self.store[index].path,
             IdentOrTypeId::Type(index) => &self.store[index].path,

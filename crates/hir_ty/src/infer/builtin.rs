@@ -2,7 +2,10 @@ use std::{range::RangeInclusive, str::FromStr as _};
 
 use base_db::Intern as _;
 use either::Either;
-use hir_def::{item_tree::Name, resolver::ResolutionDiagnostic, type_specifier::IdentOrTypeId};
+use hir_def::{
+    expression::ExpressionId, item_tree::Name, resolver::ResolutionDiagnostic,
+    type_specifier::IdentOrTypeId,
+};
 use syntax::EnableExtension;
 use wgsl_types::{
     Instance,
@@ -18,6 +21,7 @@ use crate::{
         expectation::EnumerantExpectation,
         generics::{TemplateParameters, TypeOrValue},
         infer_expression::{ExpressionInferenceContext, Lowered},
+        wgsl_converter::WgslTypeConverter,
     },
     lower::ConstructibleTypeGenerator,
     ty::{
@@ -28,6 +32,38 @@ use crate::{
 };
 
 impl ExpressionInferenceContext<'_> {
+    pub fn infer_builtin_function_call(
+        &self,
+        expression: ExpressionId,
+        argument_types: &[Type],
+        template_parameters: Option<TemplateParameters>,
+        name: &Name,
+        result: &mut InferenceResult,
+    ) -> Option<Type> {
+        let mut converter = WgslTypeConverter::new(self.db);
+        let wgsl_arguments = converter.to_wt_vec(argument_types);
+        let template = converter.to_maybe_vec_template(template_parameters);
+        let return_type = wgsl_types::builtin::type_builtin_fn(
+            name.as_str(),
+            template.as_deref(),
+            &wgsl_arguments,
+        );
+        match return_type {
+            Ok(Some(r#type)) => Some(converter.from_wgsl_types(r#type)),
+            Ok(None) => None, // just a function that doesn't have a return value
+            Err(error) => {
+                result.push_diagnostic(
+                    self.store.store_source,
+                    InferenceDiagnosticKind::WgslError {
+                        expression,
+                        message: error.to_string(),
+                    },
+                );
+                Some(self.error_type())
+            },
+        }
+    }
+
     #[expect(
         clippy::too_many_lines,
         reason = "it is just a big match and each arm is not complex at all"
@@ -853,7 +889,6 @@ impl ExpressionInferenceContext<'_> {
             Some((TypeOrValue::Type(r#type), _))
                 if TypeKind::Scalar(ScalarType::I32) == r#type.kind(self.db) =>
             {
-                // TODO: Make SampledType implement TryFrom<ScalarType>
                 Ok(SampledType::I32)
             },
             Some((TypeOrValue::Type(r#type), _))
