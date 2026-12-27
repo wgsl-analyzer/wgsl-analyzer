@@ -11,7 +11,7 @@ use triomphe::Arc;
 use crate::{
     HasSource as _,
     attributes::Attribute,
-    db::DefinitionWithBodyId,
+    db::{DefinitionWithBodyId, DefinitionWithExpressionBodyId},
     expression::{ExpressionId, Statement, StatementId},
     expression_store::{ExpressionSourceMap, ExpressionStore, SyntheticSyntax},
     item_tree::Name,
@@ -30,13 +30,9 @@ pub struct Body {
     pub store: ExpressionStore,
     pub statements: Arena<Statement>,
     pub bindings: Arena<Binding>,
-
-    // for global declarations
-    pub main_binding: Option<BindingId>,
     // for functions
     pub parameters: Vec<BindingId>,
-
-    pub root: Either<StatementId, ExpressionId>,
+    pub root: StatementId,
 }
 
 impl std::ops::Deref for Body {
@@ -90,30 +86,6 @@ impl Body {
                 let body = source.value.body();
 
                 lower::lower_function_body(db, file_id, parameters, body)
-            },
-            DefinitionWithBodyId::GlobalVariable(id) => {
-                let location = id.lookup(db);
-                let source = location.source(db);
-
-                lower::lower_global_variable_declaration(db, file_id, &source.value)
-            },
-            DefinitionWithBodyId::GlobalConstant(id) => {
-                let location = id.lookup(db);
-                let source = location.source(db);
-
-                lower::lower_global_constant_declaration(db, file_id, &source.value)
-            },
-            DefinitionWithBodyId::Override(id) => {
-                let location = id.lookup(db);
-                let source = location.source(db);
-
-                lower::lower_override_declaration(db, file_id, &source.value)
-            },
-            DefinitionWithBodyId::GlobalAssertStatement(id) => {
-                let location = id.lookup(db);
-                let source = location.source(db);
-
-                lower::lower_global_assert_statement(db, file_id, &source.value)
             },
         };
 
@@ -178,5 +150,68 @@ impl BodySourceMap {
     #[must_use]
     pub const fn expression_source_map(&self) -> &ExpressionSourceMap {
         &self.expressions
+    }
+}
+
+/// A [`Body`] for items that only contain an expression, such as `var` declarations.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ExpressionBody {
+    pub store: ExpressionStore,
+    pub root: ExpressionId,
+}
+
+impl std::ops::Deref for ExpressionBody {
+    type Target = ExpressionStore;
+
+    #[inline]
+    fn deref(&self) -> &Self::Target {
+        &self.store
+    }
+}
+
+#[salsa::tracked]
+impl ExpressionBody {
+    #[salsa::tracked(returns(deref))]
+    pub fn of(
+        db: &dyn SourceDatabase,
+        definition: DefinitionWithExpressionBodyId,
+    ) -> Arc<Self> {
+        Self::with_source_map(db, definition).0.clone()
+    }
+
+    #[salsa::tracked(lru = 512, returns(ref))]
+    pub fn with_source_map(
+        db: &dyn SourceDatabase,
+        definition: DefinitionWithExpressionBodyId,
+    ) -> (Arc<Self>, Arc<ExpressionSourceMap>) {
+        let file_id = definition.file_id(db);
+        let (body, source_map) = match definition {
+            DefinitionWithExpressionBodyId::GlobalVariable(id) => {
+                let location = id.lookup(db);
+                let source = location.source(db);
+
+                lower::lower_global_variable_declaration(db, file_id, &source.value)
+            },
+            DefinitionWithExpressionBodyId::GlobalConstant(id) => {
+                let location = id.lookup(db);
+                let source = location.source(db);
+
+                lower::lower_global_constant_declaration(db, file_id, &source.value)
+            },
+            DefinitionWithExpressionBodyId::Override(id) => {
+                let location = id.lookup(db);
+                let source = location.source(db);
+
+                lower::lower_override_declaration(db, file_id, &source.value)
+            },
+            DefinitionWithExpressionBodyId::GlobalAssertStatement(id) => {
+                let location = id.lookup(db);
+                let source = location.source(db);
+
+                lower::lower_global_assert_statement(db, file_id, &source.value)
+            },
+        };
+
+        (Arc::new(body), Arc::new(source_map))
     }
 }

@@ -77,7 +77,7 @@ pub(crate) fn complete_names_in_scope(
                 .container
                 .and_then(hir::ChildContainer::as_def_with_body_id)
                 .map(|definition| {
-                    let inference = InferenceResult::of(context.db, definition);
+                    let inference = InferenceResult::of_body(context.db, definition);
                     inference[local]
                 })
                 .map(|r#type| pretty_type(context.db, r#type)),
@@ -124,7 +124,8 @@ fn render_detail(
             format!("struct {}", name.as_str())
         },
         ModuleDefinitionId::GlobalVariable(id) => {
-            let variable_type = InferenceResult::of(db, DefinitionWithBodyId::GlobalVariable(id));
+            let variable_type =
+                InferenceResult::of_body(db, DefinitionWithBodyId::GlobalVariable(id));
             format!(
                 "var {}: {}",
                 name.as_str(),
@@ -132,7 +133,8 @@ fn render_detail(
             )
         },
         ModuleDefinitionId::GlobalConstant(id) => {
-            let constant_type = InferenceResult::of(db, DefinitionWithBodyId::GlobalConstant(id));
+            let constant_type =
+                InferenceResult::of_body(db, DefinitionWithBodyId::GlobalConstant(id));
             format!(
                 "const {}: {}",
                 name.as_str(),
@@ -140,7 +142,7 @@ fn render_detail(
             )
         },
         ModuleDefinitionId::Override(id) => {
-            let override_type = InferenceResult::of(db, DefinitionWithBodyId::Override(id));
+            let override_type = InferenceResult::of_body(db, DefinitionWithBodyId::Override(id));
             format!(
                 "override {}: {}",
                 name.as_str(),

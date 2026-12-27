@@ -393,7 +393,7 @@ impl<'db> SourceAnalyzer<'db> {
         definition: DefinitionWithBodyId,
     ) -> Self {
         let (body, body_source_map) = Body::with_source_map(db, definition);
-        let infer = InferenceResult::of(db, definition);
+        let infer = InferenceResult::of_body(db, definition);
         Self {
             db,
             body,
@@ -957,7 +957,7 @@ fn check_type_errors(
             ExpressionStoreOwnerId::Signature(definition.into()),
         );
         let (_, source_map) = Body::with_source_map(db, definition);
-        let infer = InferenceResult::of(db, definition);
+        let infer = InferenceResult::of_body(db, definition);
         for diagnostic in infer.diagnostics() {
             match diagnostics::to_any_diagnostic(
                 &diagnostic.kind,

@@ -18,7 +18,7 @@ pub fn collect<DiagnosticsBuilder>(
 ) where
     DiagnosticsBuilder: FnMut(GlobalVariableDiagnostic),
 {
-    let inference = InferenceResult::of(db, DefinitionWithBodyId::GlobalVariable(variable));
+    let inference = InferenceResult::of_body(db, DefinitionWithBodyId::GlobalVariable(variable));
     let type_kind = inference.return_type().kind(db);
 
     if let TypeKind::Reference(Reference {

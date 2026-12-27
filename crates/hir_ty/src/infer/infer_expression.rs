@@ -4,7 +4,10 @@ use base_db::{EditionedFileId, Intern as _, Lookup as _};
 use hir_def::{
     attributes::AttributeList,
     body::BindingId,
-    db::{DefinitionWithBodyId, GlobalConstantId, GlobalVariableId, OverrideId, StructId},
+    db::{
+        DefinitionWithBodyId, DefinitionWithExpressionBodyId, GlobalConstantId, GlobalVariableId,
+        OverrideId, StructId,
+    },
     expression::{BinaryOperation, Expression, ExpressionId, UnaryOperator},
     expression_store::ExpressionStore,
     item_tree::Name,
@@ -509,13 +512,25 @@ impl<'db> ExpressionInferenceContext<'db> {
 
         match lowered {
             Lowered::GlobalConstant(id) => {
-                InferenceResult::of(self.db, DefinitionWithBodyId::GlobalConstant(id)).return_type
+                InferenceResult::of_expression_body(
+                    self.db,
+                    DefinitionWithExpressionBodyId::GlobalConstant(id),
+                )
+                .return_type
             },
             Lowered::GlobalVariable(id) => {
-                InferenceResult::of(self.db, DefinitionWithBodyId::GlobalVariable(id)).return_type
+                InferenceResult::of_expression_body(
+                    self.db,
+                    DefinitionWithExpressionBodyId::GlobalVariable(id),
+                )
+                .return_type
             },
             Lowered::Override(id) => {
-                InferenceResult::of(self.db, DefinitionWithBodyId::Override(id)).return_type
+                InferenceResult::of_expression_body(
+                    self.db,
+                    DefinitionWithExpressionBodyId::Override(id),
+                )
+                .return_type
             },
             Lowered::Local(id) => result.type_of_binding[id],
             Lowered::BuiltinDeclaration(_, value) => {

@@ -10,6 +10,7 @@ use wgsl_types::inst::LiteralInstance;
 use crate::{
     InFile,
     attributes::{self, Attribute, AttributeId, AttributeList},
+    body::ExpressionBody,
     expression::{Expression, ExpressionId},
     expression_store::{
         ExpressionSourceMap, ExpressionStoreBuilder, ExpressionStoreDiagnostic,
@@ -49,6 +50,46 @@ impl ExprCollector<'_> {
                 ..Default::default()
             },
         }
+    }
+
+    pub fn collect_global_variable_declaration(
+        mut self,
+        declaration: &ast::VariableDeclaration,
+    ) -> (ExpressionBody, ExpressionSourceMap) {
+        let root = self.collect_expression_opt(declaration.init());
+        let (store, source_map) = self.finish();
+        let body = ExpressionBody { store, root };
+        (body, source_map)
+    }
+
+    pub fn collect_global_constant_declaration(
+        mut self,
+        declaration: &ast::ConstantDeclaration,
+    ) -> (ExpressionBody, ExpressionSourceMap) {
+        let root = self.collect_expression_opt(declaration.init());
+        let (store, source_map) = self.finish();
+        let body = ExpressionBody { store, root };
+        (body, source_map)
+    }
+
+    pub fn collect_global_assert_statement(
+        mut self,
+        declaration: &ast::AssertStatement,
+    ) -> (ExpressionBody, ExpressionSourceMap) {
+        let root = self.collect_expression_opt(declaration.expression());
+        let (store, source_map) = self.finish();
+        let body = ExpressionBody { store, root };
+        (body, source_map)
+    }
+
+    pub fn collect_override_declaration(
+        mut self,
+        declaration: &ast::OverrideDeclaration,
+    ) -> (ExpressionBody, ExpressionSourceMap) {
+        let root = self.collect_expression_opt(declaration.init());
+        let (store, source_map) = self.finish();
+        let body = ExpressionBody { store, root };
+        (body, source_map)
     }
 
     pub fn collect_expression(

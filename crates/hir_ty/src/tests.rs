@@ -18,7 +18,7 @@ use expect_test::Expect;
 use hir_def::{
     HasSource as _,
     body::Body,
-    db::{DefinitionWithBodyId, ModuleDefinitionId},
+    db::{DefinitionWithBodyId, DefinitionWithExpressionBodyId, ModuleDefinitionId},
     expression::ExpressionId,
     expression_store::{
         ExpressionSourceMap, ExpressionStore, ExpressionStoreOwnerId, ExpressionStoreSource,
@@ -102,16 +102,28 @@ impl<'db> InferPrinter<'db> {
                     self.infer_with_body(DefinitionWithBodyId::Function(id), buffer);
                 },
                 ModuleDefinitionId::GlobalVariable(id) => {
-                    self.infer_with_body(DefinitionWithBodyId::GlobalVariable(id), buffer);
+                    self.infer_with_expression_body(
+                        DefinitionWithExpressionBodyId::GlobalVariable(id),
+                        buffer,
+                    );
                 },
                 ModuleDefinitionId::GlobalConstant(id) => {
-                    self.infer_with_body(DefinitionWithBodyId::GlobalConstant(id), buffer);
+                    self.infer_with_expression_body(
+                        DefinitionWithExpressionBodyId::GlobalConstant(id),
+                        buffer,
+                    );
                 },
                 ModuleDefinitionId::GlobalAssertStatement(id) => {
-                    self.infer_with_body(DefinitionWithBodyId::GlobalAssertStatement(id), buffer);
+                    self.infer_with_expression_body(
+                        DefinitionWithExpressionBodyId::GlobalAssertStatement(id),
+                        buffer,
+                    );
                 },
                 ModuleDefinitionId::Override(id) => {
-                    self.infer_with_body(DefinitionWithBodyId::Override(id), buffer);
+                    self.infer_with_expression_body(
+                        DefinitionWithExpressionBodyId::Override(id),
+                        buffer,
+                    );
                 },
                 ModuleDefinitionId::Struct(id) => {
                     let (_, signature_map) = StructSignature::with_source_map(self.db, id);
@@ -142,7 +154,7 @@ impl<'db> InferPrinter<'db> {
             ExpressionStoreOwnerId::Signature(definition.into()),
         );
         let (_, body_source_map) = Body::with_source_map(self.db, definition);
-        let inference_result = InferenceResult::of(self.db, definition);
+        let inference_result = InferenceResult::of_body(self.db, definition);
 
         let mut types: Vec<(SyntaxNode, Type)> = Vec::new();
 

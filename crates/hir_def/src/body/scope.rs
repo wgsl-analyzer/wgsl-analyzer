@@ -73,15 +73,7 @@ impl ExprScopes {
         let root = scopes.root_scope();
 
         scopes.add_param_bindings(body, root, &body.parameters);
-
-        match body.root {
-            Either::Left(statement) => {
-                compute_statement_scopes(statement, body, &mut scopes, root);
-            },
-            Either::Right(expression) => {
-                compute_expression_scopes(expression, body, &mut scopes, root);
-            },
-        }
+        compute_statement_scopes(body.root, body, &mut scopes, root);
 
         scopes
     }

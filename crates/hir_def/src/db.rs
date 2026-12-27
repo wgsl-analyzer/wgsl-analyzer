@@ -31,10 +31,6 @@ impl_intern!(GlobalAssertStatementId, Location<ast::AssertStatement>);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, salsa::Supertype)]
 pub enum DefinitionWithBodyId {
     Function(FunctionId),
-    GlobalVariable(GlobalVariableId),
-    GlobalConstant(GlobalConstantId),
-    Override(OverrideId),
-    GlobalAssertStatement(GlobalAssertStatementId),
 }
 
 impl DefinitionWithBodyId {
@@ -44,6 +40,33 @@ impl DefinitionWithBodyId {
     ) -> EditionedFileId {
         match self {
             Self::Function(id) => id.lookup(db).file_id,
+        }
+    }
+
+    pub fn resolver(
+        self,
+        db: &dyn SourceDatabase,
+    ) -> Resolver<'_> {
+        let file_id = self.file_id(db);
+        Resolver::new(db, file_id)
+    }
+}
+
+/// Module items with an expression body.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, salsa::Supertype)]
+pub enum DefinitionWithExpressionBodyId {
+    GlobalVariable(GlobalVariableId),
+    GlobalConstant(GlobalConstantId),
+    Override(OverrideId),
+    GlobalAssertStatement(GlobalAssertStatementId),
+}
+
+impl DefinitionWithExpressionBodyId {
+    pub fn file_id(
+        self,
+        db: &dyn SourceDatabase,
+    ) -> EditionedFileId {
+        match self {
             Self::GlobalVariable(id) => id.lookup(db).file_id,
             Self::GlobalConstant(id) => id.lookup(db).file_id,
             Self::Override(id) => id.lookup(db).file_id,
@@ -102,13 +125,25 @@ impl ModuleDefinitionId {
     pub const fn with_body(self) -> Option<DefinitionWithBodyId> {
         match self {
             Self::Function(id) => Some(DefinitionWithBodyId::Function(id)),
-            Self::GlobalVariable(id) => Some(DefinitionWithBodyId::GlobalVariable(id)),
-            Self::GlobalConstant(id) => Some(DefinitionWithBodyId::GlobalConstant(id)),
+            Self::GlobalVariable(_)
+            | Self::GlobalConstant(_)
+            | Self::GlobalAssertStatement(_)
+            | Self::Override(_)
+            | Self::Struct(_)
+            | Self::TypeAlias(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn with_expression_body(self) -> Option<DefinitionWithExpressionBodyId> {
+        match self {
+            Self::GlobalVariable(id) => Some(DefinitionWithExpressionBodyId::GlobalVariable(id)),
+            Self::GlobalConstant(id) => Some(DefinitionWithExpressionBodyId::GlobalConstant(id)),
             Self::GlobalAssertStatement(id) => {
-                Some(DefinitionWithBodyId::GlobalAssertStatement(id))
+                Some(DefinitionWithExpressionBodyId::GlobalAssertStatement(id))
             },
-            Self::Override(id) => Some(DefinitionWithBodyId::Override(id)),
-            Self::Struct(_) | Self::TypeAlias(_) => None,
+            Self::Override(id) => Some(DefinitionWithExpressionBodyId::Override(id)),
+            Self::Function(_) | Self::Struct(_) | Self::TypeAlias(_) => None,
         }
     }
 }
@@ -117,10 +152,19 @@ impl From<DefinitionWithBodyId> for ModuleDefinitionId {
     fn from(value: DefinitionWithBodyId) -> Self {
         match value {
             DefinitionWithBodyId::Function(id) => Self::Function(id),
-            DefinitionWithBodyId::GlobalVariable(id) => Self::GlobalVariable(id),
-            DefinitionWithBodyId::GlobalConstant(id) => Self::GlobalConstant(id),
-            DefinitionWithBodyId::Override(id) => Self::Override(id),
-            DefinitionWithBodyId::GlobalAssertStatement(id) => Self::GlobalAssertStatement(id),
+        }
+    }
+}
+
+impl From<DefinitionWithExpressionBodyId> for ModuleDefinitionId {
+    fn from(value: DefinitionWithExpressionBodyId) -> Self {
+        match value {
+            DefinitionWithExpressionBodyId::GlobalVariable(id) => Self::GlobalVariable(id),
+            DefinitionWithExpressionBodyId::GlobalConstant(id) => Self::GlobalConstant(id),
+            DefinitionWithExpressionBodyId::Override(id) => Self::Override(id),
+            DefinitionWithExpressionBodyId::GlobalAssertStatement(id) => {
+                Self::GlobalAssertStatement(id)
+            },
         }
     }
 }

@@ -3,7 +3,10 @@
 
 use base_db::{EditionedFileId, Intern as _, Lookup as _, SourceDatabase};
 use hir_def::{
-    db::{DefinitionWithBodyId, FunctionId, Location, ModuleDefinitionId, StructId, TypeAliasId},
+    db::{
+        DefinitionWithBodyId, DefinitionWithExpressionBodyId, FunctionId, Location,
+        ModuleDefinitionId, StructId, TypeAliasId,
+    },
     item_tree::ItemTree,
     resolver::Resolver,
     signature::{FunctionSignature, LocalFieldId, StructSignature, TypeAliasSignature},
@@ -150,8 +153,10 @@ fn struct_is_used_in_uniform(
         .any(|item| match *item {
             hir_def::item_tree::ModuleItemId::GlobalVariable(declaration) => {
                 let declaration = Location::new(file_id, declaration).intern(db);
-                let inference =
-                    InferenceResult::of(db, DefinitionWithBodyId::GlobalVariable(declaration));
+                let inference = InferenceResult::of_expression_body(
+                    db,
+                    DefinitionWithExpressionBodyId::GlobalVariable(declaration),
+                );
                 let type_kind = inference.return_type().kind(db);
 
                 if let TypeKind::Reference(crate::ty::Reference {

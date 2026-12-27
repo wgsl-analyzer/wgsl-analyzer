@@ -8,8 +8,9 @@ use syntax::{
 use super::{Binding, BindingId, Body, BodySourceMap, SyntheticSyntax};
 use crate::{
     attributes::{self, Attribute, AttributeId, AttributeList},
+    body::ExpressionBody,
     expression::{ExpressionId, Statement, StatementId, SwitchCaseSelector},
-    expression_store::{ExpressionStoreSource, lower::ExprCollector},
+    expression_store::{ExpressionSourceMap, ExpressionStoreSource, lower::ExprCollector},
     item_tree::Name,
 };
 
@@ -26,32 +27,36 @@ pub(super) fn lower_global_variable_declaration(
     db: &dyn SourceDatabase,
     file_id: EditionedFileId,
     declaration: &ast::VariableDeclaration,
-) -> (Body, BodySourceMap) {
-    Collector::new(db, file_id).collect_global_variable_declaration(declaration)
+) -> (ExpressionBody, ExpressionSourceMap) {
+    ExprCollector::new(db, file_id, ExpressionStoreSource::Body)
+        .collect_global_variable_declaration(declaration)
 }
 
 pub(super) fn lower_global_constant_declaration(
     db: &dyn SourceDatabase,
     file_id: EditionedFileId,
     declaration: &ast::ConstantDeclaration,
-) -> (Body, BodySourceMap) {
-    Collector::new(db, file_id).collect_global_constant_declaration(declaration)
+) -> (ExpressionBody, ExpressionSourceMap) {
+    ExprCollector::new(db, file_id, ExpressionStoreSource::Body)
+        .collect_global_constant_declaration(declaration)
 }
 
 pub(super) fn lower_global_assert_statement(
     db: &dyn SourceDatabase,
     file_id: EditionedFileId,
     declaration: &ast::AssertStatement,
-) -> (Body, BodySourceMap) {
-    Collector::new(db, file_id).collect_global_assert_statement(declaration)
+) -> (ExpressionBody, ExpressionSourceMap) {
+    ExprCollector::new(db, file_id, ExpressionStoreSource::Body)
+        .collect_global_assert_statement(declaration)
 }
 
 pub(super) fn lower_override_declaration(
     db: &dyn SourceDatabase,
     file_id: EditionedFileId,
     declaration: &ast::OverrideDeclaration,
-) -> (Body, BodySourceMap) {
-    Collector::new(db, file_id).collect_override_declaration(declaration)
+) -> (ExpressionBody, ExpressionSourceMap) {
+    ExprCollector::new(db, file_id, ExpressionStoreSource::Body)
+        .collect_override_declaration(declaration)
 }
 
 struct Collector<'db> {
@@ -88,52 +93,15 @@ impl Collector<'_> {
                 parameters.push(binding_id);
             }
         }
-        let root = Either::Left(self.collect_compound_statement_opt(body));
+        let root = self.collect_compound_statement_opt(body);
 
-        self.finish(None, parameters, root)
-    }
-
-    fn collect_global_variable_declaration(
-        mut self,
-        declaration: &ast::VariableDeclaration,
-    ) -> (Body, BodySourceMap) {
-        let root = Either::Right(self.collect_expression_opt(declaration.init()));
-        let main_binding = declaration.name().map(|binding| self.collect_name(binding));
-
-        self.finish(main_binding, Vec::new(), root)
-    }
-
-    fn collect_global_constant_declaration(
-        mut self,
-        declaration: &ast::ConstantDeclaration,
-    ) -> (Body, BodySourceMap) {
-        let root = Either::Right(self.collect_expression_opt(declaration.init()));
-        let main_binding = declaration.name().map(|binding| self.collect_name(binding));
-        self.finish(main_binding, Vec::new(), root)
-    }
-
-    fn collect_global_assert_statement(
-        mut self,
-        declaration: &ast::AssertStatement,
-    ) -> (Body, BodySourceMap) {
-        let root = Either::Right(self.collect_expression_opt(declaration.expression()));
-        self.finish(None, Vec::new(), root)
-    }
-
-    fn collect_override_declaration(
-        mut self,
-        declaration: &ast::OverrideDeclaration,
-    ) -> (Body, BodySourceMap) {
-        let root = Either::Right(self.collect_expression_opt(declaration.init()));
-        let main_binding = declaration.name().map(|binding| self.collect_name(binding));
-        self.finish(main_binding, Vec::new(), root)
+        self.finish(parameters, root)
     }
 
     fn finish(
         mut self,
-        main_binding: Option<BindingId>,
         parameters: Vec<BindingId>,
-        root: Either<StatementId, ExpressionId>,
+        root: StatementId,
     ) -> (Body, BodySourceMap) {
         let (store, expression_source_map) = self.expressions.finish();
         self.source_map.expressions = expression_source_map;
@@ -141,7 +109,6 @@ impl Collector<'_> {
             store,
             statements: self.statements,
             bindings: self.bindings,
-            main_binding,
             parameters,
             root,
         };
