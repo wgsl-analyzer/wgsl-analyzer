@@ -15,6 +15,7 @@ use crate::{
     expression::{ExpressionId, Statement, StatementId},
     expression_store::{ExpressionSourceMap, ExpressionStore, SyntheticSyntax},
     item_tree::Name,
+    type_specifier::IdentExpressionId,
 };
 
 pub type BindingId = Idx<Binding>;
@@ -24,7 +25,7 @@ pub struct Binding {
     pub name: Name,
 }
 
-#[derive(Default, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Body {
     pub store: ExpressionStore,
     pub attributes: Arena<Attribute>,
@@ -36,7 +37,7 @@ pub struct Body {
     // for functions
     pub parameters: Vec<BindingId>,
 
-    pub root: Option<Either<StatementId, ExpressionId>>,
+    pub root: Either<StatementId, ExpressionId>,
 }
 
 impl std::ops::Deref for Body {
@@ -144,6 +145,14 @@ impl BodySourceMap {
         source: &AstPointer<ast::Name>,
     ) -> Option<BindingId> {
         self.binding_map.get(source).copied()
+    }
+
+    #[must_use]
+    pub fn lookup_ident_expression(
+        &self,
+        source: &AstPointer<ast::IdentExpression>,
+    ) -> Option<IdentExpressionId> {
+        self.expressions.lookup_ident_expression(source)
     }
 
     pub fn binding_to_source(

@@ -42,7 +42,7 @@ fn field_expression_on_error_type() {
             43..44 'a': [error]
             47..48 'x': [error]
             47..57 'x.nonsense': [error]
-            23..33 'Nonsense()': `Nonsense` not found in scope
+            23..31 'Nonsense': `Nonsense` not found in scope
         "#]],
     );
 }
@@ -63,7 +63,7 @@ fn index_expression_on_error_type() {
             47..48 'x': [error]
             47..51 'x[0]': [error]
             49..50 '0': integer
-            23..33 'Nonsense()': `Nonsense` not found in scope
+            23..31 'Nonsense': `Nonsense` not found in scope
         "#]],
     );
 }
@@ -876,7 +876,7 @@ fn struct_constructor_not_enough_args() {
             59..60 's': [error]
             63..68 'S(1u)': [error]
             65..67 '1u': u32
-            63..68 'S(1u)': expected `2` arguments, but received `1`
+            63..64 'S': expected `2` arguments, but received `1`
         "#]],
     );
 }
@@ -983,8 +983,8 @@ fn const_u32_as_array_size() {
         expect![[r#"
             6..15 'maxLayers': u32
             18..21 '12u': u32
-            27..33 'layers': ref<handle, [error], read>
-            46..55 'maxLayers': unexpected template argument, expected a `u32` or a `i32` greater than `0`, actual: [error]
+            27..33 'layers': ref<handle, array<f32>, read>
+            46..55 'maxLayers': expected integer but got [error]
         "#]],
     );
 }
@@ -1731,7 +1731,7 @@ fn no_constructor() {
             14..15 '1': integer
             17..18 '2': integer
             20..21 '3': integer
-            8..22 'vec2f(1, 2, 3)': no overload of constructor `vec2<f32>` found for arguments of type (integer, integer, integer)
+            8..13 'vec2f': no overload of constructor `vec2<f32>` found for arguments of type (integer, integer, integer)
         "#]],
     );
 }
@@ -1874,14 +1874,14 @@ fn lowering_type_missing_template_arguments() {
         ",
         expect![[r#"
             4..5 'x': ref<handle, [error], read>
-            7..13 'mat4x4': missing template arguments
+            7..13 'mat4x4': expected 1 template arguments but got 0
             21..22 'm': [error]
             33..51 'mat2x2... 2, 3)': mat2x2<float>
             40..41 '0': integer
             43..44 '1': integer
             46..47 '2': integer
             49..50 '3': integer
-            24..30 'mat4x4': missing template arguments
+            24..30 'mat4x4': expected 1 template arguments but got 0
         "#]],
     );
 }
@@ -1894,7 +1894,7 @@ fn lowering_type_missing_expected_type() {
         ",
         expect![[r#"
             4..5 'x': ref<handle, [error], read>
-            7..11 'modf': modf is not a type
+            7..11 'modf': expected type, but got function
         "#]],
     );
 }
@@ -1932,7 +1932,7 @@ fn lower_function_as_template_argument() {
             19..20 'y': array<[error], 1>
             23..41 'array<...>(1.0)': array<[error], 1>
             37..40 '1.0': float
-            29..32 'foo': foo was written, write foo() instead
+            29..32 'foo': function call (arguments) is missing
         "#]],
     );
 }
@@ -1950,7 +1950,7 @@ fn builtin_struct_not_constructible() {
             23..55 '__modf..., 0.1)': [error]
             46..49 '1.0': float
             51..54 '0.1': float
-            23..55 '__modf..., 0.1)': `__modf_result_abstract` not found in scope
+            23..45 '__modf...stract': `__modf_result_abstract` not found in scope
         "#]],
     );
 }
@@ -1966,7 +1966,7 @@ fn lower_call_uncallable_diagnostic() {
         expect![[r#"
             19..20 'y': [error]
             23..36 'rgba16float()': [error]
-            23..36 'rgba16float()': expected function, but got enumerant `rgba16float`
+            23..34 'rgba16float': expected function, but got enumerant
         "#]],
     );
 }
@@ -1998,7 +1998,7 @@ fn sampler_comparison_no_template() {
         expect![[r#"
             4..5 'x': ref<handle, sampler_comparison, read>
             26..31 'wrong': `wrong` not found in scope
-            26..31 'wrong': unexpected template argument, expected nothing, actual: [error]
+            26..31 'wrong': unexpected template argument `wrong`
         "#]],
     );
 }
@@ -2018,20 +2018,20 @@ fn ptr_template() {
         ",
         expect![[r#"
             8..12 'bar1': [error]
-            18..28 'rgba8unorm': unexpected template argument, expected an address space, actual: rgba8unorm
+            18..28 'rgba8unorm': expected address space but got rgba8unorm
             60..64 'bar2': ptr<storage, [error], read_write>
-            79..83 '123i': unexpected template argument, expected a type, actual: 123i
+            79..83 '123i': expected a type but got 123i
             110..114 'bar3': [error]
-            134..144 'rgba8unorm': unexpected template argument, expected one of: (read, read_write, write), actual: rgba8unorm
+            134..144 'rgba8unorm': expected access mode but got rgba8unorm
             159..163 'bar4': ptr<storage, i32, read>
             196..200 'bar5': [error]
-            206..209 'f32': unexpected template argument, expected an enumerant, actual: f32
+            206..209 'f32': expected address space but got f32
             229..233 'bar6': ptr<storage, [error], read>
-            248..270 'accele...ucture': unexpected template argument, expected a storable type, actual: acceleration_structure
+            248..270 'accele...ucture': expected a type but got acceleration_structure
             285..289 'bar7': ptr<uniform, i32, read>
-            309..314 'write': unexpected template argument, expected `read` access mode for uniforms, actual: write
+            309..314 'write': expected read but got write
             329..333 'bar8': [error]
-            353..355 '1u': unexpected template argument, expected an enumerant, actual: 1u
+            353..355 '1u': expected access mode but got 1u
         "#]],
     );
 }
@@ -2051,18 +2051,18 @@ fn storage_texture_template() {
         expect![[r#"
             4..16 'tex_storage1': ref<handle, texture_storage_2d<rgba8unorm,read_write>, read>
             66..78 'tex_storage2': ref<handle, [error], read>
-            99..102 'i32': unexpected template argument, expected an enumerant, actual: i32
+            99..102 'i32': expected texel format but got i32
             121..133 'tex_storage3': ref<handle, [error], read>
-            166..169 'i32': unexpected template argument, expected an enumerant, actual: i32
+            166..169 'i32': expected access mode but got i32
             176..188 'tex_storage4': ref<handle, [error], read>
-            190..208 'textur...age_2d': expected 1 to 2 template arguments, but got 0
-            190..208 'textur...age_2d': missing template argument, expected a texel format
+            190..208 'textur...age_2d': expected 2 template arguments but got 0
             214..226 'tex_storage5': ref<handle, [error], read>
-            228..258 'textur...unorm>': missing template argument, expected an access mode
+            228..258 'textur...unorm>': expected 2 template arguments but got 1
             264..276 'tex_storage5': ref<handle, [error], read>
-            297..307 'read_write': unexpected template argument, expected a texel format (`rgba8unorm`, `rgba8snorm`, ...), actual: read_write
+            278..308 'textur...write>': expected 2 template arguments but got 1
+            297..307 'read_write': expected texel format but got read_write
             314..326 'tex_storage3': ref<handle, [error], read>
-            359..369 'rgba8unorm': unexpected template argument, expected one of: read, write, read_write, actual: rgba8unorm
+            359..369 'rgba8unorm': expected access mode but got rgba8unorm
         "#]],
     );
 }
@@ -2121,11 +2121,33 @@ fn foo(x: i32, y: u32) {
         expect![[r#"
             7..8 'x': i32
             15..16 'y': u32
-            29..38 'foo(y, x)': [error]
             33..34 'y': u32
             36..37 'x': i32
             33..34 'y': expected i32 but got u32
             36..37 'x': expected u32 but got i32
+        "#]],
+    );
+}
+
+#[test]
+fn void_function_call_in_expression() {
+    check_infer(
+        "
+fn foo() { }
+fn bar() {
+    let x = (foo());
+    let y = foo() + 3;
+}
+        ",
+        expect![[r#"
+            32..33 'x': [error]
+            37..42 'foo()': [error]
+            53..54 'y': [error]
+            57..62 'foo()': [error]
+            57..66 'foo() + 3': [error]
+            65..66 '3': integer
+            37..42 'foo()': function returns void
+            57..62 'foo()': function returns void
         "#]],
     );
 }
@@ -2174,7 +2196,7 @@ fn foo() {
         expect![[r#"
             67..68 'x': Foo
             71..76 'Foo()': Foo
-            71..76 'Foo()': type `Foo` is not constructible
+            71..74 'Foo': type `Foo` is not constructible
         "#]],
     );
 }
@@ -2187,9 +2209,12 @@ fn function_cycle() {
 fn foo() {
     foo();
 }
+fn bar() -> u32 {
+    return bar();
+}
         ",
         expect![[r#"
-            15..20 'foo()': [error]
+            53..58 'bar()': u32
         "#]],
     );
 }
@@ -2249,6 +2274,8 @@ fn foo() {
             34..35 'x': [error]
             38..49 'sqrt<&y>(y)': [error]
             47..48 'y': i32
+            44..45 'y': cannot use unary operator `&` on type `unknown`
+            38..49 'sqrt<&y>(y)': invalid function call signature: `sqrt<[error]>(i32)`
         "#]],
     );
 }
@@ -2265,7 +2292,7 @@ fn foo() {
             19..20 'y': mat2x2<f32>
             23..36 'mat2x2f(true)': mat2x2<f32>
             31..35 'true': bool
-            23..36 'mat2x2f(true)': no overload of constructor `mat2x2<f32>` found for arguments of type (bool)
+            23..30 'mat2x2f': no overload of constructor `mat2x2<f32>` found for arguments of type (bool)
         "#]],
     );
 }
@@ -2284,7 +2311,7 @@ fn foo() {
             28..32 'true': bool
             34..38 'true': bool
             40..44 'true': bool
-            23..45 'vec2(t... true)': no overload of function `vec2` found for arguments of type (bool, bool, bool)
+            23..27 'vec2': no overload of function `vec2` found for arguments of type (bool, bool, bool)
         "#]],
     );
 }
@@ -2300,7 +2327,7 @@ fn foo() {
         expect![[r#"
             19..20 'y': array<[error]>
             23..30 'array()': array<[error]>
-            23..30 'array()': no overload of function `array` found that takes no arguments
+            23..28 'array': no overload of function `array` found that takes no arguments
         "#]],
     );
 }
@@ -2331,7 +2358,7 @@ fn foo() {
         expect![[r#"
             19..20 'y': mat2x2<[error]>
             23..31 'mat2x2()': mat2x2<[error]>
-            23..31 'mat2x2()': no overload of function `mat2x2` found that takes no arguments
+            23..29 'mat2x2': no overload of function `mat2x2` found that takes no arguments
         "#]],
     );
 }
@@ -2348,7 +2375,7 @@ fn foo() {
             19..20 'y': mat2x2<[error]>
             23..35 'mat2x2(true)': mat2x2<[error]>
             30..34 'true': bool
-            23..35 'mat2x2(true)': no overload of function `mat2x2` found for arguments of type (bool)
+            23..29 'mat2x2': no overload of function `mat2x2` found for arguments of type (bool)
         "#]],
     );
 }
@@ -2383,7 +2410,7 @@ fn foo() {
             23..42 'array<...(1, 2)': array<i32, 1>
             37..38 '1': integer
             40..41 '2': integer
-            23..42 'array<...(1, 2)': expected `1` arguments, but received `2`
+            23..36 'array<i32, 1>': expected `1` arguments, but received `2`
         "#]],
     );
 }
@@ -2401,7 +2428,7 @@ fn foo() {
             23..37 'array(bool, 1)': array<[error], 2>
             29..33 'bool': [error]
             35..36 '1': integer
-            29..33 'bool': expected variable, but got type `bool`
+            29..33 'bool': expected variable, but got type
         "#]],
     );
 }
@@ -2469,7 +2496,6 @@ struct BufferContents {
         expect![[r#"
             58..62 '&buf': ptr<storage, BufferContents, read_write>
             59..62 'buf': ref<storage, BufferContents, read_write>
-            66..95 'atomic...r, 1u)': [error]
             78..90 '&buf.counter': ptr<storage, atomic<u32>, read_write>
             79..82 'buf': ref<storage, BufferContents, read_write>
             79..90 'buf.counter': ref<storage, atomic<u32>, read_write>
@@ -2528,7 +2554,7 @@ fn foo() {
             19..20 'x': array<[error]>
             23..34 'array<1>(1)': array<[error]>
             32..33 '1': integer
-            29..30 '1': unexpected template argument, expected a type, actual: 1
+            29..30 '1': expected a type but got 1
         "#]],
     );
 }
@@ -2542,11 +2568,11 @@ fn foo() {
 }
         ",
         expect![[r#"
-            19..20 'x': [error]
-            23..39 'array<...32>(1)': [error]
+            19..20 'x': array<[error]>
+            23..39 'array<...32>(1)': array<[error]>
             37..38 '1': integer
-            29..30 '1': unexpected template argument, expected a type, actual: 1
-            32..35 'f32': unexpected template argument, expected an instance, actual: f32
+            29..30 '1': expected a type but got 1
+            32..35 'f32': expected integer but got f32
         "#]],
     );
 }
@@ -2578,12 +2604,12 @@ var y: acceleration_structure<r64uint>;
 var y: acceleration_structure<0>;
         ",
         expect![[r#"
-            43..44 'x': ref<handle, [error], read>
-            46..73 'accele...e<f32>': unexpected template argument, expected an acceleration structure flag, actual: f32
-            79..80 'y': ref<handle, [error], read>
-            82..113 'accele...4uint>': unexpected template argument, expected an acceleration structure flag, actual: r64uint
-            119..120 'y': ref<handle, [error], read>
-            122..147 'accele...ure<0>': unexpected template argument, expected an acceleration structure flag, actual: 0
+            43..44 'x': ref<handle, acceleration_structure<>, read>
+            69..72 'f32': expected acceleration structure tag but got f32
+            79..80 'y': ref<handle, acceleration_structure<>, read>
+            105..112 'r64uint': expected acceleration structure tag but got r64uint
+            119..120 'y': ref<handle, acceleration_structure<>, read>
+            145..146 '0': expected acceleration structure tag but got 0
         "#]],
     );
 }
@@ -2615,7 +2641,7 @@ fn foo() {
             19..22 'r_d': [error]
             25..35 'RayDesc(0)': [error]
             33..34 '0': integer
-            25..35 'RayDesc(0)': expected `6` arguments, but received `1`
+            25..32 'RayDesc': expected `6` arguments, but received `1`
         "#]],
     );
 }
@@ -2675,7 +2701,7 @@ fn foo() {
         expect![[r#"
             19..20 't': [error]
             23..54 'textur...rray()': [error]
-            23..54 'textur...rray()': builtin type `texture_multisampled_2d_array` not yet supported in wgsl-analyzer
+            23..52 'textur..._array': builtin type `texture_multisampled_2d_array` not yet supported in wgsl-analyzer
         "#]],
     );
 }

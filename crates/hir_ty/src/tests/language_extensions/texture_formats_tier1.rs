@@ -17,7 +17,6 @@ fn main() {
         ",
         expect![[r#"
             27..40 't_rgba16unorm': ref<handle, texture_storage_1d<rgba16unorm,write>, read>
-            130..209 'textur...i(0)))': [error]
             143..156 't_rgba16unorm': ref<handle, texture_storage_1d<rgba16unorm,write>, read>
             160..168 'vec2i(0)': vec2<i32>
             166..167 '0': integer
@@ -112,7 +111,6 @@ fn main() {
             1588..1598 't_r16float': ref<handle, texture_storage_2d<r16float,write>, read>
             1671..1685 't_rgb10a2unorm': ref<handle, texture_storage_2d<rgb10a2unorm,write>, read>
             1757..1770 't_rgb10a2uint': ref<handle, texture_storage_2d<rgb10a2uint,write>, read>
-            1950..2029 'textur...i(0)))': [error]
             1963..1976 't_rgba16unorm': ref<handle, texture_storage_2d<rgba16unorm,write>, read>
             1980..1988 'vec2i(0)': vec2<i32>
             1986..1987 '0': integer
@@ -120,7 +118,6 @@ fn main() {
             2002..2015 't_rgba16unorm': ref<handle, texture_storage_2d<rgba16unorm,write>, read>
             2019..2027 'vec2i(0)': vec2<i32>
             2025..2026 '0': integer
-            2035..2114 'textur...i(0)))': [error]
             2048..2061 't_rgba16snorm': ref<handle, texture_storage_2d<rgba16snorm,write>, read>
             2065..2073 'vec2i(0)': vec2<i32>
             2071..2072 '0': integer
@@ -128,7 +125,6 @@ fn main() {
             2087..2100 't_rgba16snorm': ref<handle, texture_storage_2d<rgba16snorm,write>, read>
             2104..2112 'vec2i(0)': vec2<i32>
             2110..2111 '0': integer
-            2120..2199 'textur...i(0)))': [error]
             2133..2143 't_rg8unorm': ref<handle, texture_storage_2d<rg8unorm,write>, read>
             2150..2158 'vec2i(0)': vec2<i32>
             2156..2157 '0': integer
@@ -136,7 +132,6 @@ fn main() {
             2172..2182 't_rg8unorm': ref<handle, texture_storage_2d<rg8unorm,write>, read>
             2189..2197 'vec2i(0)': vec2<i32>
             2195..2196 '0': integer
-            2205..2284 'textur...i(0)))': [error]
             2218..2228 't_rg8snorm': ref<handle, texture_storage_2d<rg8snorm,write>, read>
             2235..2243 'vec2i(0)': vec2<i32>
             2241..2242 '0': integer
@@ -144,7 +139,6 @@ fn main() {
             2257..2267 't_rg8snorm': ref<handle, texture_storage_2d<rg8snorm,write>, read>
             2274..2282 'vec2i(0)': vec2<i32>
             2280..2281 '0': integer
-            2290..2369 'textur...i(0)))': [error]
             2303..2312 't_rg8uint': ref<handle, texture_storage_2d<rg8uint,write>, read>
             2320..2328 'vec2i(0)': vec2<i32>
             2326..2327 '0': integer
@@ -152,7 +146,6 @@ fn main() {
             2342..2351 't_rg8uint': ref<handle, texture_storage_2d<rg8uint,write>, read>
             2359..2367 'vec2i(0)': vec2<i32>
             2365..2366 '0': integer
-            2375..2454 'textur...i(0)))': [error]
             2388..2397 't_rg8sint': ref<handle, texture_storage_2d<rg8sint,write>, read>
             2405..2413 'vec2i(0)': vec2<i32>
             2411..2412 '0': integer
@@ -160,7 +153,6 @@ fn main() {
             2427..2436 't_rg8sint': ref<handle, texture_storage_2d<rg8sint,write>, read>
             2444..2452 'vec2i(0)': vec2<i32>
             2450..2451 '0': integer
-            2460..2539 'textur...i(0)))': [error]
             2473..2484 't_rg16unorm': ref<handle, texture_storage_2d<rg16unorm,write>, read>
             2490..2498 'vec2i(0)': vec2<i32>
             2496..2497 '0': integer
@@ -168,7 +160,6 @@ fn main() {
             2512..2523 't_rg16unorm': ref<handle, texture_storage_2d<rg16unorm,write>, read>
             2529..2537 'vec2i(0)': vec2<i32>
             2535..2536 '0': integer
-            2545..2624 'textur...i(0)))': [error]
             2558..2569 't_rg16snorm': ref<handle, texture_storage_2d<rg16snorm,write>, read>
             2575..2583 'vec2i(0)': vec2<i32>
             2581..2582 '0': integer
@@ -176,7 +167,6 @@ fn main() {
             2597..2608 't_rg16snorm': ref<handle, texture_storage_2d<rg16snorm,write>, read>
             2614..2622 'vec2i(0)': vec2<i32>
             2620..2621 '0': integer
-            2630..2709 'textur...i(0)))': [error]
             2643..2653 't_rg16uint': ref<handle, texture_storage_2d<rg16uint,write>, read>
             2660..2668 'vec2i(0)': vec2<i32>
             2666..2667 '0': integer
@@ -184,7 +174,6 @@ fn main() {
             2682..2692 't_rg16uint': ref<handle, texture_storage_2d<rg16uint,write>, read>
             2699..2707 'vec2i(0)': vec2<i32>
             2705..2706 '0': integer
-            2715..2794 'textur...i(0)))': [error]
             2728..2738 't_rg16sint': ref<handle, texture_storage_2d<rg16sint,write>, read>
             2745..2753 'vec2i(0)': vec2<i32>
             2751..2752 '0': integer
@@ -192,7 +181,6 @@ fn main() {
             2767..2777 't_rg16sint': ref<handle, texture_storage_2d<rg16sint,write>, read>
             2784..2792 'vec2i(0)': vec2<i32>
             2790..2791 '0': integer
-            2800..2879 'textur...i(0)))': [error]
             2813..2824 't_rg16float': ref<handle, texture_storage_2d<rg16float,write>, read>
             2830..2838 'vec2i(0)': vec2<i32>
             2836..2837 '0': integer
@@ -200,7 +188,6 @@ fn main() {
             2852..2863 't_rg16float': ref<handle, texture_storage_2d<rg16float,write>, read>
             2869..2877 'vec2i(0)': vec2<i32>
             2875..2876 '0': integer
-            2885..2964 'textur...i(0)))': [error]
             2898..2907 't_r8unorm': ref<handle, texture_storage_2d<r8unorm,write>, read>
             2915..2923 'vec2i(0)': vec2<i32>
             2921..2922 '0': integer
@@ -208,7 +195,6 @@ fn main() {
             2937..2946 't_r8unorm': ref<handle, texture_storage_2d<r8unorm,write>, read>
             2954..2962 'vec2i(0)': vec2<i32>
             2960..2961 '0': integer
-            2970..3049 'textur...i(0)))': [error]
             2983..2992 't_r8snorm': ref<handle, texture_storage_2d<r8snorm,write>, read>
             3000..3008 'vec2i(0)': vec2<i32>
             3006..3007 '0': integer
@@ -216,7 +202,6 @@ fn main() {
             3022..3031 't_r8snorm': ref<handle, texture_storage_2d<r8snorm,write>, read>
             3039..3047 'vec2i(0)': vec2<i32>
             3045..3046 '0': integer
-            3055..3134 'textur...i(0)))': [error]
             3068..3076 't_r8uint': ref<handle, texture_storage_2d<r8uint,write>, read>
             3085..3093 'vec2i(0)': vec2<i32>
             3091..3092 '0': integer
@@ -224,7 +209,6 @@ fn main() {
             3107..3115 't_r8uint': ref<handle, texture_storage_2d<r8uint,write>, read>
             3124..3132 'vec2i(0)': vec2<i32>
             3130..3131 '0': integer
-            3140..3219 'textur...i(0)))': [error]
             3153..3161 't_r8sint': ref<handle, texture_storage_2d<r8sint,write>, read>
             3170..3178 'vec2i(0)': vec2<i32>
             3176..3177 '0': integer
@@ -232,7 +216,6 @@ fn main() {
             3192..3200 't_r8sint': ref<handle, texture_storage_2d<r8sint,write>, read>
             3209..3217 'vec2i(0)': vec2<i32>
             3215..3216 '0': integer
-            3225..3304 'textur...i(0)))': [error]
             3238..3248 't_r16unorm': ref<handle, texture_storage_2d<r16unorm,write>, read>
             3255..3263 'vec2i(0)': vec2<i32>
             3261..3262 '0': integer
@@ -240,7 +223,6 @@ fn main() {
             3277..3287 't_r16unorm': ref<handle, texture_storage_2d<r16unorm,write>, read>
             3294..3302 'vec2i(0)': vec2<i32>
             3300..3301 '0': integer
-            3310..3389 'textur...i(0)))': [error]
             3323..3333 't_r16snorm': ref<handle, texture_storage_2d<r16snorm,write>, read>
             3340..3348 'vec2i(0)': vec2<i32>
             3346..3347 '0': integer
@@ -248,7 +230,6 @@ fn main() {
             3362..3372 't_r16snorm': ref<handle, texture_storage_2d<r16snorm,write>, read>
             3379..3387 'vec2i(0)': vec2<i32>
             3385..3386 '0': integer
-            3395..3474 'textur...i(0)))': [error]
             3408..3417 't_r16uint': ref<handle, texture_storage_2d<r16uint,write>, read>
             3425..3433 'vec2i(0)': vec2<i32>
             3431..3432 '0': integer
@@ -256,7 +237,6 @@ fn main() {
             3447..3456 't_r16uint': ref<handle, texture_storage_2d<r16uint,write>, read>
             3464..3472 'vec2i(0)': vec2<i32>
             3470..3471 '0': integer
-            3480..3559 'textur...i(0)))': [error]
             3493..3502 't_r16sint': ref<handle, texture_storage_2d<r16sint,write>, read>
             3510..3518 'vec2i(0)': vec2<i32>
             3516..3517 '0': integer
@@ -264,7 +244,6 @@ fn main() {
             3532..3541 't_r16sint': ref<handle, texture_storage_2d<r16sint,write>, read>
             3549..3557 'vec2i(0)': vec2<i32>
             3555..3556 '0': integer
-            3565..3644 'textur...i(0)))': [error]
             3578..3588 't_r16float': ref<handle, texture_storage_2d<r16float,write>, read>
             3595..3603 'vec2i(0)': vec2<i32>
             3601..3602 '0': integer
@@ -272,7 +251,6 @@ fn main() {
             3617..3627 't_r16float': ref<handle, texture_storage_2d<r16float,write>, read>
             3634..3642 'vec2i(0)': vec2<i32>
             3640..3641 '0': integer
-            3650..3729 'textur...i(0)))': [error]
             3663..3677 't_rgb10a2unorm': ref<handle, texture_storage_2d<rgb10a2unorm,write>, read>
             3680..3688 'vec2i(0)': vec2<i32>
             3686..3687 '0': integer
@@ -280,7 +258,6 @@ fn main() {
             3702..3716 't_rgb10a2unorm': ref<handle, texture_storage_2d<rgb10a2unorm,write>, read>
             3719..3727 'vec2i(0)': vec2<i32>
             3725..3726 '0': integer
-            3735..3814 'textur...i(0)))': [error]
             3748..3761 't_rgb10a2uint': ref<handle, texture_storage_2d<rgb10a2uint,write>, read>
             3765..3773 'vec2i(0)': vec2<i32>
             3771..3772 '0': integer
@@ -311,7 +288,6 @@ fn main() {
             162..175 't_rgba16unorm': ref<handle, texture_storage_2d_array<rgba16unorm,read_write>, read>
             177..185 'vec2i(0)': vec2<i32>
             183..184 '0': integer
-            192..237 'textur...oaded)': [error]
             205..218 't_rgba16unorm': ref<handle, texture_storage_2d_array<rgba16unorm,read_write>, read>
             220..228 'vec2i(0)': vec2<i32>
             226..227 '0': integer

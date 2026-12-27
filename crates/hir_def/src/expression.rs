@@ -6,7 +6,7 @@ use wgsl_types::inst::LiteralInstance;
 use crate::{
     body::BindingId,
     item_tree::Name,
-    type_specifier::{IdentExpression, TypeSpecifierId},
+    type_specifier::{IdentExpression, IdentExpressionId, TypeSpecifierId},
 };
 
 pub type ExpressionId = Idx<Expression>;
@@ -28,7 +28,7 @@ pub enum Expression {
         name: Name,
     },
     Call {
-        ident_expression: IdentExpression,
+        identifier: IdentExpressionId,
         arguments: Vec<ExpressionId>,
     },
     Index {
@@ -36,7 +36,7 @@ pub enum Expression {
         index: ExpressionId,
     },
     Literal(LiteralInstance),
-    IdentExpression(IdentExpression),
+    Ident(IdentExpressionId),
 }
 
 pub type StatementId = Idx<Statement>;
@@ -128,56 +128,4 @@ pub enum Statement {
 pub enum SwitchCaseSelector {
     Expression(ExpressionId),
     Default,
-}
-
-impl Expression {
-    pub fn walk_child_expressions<Function>(
-        &self,
-        mut function: Function,
-    ) where
-        Function: FnMut(ExpressionId),
-    {
-        match self {
-            Self::BinaryOperation {
-                left_side,
-                right_side,
-                operation: _,
-            } => {
-                function(*left_side);
-                function(*right_side);
-            },
-            Self::UnaryOperator {
-                expression,
-                operator: _,
-            }
-            | Self::Field {
-                expression,
-                name: _,
-            } => {
-                function(*expression);
-            },
-            Self::Call {
-                ident_expression,
-                arguments,
-            } => {
-                ident_expression
-                    .template_parameters
-                    .iter()
-                    .copied()
-                    .chain(arguments.iter().copied())
-                    .for_each(function);
-            },
-            Self::Index { left_side, index } => {
-                function(*left_side);
-                function(*index);
-            },
-            Self::IdentExpression(IdentExpression {
-                template_parameters,
-                path: _,
-            }) => {
-                template_parameters.iter().copied().for_each(function);
-            },
-            Self::Missing | Self::Literal(_) => {},
-        }
-    }
 }

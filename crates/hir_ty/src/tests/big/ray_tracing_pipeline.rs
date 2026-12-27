@@ -67,7 +67,6 @@ fn closest_hit_main(@builtin(object_ray_origin) origin: vec3<f32>, @builtin(obje
             470..477 'shift.y': f32
             481..484 '2.0': float
             488..491 '1.0': float
-            497..614 'traceR...t_num)': [error]
             506..516 'acc_struct': ref<handle, acceleration_structure, read>
             518..603 'RayDes...shift)': RayDesc
             526..539 'RAY_FLAG_NONE': u32

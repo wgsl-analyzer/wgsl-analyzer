@@ -21,7 +21,7 @@ use crate::{
         AssertStatementSignature, ConstantSignature, FieldData, FunctionSignature,
         OverrideSignature, ParamData, StructSignature, TypeAliasSignature, VariableSignature,
     },
-    type_specifier::{IdentExpression, TypeSpecifier, TypeSpecifierId},
+    type_specifier::{IdentExpression, IdentExpressionId, TypeSpecifier, TypeSpecifierId},
 };
 
 pub struct ExprCollector<'db> {
@@ -113,41 +113,21 @@ impl ExprCollector<'_> {
                 Expression::Field { expression, name }
             },
             ast::Expression::FunctionCall(call) => {
+                let identifier = self.collect_ident_expression_opt(call.ident_expression());
                 let arguments = call
                     .parameters()
                     .into_iter()
                     .flat_map(|parameters| parameters.arguments())
                     .map(|expression| self.collect_expression(expression))
                     .collect();
-
-                let path = as_path_opt(
-                    call.ident_expression()
-                        .and_then(|identifier| identifier.path())
-                        .as_ref(),
-                );
-
-                let template_parameters = self.collect_template_parameters(
-                    call.ident_expression()
-                        .and_then(|identifier| identifier.template_parameters()),
-                );
-
                 Expression::Call {
-                    ident_expression: IdentExpression {
-                        path,
-                        template_parameters,
-                    },
+                    identifier,
                     arguments,
                 }
             },
             ast::Expression::IdentExpression(identifier) => {
-                let path = as_path_opt(identifier.path().as_ref());
-                let template_parameters =
-                    self.collect_template_parameters(identifier.template_parameters());
-
-                Expression::IdentExpression(IdentExpression {
-                    path,
-                    template_parameters,
-                })
+                let ident_expression = self.collect_ident_expression(&identifier);
+                Expression::Ident(ident_expression)
             },
             ast::Expression::IndexExpression(index) => {
                 let left_side = self.collect_expression_opt(index.expression());
@@ -158,7 +138,6 @@ impl ExprCollector<'_> {
 
         self.alloc_expression(expression, syntax_pointer)
     }
-
     pub fn collect_literal(
         &mut self,
         literal_node: ast::Literal,
@@ -233,6 +212,19 @@ impl ExprCollector<'_> {
         self.alloc_type_specifier(type_specifier, syntax_pointer)
     }
 
+    pub fn collect_ident_expression(
+        &mut self,
+        ident_expression: &ast::IdentExpression,
+    ) -> IdentExpressionId {
+        let syntax_pointer = AstPointer::new(ident_expression);
+        let ident_expression = IdentExpression {
+            path: as_path_opt(ident_expression.path().as_ref()),
+            template_parameters: self
+                .collect_template_parameters(ident_expression.template_parameters()),
+        };
+        self.alloc_ident_expression(ident_expression, syntax_pointer)
+    }
+
     pub fn collect_template_parameters(
         &mut self,
         template_parameters: Option<ast::TemplateList>,
@@ -279,6 +271,16 @@ impl ExprCollector<'_> {
         id
     }
 
+    fn alloc_ident_expression(
+        &mut self,
+        ident_expression: IdentExpression,
+        source: AstPointer<ast::IdentExpression>,
+    ) -> IdentExpressionId {
+        let id = self.make_ident_expression(ident_expression, Ok(source.clone()));
+        self.store.ident_map.insert(source, id);
+        id
+    }
+
     fn make_expression(
         &mut self,
         expression: Expression,
@@ -299,6 +301,16 @@ impl ExprCollector<'_> {
         id
     }
 
+    fn make_ident_expression(
+        &mut self,
+        ident_expression: IdentExpression,
+        source: Result<AstPointer<ast::IdentExpression>, SyntheticSyntax>,
+    ) -> IdentExpressionId {
+        let id = self.store.idents.alloc(ident_expression);
+        self.store.ident_map_back.insert(id, source);
+        id
+    }
+
     fn missing_expression(&mut self) -> ExpressionId {
         self.make_expression(Expression::Missing, Err(SyntheticSyntax))
     }
@@ -307,7 +319,17 @@ impl ExprCollector<'_> {
         self.make_type_specifier(
             TypeSpecifier {
                 path: Path::missing(),
-                template_parameters: vec![],
+                template_parameters: Vec::new(),
+            },
+            Err(SyntheticSyntax),
+        )
+    }
+
+    fn missing_ident_expression(&mut self) -> IdentExpressionId {
+        self.make_ident_expression(
+            IdentExpression {
+                path: Path::missing(),
+                template_parameters: Vec::new(),
             },
             Err(SyntheticSyntax),
         )
@@ -337,6 +359,16 @@ impl ExprCollector<'_> {
         match type_specifier {
             Some(type_specifier) => self.collect_type_specifier(&type_specifier),
             None => self.missing_type_specifier(),
+        }
+    }
+
+    pub fn collect_ident_expression_opt(
+        &mut self,
+        ident_expression: Option<ast::IdentExpression>,
+    ) -> IdentExpressionId {
+        match ident_expression {
+            Some(ident_expression) => self.collect_ident_expression(&ident_expression),
+            None => self.missing_ident_expression(),
         }
     }
 

@@ -3,13 +3,16 @@ use std::fmt::{self, Write as _};
 use base_db::{TextRange, TextSize};
 use hir_def::signature::StructSignature;
 use itertools::Itertools as _;
-use wgsl_types::{tplt::AccelerationStructureTags, ty::SamplerType};
+use wgsl_types::{Instance, tplt::AccelerationStructureTags, ty::SamplerType};
 
 use super::{Type, TypeKind};
 use crate::{
     db::HirDatabase,
     function::FunctionDetails,
-    infer::{TypeExpectation, TypeExpectationInner},
+    infer::{
+        TypeExpectation, TypeOrValueExpectation, ValueExpectation,
+        expectation::EnumerantExpectation, generics::TypeOrValue,
+    },
     ty::{ArraySize, ScalarType, TextureKind},
 };
 
@@ -23,53 +26,84 @@ pub enum TypeVerbosity {
 
 pub fn pretty_type_expectation(
     db: &dyn HirDatabase,
-    r#type: TypeExpectation,
+    expectation: TypeExpectation,
 ) -> String {
-    pretty_type_expectation_with_verbosity(db, r#type, TypeVerbosity::default())
+    pretty_type_expectation_with_verbosity(db, expectation, TypeVerbosity::default())
 }
 
+/// Pretty-print a type expectation.
+///
+/// # Panics
+///
+/// Panics if writing to the internal buffer fails.
 pub fn pretty_type_expectation_with_verbosity(
     db: &dyn HirDatabase,
-    r#type: TypeExpectation,
+    expectation: TypeExpectation,
     verbosity: TypeVerbosity,
 ) -> String {
     let mut str = String::new();
 
-    match r#type {
-        TypeExpectation::Type(r#type) => {
-            _ = write_type_expectation_inner(db, r#type, false, &mut str, verbosity);
+    match expectation {
+        TypeExpectation::Exact(r#type) => {
+            write_type(db, r#type, &mut str, verbosity).unwrap();
         },
-        TypeExpectation::Any => _ = write!(&mut str, "any"),
+        TypeExpectation::IntegerScalar => {
+            write!(&mut str, "i32 or u32").unwrap();
+            // ideally this would list all types, such as i64 if the wgpu_int64 extension is enabled
+            // see: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1691
+        },
+        TypeExpectation::IntegerIndex => {
+            write!(&mut str, "i32 or u32").unwrap();
+        },
+        TypeExpectation::Any => write!(&mut str, "a type").unwrap(),
     }
     str
 }
 
-fn write_type_expectation_inner(
-    db: &dyn HirDatabase,
-    inner: TypeExpectationInner,
-    or_vec: bool,
-    buffer: &mut String,
-    verbosity: TypeVerbosity,
-) -> fmt::Result {
-    match inner {
-        TypeExpectationInner::Exact(r#type) => {
-            write_type(db, r#type, buffer, verbosity)?;
-            if or_vec {
-                write!(buffer, " or vecN<")?;
-                write_type(db, r#type, buffer, verbosity)?;
-                write!(buffer, ">")?;
-            }
-        },
-        TypeExpectationInner::IntegerScalar => {
-            write!(buffer, "i32 or u32")?;
-            // ideally this would list all types, such as i64 if the wgpu_int64 extension is enabled
-            // see: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1691
-        },
-        TypeExpectationInner::IntegerIndex => {
-            write!(buffer, "i32 or u32")?;
-        },
+/// Pretty-print a value expectation.
+///
+/// # Panics
+///
+/// Panics if writing to the internal buffer fails.
+pub fn pretty_value_expectation_with_verbosity(
+    _db: &dyn HirDatabase,
+    expectation: ValueExpectation,
+    _verbosity: TypeVerbosity,
+) -> String {
+    let mut str = String::new();
+
+    match expectation {
+        ValueExpectation::IntegerScalar => write!(&mut str, "integer").unwrap(),
+        ValueExpectation::Any => write!(&mut str, "const value").unwrap(),
     }
-    Ok(())
+    str
+}
+
+pub fn pretty_type_or_value_expectation(
+    db: &dyn HirDatabase,
+    expectation: TypeOrValueExpectation,
+) -> String {
+    pretty_type_or_value_expectation_with_verbosity(db, expectation, TypeVerbosity::default())
+}
+
+pub fn pretty_type_or_value_expectation_with_verbosity(
+    db: &dyn HirDatabase,
+    expectation: TypeOrValueExpectation,
+    verbosity: TypeVerbosity,
+) -> String {
+    match expectation {
+        TypeOrValueExpectation::Type(type_expectation) => {
+            pretty_type_expectation_with_verbosity(db, type_expectation, verbosity)
+        },
+        TypeOrValueExpectation::Enumerant(enumerant_expectation) => match enumerant_expectation {
+            EnumerantExpectation::Exact(enumerant) => enumerant.to_string(),
+            EnumerantExpectation::Kind(enumerant_kind) => enumerant_kind.to_string(),
+        },
+        TypeOrValueExpectation::Value(value_expectation) => {
+            pretty_value_expectation_with_verbosity(db, value_expectation, verbosity)
+        },
+        TypeOrValueExpectation::Any => "any".to_owned(),
+    }
 }
 
 pub fn pretty_type(
@@ -92,6 +126,47 @@ pub fn pretty_type_with_verbosity(
     let mut str = String::new();
     write_type(db, r#type, &mut str, verbosity).unwrap();
     str
+}
+
+pub fn pretty_instance(
+    db: &dyn HirDatabase,
+    instance: &Instance,
+) -> String {
+    pretty_instance_with_verbosity(db, instance, TypeVerbosity::default())
+}
+
+/// Pretty-print a instance.
+///
+/// # Panics
+///
+/// Panics if writing to the internal buffer fails.
+pub fn pretty_instance_with_verbosity(
+    db: &dyn HirDatabase,
+    instance: &Instance,
+    verbosity: TypeVerbosity,
+) -> String {
+    let mut str = String::new();
+    write_instance(db, instance, &mut str, verbosity).unwrap();
+    str
+}
+
+pub fn pretty_type_or_value(
+    db: &dyn HirDatabase,
+    value: &TypeOrValue,
+) -> String {
+    pretty_type_or_value_with_verbosity(db, value, TypeVerbosity::default())
+}
+
+pub fn pretty_type_or_value_with_verbosity(
+    db: &dyn HirDatabase,
+    value: &TypeOrValue,
+    verbosity: TypeVerbosity,
+) -> String {
+    match value {
+        TypeOrValue::Type(r#type) => pretty_type_with_verbosity(db, *r#type, verbosity),
+        TypeOrValue::Instance(value) => pretty_instance_with_verbosity(db, value, verbosity),
+        TypeOrValue::Enumerant(enumerant) => enumerant.to_string(),
+    }
 }
 
 pub fn pretty_fn(
@@ -353,6 +428,15 @@ fn write_type(
             Ok(())
         },
     }
+}
+
+fn write_instance(
+    _db: &dyn HirDatabase,
+    instance: &Instance,
+    formatter: &mut String,
+    _verbosity: TypeVerbosity,
+) -> fmt::Result {
+    write!(formatter, "{instance}")
 }
 
 fn display_tags(tags: &AccelerationStructureTags) -> String {

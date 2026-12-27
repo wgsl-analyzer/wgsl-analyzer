@@ -15,3 +15,11 @@ pub struct IdentExpression {
     pub path: Path,
     pub template_parameters: Vec<ExpressionId>,
 }
+
+pub type IdentExpressionId = Idx<IdentExpression>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IdentOrTypeId {
+    Ident(IdentExpressionId),
+    Type(TypeSpecifierId),
+}

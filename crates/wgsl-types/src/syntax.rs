@@ -176,6 +176,28 @@ impl FromStr for Enumerant {
     }
 }
 
+#[derive(PartialEq, Eq, Debug, Clone, Copy)]
+pub enum EnumerantKind {
+    AccessMode,
+    AddressSpace,
+    TexelFormat,
+    AccelerationStructureTag,
+}
+
+impl Display for EnumerantKind {
+    fn fmt(
+        &self,
+        f: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
+        match self {
+            Self::AccessMode => write!(f, "access mode"),
+            Self::AddressSpace => write!(f, "address space"),
+            Self::TexelFormat => write!(f, "texel format"),
+            Self::AccelerationStructureTag => write!(f, "acceleration structure tag"),
+        }
+    }
+}
+
 // -----------------------
 // CONTEXT-DEPENDENT NAMES
 // -----------------------

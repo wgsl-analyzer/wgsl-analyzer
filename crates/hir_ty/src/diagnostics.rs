@@ -1,12 +1,17 @@
+use std::range::RangeInclusive;
+
 use hir_def::{
     expression::ExpressionId,
-    expression_store::{ExpressionStoreSource, path::Path},
+    expression_store::ExpressionStoreSource,
     item_tree::Name,
+    resolver::ResolutionDiagnostic,
+    type_specifier::{IdentExpressionId, IdentOrTypeId},
 };
+use syntax::EnableExtension;
 
 use crate::{
-    infer::TypeExpectation,
-    lower::{LoweredKind, TypeLoweringError},
+    infer::{TypeExpectation, TypeOrValueExpectation},
+    lower::LoweredKind,
     ty::Type,
 };
 
@@ -30,6 +35,20 @@ pub enum InferenceDiagnosticKind {
         expected: TypeExpectation,
         actual: Type,
     },
+    TemplateMismatch {
+        expression: ExpressionId,
+        expected: TypeOrValueExpectation,
+        // TODO: Instances cannot be printed, see: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1720
+        actual: String, //TypeOrValue,
+    },
+    TemplateCountMismatch {
+        expression: IdentOrTypeId,
+        expected: RangeInclusive<usize>,
+        actual: usize,
+    },
+    UnexpectedTemplateArgument {
+        expression: ExpressionId,
+    },
     NoSuchField {
         expression: ExpressionId,
         name: Name,
@@ -40,47 +59,50 @@ pub enum InferenceDiagnosticKind {
         r#type: Type,
     },
     NotConstructible {
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         r#type: Type,
     },
+    NoConstructor {
+        expression: IdentExpressionId,
+        r#type: Type,
+        parameters: Vec<Type>,
+    },
     FunctionCallArgCountMismatch {
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         n_expected: usize,
         n_actual: usize,
     },
-    NoConstructor {
+    FunctionCallMissing {
         expression: ExpressionId,
-        r#type: Type,
-        parameters: Vec<Type>,
+    },
+    FunctionHasNoReturnValue {
+        expression: ExpressionId,
     },
     NoOverload {
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         name: Name,
         parameters: Vec<Type>,
-    },
-    StoreTypeMustBeStorable {
-        expression: ExpressionId,
-        actual: Type,
-    },
-    InvalidType {
-        error: TypeLoweringError,
     },
     CyclicType {
         name: Name,
         range: base_db::TextRange,
     },
-    UnexpectedTemplateArgument {
+    StoreTypeMustBeStorable {
         expression: ExpressionId,
+        actual: Type,
     },
     WgslError {
         expression: ExpressionId,
         message: String,
     },
+    WgslErrorForFunction {
+        expression: IdentExpressionId,
+        message: String,
+    },
     UnexpectedLoweredKind {
-        expression: ExpressionId,
+        expression: IdentOrTypeId,
         expected: LoweredKind,
         actual: LoweredKind,
-        path: Path,
     },
     UnexpectedReturnValue {
         expression: ExpressionId,
@@ -91,5 +113,13 @@ pub enum InferenceDiagnosticKind {
     },
     UnexpectedRuntimeInitializer {
         expression: ExpressionId,
+    },
+    ResolutionDiagnostic {
+        expression: IdentOrTypeId,
+        diagnostic: ResolutionDiagnostic,
+    },
+    MissingEnableExtension {
+        expression: IdentOrTypeId,
+        extension: EnableExtension,
     },
 }

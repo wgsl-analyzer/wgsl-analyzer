@@ -137,6 +137,13 @@ impl PackageId {
     pub fn to_raw_usize(self) -> usize {
         usize::try_from(self.0).unwrap()
     }
+
+    pub fn package(
+        self,
+        db: &dyn SourceDatabase,
+    ) -> Package {
+        package_by_id(db, self)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

@@ -388,7 +388,7 @@ fn import_escapes_root() {
             13..44 'super:...= true': [error]
             34..35 '3': integer
             40..44 'true': bool
-            13..36 'super:...ype(3)': too many `super::`s
+            13..33 'super:...MyType': too many `super::`s
         "#]],
     );
 }
@@ -450,7 +450,7 @@ fn mod_path_super_display() {
             ---
             6..11 'fails': [error]
             14..36 'super:...o::nya': [error]
-            14..36 'super:...o::nya': could not find file
+            14..36 'super:...o::nya': could not find file for package::Foo
         "#]],
     );
 }

@@ -1128,23 +1128,11 @@ impl ForStatement {
 }
 
 ast_node! {
-    FunctionCallStatement
+    FunctionCallStatement:
+    expression: Option<Expression>;
 }
 
 impl HasAttributes for FunctionCallStatement {}
-
-impl FunctionCallStatement {
-    #[must_use]
-    pub fn expression(&self) -> Option<FunctionCall> {
-        if let crate::ast::Expression::FunctionCall(function_call) =
-            crate::support::child::<Expression>(&self.syntax)?
-        {
-            Some(function_call)
-        } else {
-            None
-        }
-    }
-}
 
 ast_node! {
     ContinuingStatement:

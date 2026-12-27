@@ -11,7 +11,7 @@ mod layout;
 mod operators;
 mod simple;
 mod single_diagnostics_on_errors;
-use std::fmt::Write as _;
+use std::{fmt::Write as _, range::RangeInclusive};
 
 use base_db::{EditionedFileId, Lookup as _, TextRange};
 use expect_test::Expect;
@@ -26,8 +26,9 @@ use hir_def::{
     },
     item_scope::ItemScope,
     item_tree::Name,
+    resolver::ResolutionDiagnostic,
     signature::{StructSignature, TypeAliasSignature},
-    type_specifier::TypeSpecifierId,
+    type_specifier::{IdentExpressionId, IdentOrTypeId, TypeSpecifierId},
 };
 use syntax::{AstNode as _, Diagnostic, SyntaxNode};
 use test_fixture::WithFixture as _;
@@ -35,14 +36,14 @@ use test_fixture::WithFixture as _;
 use crate::{
     db::HirDatabase as _,
     diagnostics::{InferenceDiagnostic, InferenceDiagnosticKind},
-    infer::{InferenceResult, TypeExpectation},
-    lower::{LoweredKind, TypeContainer, TypeLoweringError},
+    infer::{InferenceResult, TypeExpectation, TypeOrValueExpectation},
+    lower::LoweredKind,
     test_db::TestDatabase,
     ty::{
         Type,
         pretty::{
             TypeVerbosity, pretty_type, pretty_type_expectation_with_verbosity,
-            pretty_type_with_verbosity,
+            pretty_type_or_value_expectation_with_verbosity, pretty_type_with_verbosity,
         },
     },
 };
@@ -202,6 +203,16 @@ impl<'db> InferPrinter<'db> {
         buffer: &mut String,
     ) {
         match &diagnostic.kind {
+            InferenceDiagnosticKind::AssignmentNotAReference { actual, left_side } => {
+                debug_assert!(
+                    !actual.is_err(self.db),
+                    "don't give a diagnostic for downstream issues"
+                );
+                self.print_assignment_not_a_reference(source_map, buffer, *actual, *left_side);
+            },
+            InferenceDiagnosticKind::AssignmentNotWritable { left_side } => {
+                self.print_assignment_not_writable(source_map, buffer, *left_side);
+            },
             InferenceDiagnosticKind::TypeMismatch {
                 expression,
                 expected,
@@ -213,16 +224,22 @@ impl<'db> InferPrinter<'db> {
                 );
                 self.print_type_mismatch(source_map, buffer, *expression, *expected, *actual);
             },
-            InferenceDiagnosticKind::AssignmentNotAReference { actual, left_side } => {
-                debug_assert!(
-                    !actual.is_err(self.db),
-                    "don't give a diagnostic for downstream issues"
-                );
-                self.print_assignment_not_a_reference(source_map, buffer, *actual, *left_side);
-            },
-            InferenceDiagnosticKind::AssignmentNotWritable { left_side } => {
-                self.print_assignment_not_writable(source_map, buffer, *left_side);
-            },
+            InferenceDiagnosticKind::TemplateMismatch {
+                expression,
+                expected,
+                actual,
+            } => self.print_template_mismatch(source_map, buffer, *expression, *expected, actual),
+            InferenceDiagnosticKind::TemplateCountMismatch {
+                expression,
+                expected,
+                actual,
+            } => self.print_template_count_mismatch(
+                source_map,
+                buffer,
+                *expression,
+                *expected,
+                *actual,
+            ),
             InferenceDiagnosticKind::CyclicType { name, range } => {
                 self.print_cyclic_type(buffer, name, *range);
             },
@@ -232,6 +249,12 @@ impl<'db> InferPrinter<'db> {
             } => {
                 self.print_wgsl_error(source_map, buffer, *expression, message);
             },
+            InferenceDiagnosticKind::WgslErrorForFunction {
+                expression,
+                message,
+            } => {
+                self.print_wgsl_error_for_function(source_map, buffer, *expression, message);
+            },
             InferenceDiagnosticKind::UnexpectedTemplateArgument { expression } => {
                 self.print_unexpected_template_argument(source_map, buffer, *expression);
             },
@@ -239,7 +262,6 @@ impl<'db> InferPrinter<'db> {
                 actual,
                 expected,
                 expression,
-                path,
             } => {
                 self.print_unexpected_lower_kind(
                     source_map,
@@ -247,12 +269,9 @@ impl<'db> InferPrinter<'db> {
                     *actual,
                     *expected,
                     *expression,
-                    path,
                 );
             },
-            InferenceDiagnosticKind::InvalidType { error } => {
-                self.print_invalid_type(source_map, buffer, error);
-            },
+
             InferenceDiagnosticKind::NoConstructor {
                 expression,
                 parameters,
@@ -315,12 +334,26 @@ impl<'db> InferPrinter<'db> {
                     *n_expected,
                 );
             },
+            InferenceDiagnosticKind::FunctionCallMissing { expression } => {
+                self.print_function_call_missing(source_map, buffer, *expression);
+            },
+            InferenceDiagnosticKind::FunctionHasNoReturnValue { expression } => {
+                self.print_function_returns_void(source_map, buffer, *expression);
+            },
             InferenceDiagnosticKind::InvalidAddressOf { expression } => {
                 self.print_invalid_address_of(source_map, buffer, *expression);
             },
             InferenceDiagnosticKind::UnexpectedRuntimeInitializer { expression } => {
                 self.print_unexpected_runtime_initializer(source_map, buffer, *expression);
             },
+            InferenceDiagnosticKind::ResolutionDiagnostic {
+                expression,
+                diagnostic,
+            } => self.print_resolution_diagnostic(source_map, buffer, *expression, diagnostic),
+            InferenceDiagnosticKind::MissingEnableExtension {
+                expression,
+                extension,
+            } => self.print_missing_enable_extension(source_map, buffer, *expression, *extension),
         }
     }
 
@@ -383,17 +416,15 @@ impl<'db> InferPrinter<'db> {
         buffer: &mut String,
         actual: LoweredKind,
         expected: LoweredKind,
-        expression: ExpressionId,
-        path: &hir_def::expression_store::path::Path,
+        expression: IdentOrTypeId,
     ) {
-        let Some((range, text)) = self.get_expression_range_text(source_map, expression) else {
+        let Some((range, text)) = self.get_ident_or_type_range_text(source_map, expression) else {
             return;
         };
         writeln!(
             buffer,
-            "{range:?} '{}': expected {expected}, but got {actual} `{}`",
+            "{range:?} '{}': expected {expected}, but got {actual}",
             ellipsize(text, 15),
-            path.0
         )
         .unwrap();
     }
@@ -419,40 +450,66 @@ impl<'db> InferPrinter<'db> {
         .unwrap();
     }
 
-    fn print_invalid_type(
+    fn print_template_mismatch(
         &self,
         source_map: &ExpressionSourceMap,
         buffer: &mut String,
-        error: &TypeLoweringError,
+        expression: ExpressionId,
+        expected: TypeOrValueExpectation,
+        actual: &String,
     ) {
-        let Some((range, text)) = (match error.container {
-            TypeContainer::Expression(expression) => {
-                self.get_expression_range_text(source_map, expression)
-            },
-            TypeContainer::TypeSpecifier(type_specifier) => {
-                self.get_type_range_text(source_map, type_specifier)
-            },
-        }) else {
+        let Some((range, text)) = self.get_expression_range_text(source_map, expression) else {
             return;
         };
         writeln!(
             buffer,
-            "{range:?} '{}': {}",
+            "{range:?} '{}': expected {} but got {actual}",
             ellipsize(text, 15),
-            error.kind.display(self.db),
+            pretty_type_or_value_expectation_with_verbosity(self.db, expected, self.verbosity),
         )
         .unwrap();
+    }
+
+    fn print_template_count_mismatch(
+        &self,
+        source_map: &ExpressionSourceMap,
+        buffer: &mut String,
+        expression: IdentOrTypeId,
+        expected: RangeInclusive<usize>,
+        actual: usize,
+    ) {
+        let Some((range, text)) = self.get_ident_or_type_range_text(source_map, expression) else {
+            return;
+        };
+        if expected.start == expected.last {
+            writeln!(
+                buffer,
+                "{range:?} '{}': expected {} template arguments but got {actual}",
+                ellipsize(text, 15),
+                expected.start
+            )
+            .unwrap();
+        } else {
+            writeln!(
+                buffer,
+                "{range:?} '{}': expected {} to {} template arguments but got {actual}",
+                ellipsize(text, 15),
+                expected.start,
+                expected.last,
+            )
+            .unwrap();
+        }
     }
 
     fn print_no_constructor(
         &self,
         source_map: &ExpressionSourceMap,
         buffer: &mut String,
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         parameters: &[Type],
         r#type: Type,
     ) {
-        let Some((range, text)) = self.get_expression_range_text(source_map, expression) else {
+        let Some((range, text)) = self.get_ident_range_text(source_map, expression) else {
             return;
         };
         if parameters.is_empty() {
@@ -482,11 +539,11 @@ impl<'db> InferPrinter<'db> {
         &self,
         source_map: &ExpressionSourceMap,
         buffer: &mut String,
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         parameters: &[Type],
         name: &Name,
     ) {
-        let Some((range, text)) = self.get_expression_range_text(source_map, expression) else {
+        let Some((range, text)) = self.get_ident_range_text(source_map, expression) else {
             return;
         };
         if parameters.is_empty() {
@@ -535,6 +592,24 @@ impl<'db> InferPrinter<'db> {
         message: &str,
     ) {
         let node = match source_map.expression_to_source(expression) {
+            Ok(sp) => sp.to_node(&self.root).syntax().clone(),
+            Err(SyntheticSyntax) => return,
+        };
+        let (range, text) = (
+            node.text_range(),
+            node.text().to_string().replace('\n', " "),
+        );
+        writeln!(buffer, "{range:?} '{}': {message}", ellipsize(text, 15)).unwrap();
+    }
+
+    fn print_wgsl_error_for_function(
+        &self,
+        source_map: &ExpressionSourceMap,
+        buffer: &mut String,
+        expression: IdentExpressionId,
+        message: &str,
+    ) {
+        let node = match source_map.ident_expression_to_source(expression) {
             Ok(sp) => sp.to_node(&self.root).syntax().clone(),
             Err(SyntheticSyntax) => return,
         };
@@ -632,10 +707,10 @@ impl<'db> InferPrinter<'db> {
         &self,
         source_map: &ExpressionSourceMap,
         buffer: &mut String,
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         r#type: Type,
     ) {
-        let Some((range, text)) = self.get_expression_range_text(source_map, expression) else {
+        let Some((range, text)) = self.get_ident_range_text(source_map, expression) else {
             return;
         };
         writeln!(
@@ -651,16 +726,50 @@ impl<'db> InferPrinter<'db> {
         &self,
         source_map: &ExpressionSourceMap,
         buffer: &mut String,
-        expression: ExpressionId,
+        expression: IdentExpressionId,
         n_actual: usize,
         n_expected: usize,
+    ) {
+        let Some((range, text)) = self.get_ident_range_text(source_map, expression) else {
+            return;
+        };
+        writeln!(
+            buffer,
+            "{range:?} '{}': expected `{n_expected}` arguments, but received `{n_actual}`",
+            ellipsize(text, 15),
+        )
+        .unwrap();
+    }
+
+    fn print_function_call_missing(
+        &self,
+        source_map: &ExpressionSourceMap,
+        buffer: &mut String,
+        expression: ExpressionId,
     ) {
         let Some((range, text)) = self.get_expression_range_text(source_map, expression) else {
             return;
         };
         writeln!(
             buffer,
-            "{range:?} '{}': expected `{n_expected}` arguments, but received `{n_actual}`",
+            "{range:?} '{}': function call (arguments) is missing",
+            ellipsize(text, 15),
+        )
+        .unwrap();
+    }
+
+    fn print_function_returns_void(
+        &self,
+        source_map: &ExpressionSourceMap,
+        buffer: &mut String,
+        expression: ExpressionId,
+    ) {
+        let Some((range, text)) = self.get_expression_range_text(source_map, expression) else {
+            return;
+        };
+        writeln!(
+            buffer,
+            "{range:?} '{}': function returns void",
             ellipsize(text, 15),
         )
         .unwrap();
@@ -700,6 +809,17 @@ impl<'db> InferPrinter<'db> {
         .unwrap();
     }
 
+    fn get_ident_or_type_range_text(
+        &self,
+        source_map: &ExpressionSourceMap,
+        expression: IdentOrTypeId,
+    ) -> Option<(base_db::TextRange, String)> {
+        match expression {
+            IdentOrTypeId::Ident(expression) => self.get_ident_range_text(source_map, expression),
+            IdentOrTypeId::Type(r#type) => self.get_type_range_text(source_map, r#type),
+        }
+    }
+
     fn get_expression_range_text(
         &self,
         source_map: &ExpressionSourceMap,
@@ -730,6 +850,118 @@ impl<'db> InferPrinter<'db> {
             node.text().to_string().replace('\n', " "),
         );
         Some((range, text))
+    }
+
+    fn get_ident_range_text(
+        &self,
+        source_map: &ExpressionSourceMap,
+        ident: IdentExpressionId,
+    ) -> Option<(base_db::TextRange, String)> {
+        let node = match source_map.ident_expression_to_source(ident) {
+            Ok(sp) => sp.to_node(&self.root).syntax().clone(),
+            Err(SyntheticSyntax) => return None,
+        };
+        let (range, text) = (
+            node.text_range(),
+            node.text().to_string().replace('\n', " "),
+        );
+        Some((range, text))
+    }
+
+    fn print_resolution_diagnostic(
+        &self,
+        source_map: &ExpressionSourceMap,
+        buffer: &mut String,
+        expression: IdentOrTypeId,
+        diagnostic: &ResolutionDiagnostic,
+    ) {
+        let Some((range, text)) = self.get_ident_or_type_range_text(source_map, expression) else {
+            return;
+        };
+
+        match diagnostic {
+            ResolutionDiagnostic::UnresolvedName { name } => writeln!(
+                buffer,
+                "{range:?} '{}': `{}` not found in scope",
+                ellipsize(text, 15),
+                name.as_str()
+            )
+            .unwrap(),
+            ResolutionDiagnostic::UnresolvedFile { package: _, path } => writeln!(
+                buffer,
+                "{range:?} '{}': could not find file for {path}",
+                ellipsize(text, 15),
+            )
+            .unwrap(),
+            ResolutionDiagnostic::UnresolvedPackage { name } => writeln!(
+                buffer,
+                "{range:?} '{}': package `{}` not found",
+                ellipsize(text, 15),
+                name.as_str()
+            )
+            .unwrap(),
+            ResolutionDiagnostic::UnresolvedItem { file_id: _, name } => writeln!(
+                buffer,
+                "{range:?} '{}': `{}` not found in other file",
+                ellipsize(text, 15),
+                name.as_str()
+            )
+            .unwrap(),
+            ResolutionDiagnostic::PrivateItem {
+                name,
+                visibility: _,
+            } => writeln!(
+                buffer,
+                "{range:?} '{}': `{}` is private",
+                ellipsize(text, 15),
+                name.as_str()
+            )
+            .unwrap(),
+            ResolutionDiagnostic::TooManySupers => writeln!(
+                buffer,
+                "{range:?} '{}': too many `super::`s",
+                ellipsize(text, 15),
+            )
+            .unwrap(),
+            ResolutionDiagnostic::DetachedFile => writeln!(
+                buffer,
+                "{range:?} '{}': current file is detached",
+                ellipsize(text, 15),
+            )
+            .unwrap(),
+            ResolutionDiagnostic::MissingName => writeln!(
+                buffer,
+                "{range:?} '{}': path is missing a name",
+                ellipsize(text, 15),
+            )
+            .unwrap(),
+            ResolutionDiagnostic::UnsupportedBuiltin { name } => writeln!(
+                buffer,
+                "{range:?} '{}': builtin type `{}` not yet supported in wgsl-analyzer",
+                ellipsize(text, 15),
+                name.as_str()
+            )
+            .unwrap(),
+        }
+    }
+
+    fn print_missing_enable_extension(
+        &self,
+        source_map: &ExpressionSourceMap,
+        buffer: &mut String,
+        expression: IdentOrTypeId,
+        extension: syntax::EnableExtension,
+    ) {
+        let Some((range, text)) = self.get_ident_or_type_range_text(source_map, expression) else {
+            return;
+        };
+
+        writeln!(
+            buffer,
+            "{range:?} '{}': is missing enable extension `{extension}`",
+            ellipsize(text, 15),
+        )
+        .unwrap();
     }
 }
 

@@ -386,7 +386,6 @@ fn bar(v: vec2<u32>) { }
             19..20 'v': ref<function, vec2<i32>, read_write>
             23..30 'vec2(1)': vec2<integer>
             28..29 '1': integer
-            36..45 'bar(v.yx)': [error]
             40..41 'v': ref<function, vec2<i32>, read_write>
             40..44 'v.yx': swizzle<function, i32, 2, 2>
             40..44 'v.yx': expected vec2<u32> but got swizzle<function, i32, 2, 2>

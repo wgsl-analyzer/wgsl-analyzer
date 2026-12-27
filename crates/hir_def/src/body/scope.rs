@@ -8,8 +8,10 @@ use rustc_hash::FxHashMap;
 use super::{BindingId, Body};
 use crate::{
     db::DefinitionWithBodyId,
-    expression::{ExpressionId, Statement, StatementId, SwitchCaseSelector},
+    expression::{Expression, ExpressionId, Statement, StatementId, SwitchCaseSelector},
+    expression_store::ExpressionStore,
     item_tree::Name,
+    type_specifier::IdentExpressionId,
 };
 
 pub type ScopeId = Idx<ScopeData>;
@@ -71,15 +73,13 @@ impl ExprScopes {
 
         scopes.add_param_bindings(body, root, &body.parameters);
 
-        if let Some(statement) = body.root {
-            match statement {
-                Either::Left(statement) => {
-                    compute_statement_scopes(statement, body, &mut scopes, root);
-                },
-                Either::Right(expression) => {
-                    compute_expression_scopes(expression, body, &mut scopes, root);
-                },
-            }
+        match body.root {
+            Either::Left(statement) => {
+                compute_statement_scopes(statement, body, &mut scopes, root);
+            },
+            Either::Right(expression) => {
+                compute_expression_scopes(expression, body, &mut scopes, root);
+            },
         }
 
         scopes
@@ -332,6 +332,7 @@ fn compute_statement_scopes(
             compute_expression_scopes(*condition, body, scopes, scope);
         },
         Statement::Missing | Statement::Discard | Statement::Break | Statement::Continue => {},
+
         Statement::Continuing { block } | Statement::Loop { body: block } => {
             compute_statement_scopes(*block, body, scopes, scope);
         },
@@ -341,12 +342,60 @@ fn compute_statement_scopes(
 
 fn compute_expression_scopes(
     expression: ExpressionId,
-    body: &Body,
+    store: &ExpressionStore,
     scopes: &mut ExprScopes,
     scope: ScopeId,
 ) {
     scopes.set_scope_expression(expression, scope);
-    body.store[expression].walk_child_expressions(|child| {
-        compute_expression_scopes(child, body, scopes, scope);
-    });
+
+    match &store[expression] {
+        Expression::BinaryOperation {
+            left_side,
+            right_side,
+            operation: _,
+        } => {
+            compute_expression_scopes(*left_side, store, scopes, scope);
+            compute_expression_scopes(*right_side, store, scopes, scope);
+        },
+        Expression::UnaryOperator {
+            expression,
+            operator: _,
+        }
+        | Expression::Field {
+            expression,
+            name: _,
+        } => {
+            compute_expression_scopes(*expression, store, scopes, scope);
+        },
+        Expression::Call {
+            identifier,
+            arguments,
+        } => {
+            compute_ident_expression_scopes(*identifier, store, scopes, scope);
+            for function_argument in arguments {
+                compute_expression_scopes(*function_argument, store, scopes, scope);
+            }
+        },
+        Expression::Index { left_side, index } => {
+            compute_expression_scopes(*left_side, store, scopes, scope);
+            compute_expression_scopes(*index, store, scopes, scope);
+        },
+        Expression::Ident(ident_expression) => {
+            compute_ident_expression_scopes(*ident_expression, store, scopes, scope);
+        },
+        Expression::Missing | Expression::Literal(_) => {},
+    }
+}
+
+fn compute_ident_expression_scopes(
+    ident_expression: IdentExpressionId,
+    store: &ExpressionStore,
+    scopes: &mut ExprScopes,
+    scope: ScopeId,
+) {
+    store[ident_expression]
+        .template_parameters
+        .iter()
+        .copied()
+        .for_each(|child| compute_expression_scopes(child, store, scopes, scope));
 }

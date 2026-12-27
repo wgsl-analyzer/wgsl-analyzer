@@ -6,7 +6,7 @@ use hir_def::{
     db::{DefinitionWithBodyId, FunctionId, Location, ModuleDefinitionId, StructId, TypeAliasId},
     item_tree::ItemTree,
     resolver::Resolver,
-    signature::{FieldId, FunctionSignature, LocalFieldId, StructSignature, TypeAliasSignature},
+    signature::{FunctionSignature, LocalFieldId, StructSignature, TypeAliasSignature},
 };
 use la_arena::ArenaMap;
 use triomphe::Arc;
@@ -15,8 +15,7 @@ use wgsl_types::syntax::AddressSpace;
 use crate::{
     diagnostics::{InferenceDiagnostic, InferenceDiagnosticKind},
     function::{FunctionDetails, ResolvedFunctionId},
-    infer::{InferenceResult, get_name_and_range},
-    lower::{TypeLoweringContext, TypeLoweringError},
+    infer::{InferenceResult, get_name_and_range, infer_expression::ExpressionInferenceContext},
     ty::{Type, TypeKind},
 };
 
@@ -65,12 +64,6 @@ impl<T: SourceDatabase> HirDatabase for T {
     }
 }
 
-#[derive(Debug)]
-pub struct FieldInferenceDiagnostic {
-    pub field: FieldId,
-    pub error: TypeLoweringError,
-}
-
 #[salsa::tracked(returns(clone))]
 fn field_types(
     db: &dyn HirDatabase,
@@ -80,28 +73,17 @@ fn field_types(
 
     let file_id = r#struct.lookup(db).file_id;
     let resolver = Resolver::new(db, file_id);
-    let extensions = file_id.extensions(db);
 
-    let mut type_context = TypeLoweringContext::new(db, &resolver, extensions, &data.store);
+    let mut result = InferenceResult::new(TypeKind::Error.intern(db));
+    let inference = ExpressionInferenceContext::new(db, file_id, &data.store);
 
-    let mut diagnostics = vec![];
     let mut map = ArenaMap::default();
     for (index, field) in data.fields.iter() {
-        let r#type = type_context.lower_type(field.r#type);
-        diagnostics.extend(
-            type_context
-                .diagnostics
-                .drain(..)
-                .map(|error| InferenceDiagnostic {
-                    source: data.store.store_source,
-                    kind: InferenceDiagnosticKind::InvalidType { error },
-                }),
-        );
-
+        let r#type = inference.lower_type(field.r#type, &resolver, &mut result);
         map.insert(index, r#type);
     }
 
-    Arc::new((map, diagnostics))
+    Arc::new((map, result.into_diagnostics()))
 }
 
 #[salsa::tracked(returns(clone), cycle_result = type_alias_type_cycle_result)]
@@ -113,20 +95,12 @@ fn type_alias_type(
 
     let file_id = type_alias.lookup(db).file_id;
     let resolver = Resolver::new(db, file_id);
-    let extensions = file_id.extensions(db);
 
-    let mut type_context = TypeLoweringContext::new(db, &resolver, extensions, &data.store);
-    let result = type_context.lower_type(data.r#type);
-    let diagnostics = type_context
-        .diagnostics
-        .into_iter()
-        .map(|error| InferenceDiagnostic {
-            source: data.store.store_source,
-            kind: InferenceDiagnosticKind::InvalidType { error },
-        })
-        .collect();
+    let mut result = InferenceResult::new(TypeKind::Error.intern(db));
+    let inference = ExpressionInferenceContext::new(db, file_id, &data.store);
 
-    Arc::new((result, diagnostics))
+    let r#type = inference.lower_type(data.r#type, &resolver, &mut result);
+    Arc::new((r#type, result.into_diagnostics()))
 }
 
 #[salsa::tracked(returns(clone))]
@@ -138,18 +112,18 @@ fn function_type(
 
     let file_id = function.lookup(db).file_id;
     let resolver = Resolver::new(db, file_id);
-    let extensions = file_id.extensions(db);
 
-    let mut type_context = TypeLoweringContext::new(db, &resolver, extensions, &data.store);
+    let mut result = InferenceResult::new(TypeKind::Error.intern(db));
+    let inference = ExpressionInferenceContext::new(db, file_id, &data.store);
     let return_type = data
         .return_type
-        .map(|type_reference| type_context.lower_type(type_reference));
+        .map(|type_reference| inference.lower_type(type_reference, &resolver, &mut result));
 
     let parameters = data
         .parameters
         .iter()
         .map(|(_, parameter)| {
-            let r#type = type_context.lower_type(parameter.r#type);
+            let r#type = inference.lower_type(parameter.r#type, &resolver, &mut result);
             (r#type, parameter.name.clone())
         })
         .collect();
