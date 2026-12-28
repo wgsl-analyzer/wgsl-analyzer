@@ -737,7 +737,7 @@ dependencies = [
  "either",
  "expect-test",
  "indexmap",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "la-arena",
  "paths",
  "rowan",
@@ -760,7 +760,7 @@ dependencies = [
  "either",
  "expect-test",
  "hir-def",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "la-arena",
  "rustc-hash 2.1.5",
  "salsa",
@@ -803,7 +803,7 @@ dependencies = [
  "ide-completion",
  "ide-db",
  "ide-diagnostics",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "line-index",
  "rowan",
  "rustc-hash 2.1.5",
@@ -830,7 +830,7 @@ dependencies = [
  "hir-def",
  "hir-ty",
  "ide-db",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "rustc-hash 2.1.5",
  "smallvec",
  "smol_str",
@@ -846,7 +846,7 @@ name = "ide-db"
 version = "0.0.0"
 dependencies = [
  "base-db",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "line-index",
  "rowan",
  "rustc-hash 2.1.5",
@@ -867,7 +867,7 @@ dependencies = [
  "hir-def",
  "hir-ty",
  "ide-db",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "line-index",
  "naga",
  "paths",
@@ -935,9 +935,9 @@ dependencies = [
 
 [[package]]
 name = "itertools"
-version = "0.15.0"
+version = "0.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8b4baf93f58d4425749ca49a51c50ebab072c5df6994d08fed93541c331481dc"
+checksum = "de7aab33a5f321dcd218eee5771b2b5fab21fcc09c39b40b7e2adb8fd882bfe8"
 dependencies = [
  "either",
 ]
@@ -1682,7 +1682,7 @@ version = "0.0.0"
 dependencies = [
  "crossbeam-channel",
  "crossbeam-utils",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "jod-thread",
  "libc",
  "miow",
@@ -1718,7 +1718,7 @@ version = "0.0.0"
 dependencies = [
  "either",
  "expect-test",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "parser",
  "rowan",
  "smol_str",
@@ -2167,7 +2167,7 @@ dependencies = [
  "ide-db",
  "ide-diagnostics",
  "idna_adapter",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "line-index",
  "lsp-server",
  "memchr",
@@ -2207,7 +2207,7 @@ dependencies = [
  "dissimilar",
  "dprint-core",
  "expect-test",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "parser",
  "rowan",
  "serde",
@@ -2227,7 +2227,7 @@ name = "wgsl-types"
 version = "0.0.0"
 dependencies = [
  "half",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "num-traits",
  "serde",
 ]
