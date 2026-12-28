@@ -1,9 +1,9 @@
-use std::collections::VecDeque;
+use std::{collections::VecDeque, range::RangeInclusive};
 
-use hir_def::expression::ExpressionId;
+use hir_def::{expression::ExpressionId, type_specifier::IdentOrTypeId};
 use wgsl_types::{Instance, syntax::Enumerant};
 
-use crate::ty::Type;
+use crate::{diagnostics::InferenceDiagnostic, infer::InferenceResult, ty::Type};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum TypeOrValue {
@@ -37,5 +37,50 @@ impl TemplateParameters {
 
     pub(crate) const fn len(&self) -> usize {
         self.length
+    }
+
+    pub(crate) fn expect_no_template(
+        &self,
+        result: &mut InferenceResult,
+    ) {
+        if self.len() == 0 {
+            return;
+        }
+        let mut iter = self.clone();
+        while let Some((_, template_expression)) = iter.take_next() {
+            result.push_diagnostic(InferenceDiagnostic::UnexpectedTemplateArgument {
+                expression: template_expression,
+            });
+        }
+    }
+
+    pub(crate) fn expect_n_templates(
+        &self,
+        expression: IdentOrTypeId,
+        expected: RangeInclusive<usize>,
+        result: &mut InferenceResult,
+    ) {
+        if self.len() < expected.start {
+            result.push_diagnostic(InferenceDiagnostic::TemplateCountMismatch {
+                expression,
+                expected,
+                actual: self.len(),
+            });
+        } else if self.len() > expected.last {
+            result.push_diagnostic(InferenceDiagnostic::TemplateCountMismatch {
+                expression,
+                expected,
+                actual: self.len(),
+            });
+            let mut template = self.clone();
+            for _ in expected {
+                std::mem::drop(template.take_next());
+            }
+            while let Some((_, template_expression)) = template.take_next() {
+                result.push_diagnostic(InferenceDiagnostic::UnexpectedTemplateArgument {
+                    expression: template_expression,
+                });
+            }
+        }
     }
 }

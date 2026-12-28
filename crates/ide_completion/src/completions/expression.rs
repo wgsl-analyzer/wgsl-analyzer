@@ -8,7 +8,10 @@ use hir_def::{
     resolver::ScopeDef,
 };
 use hir_ty::{
-    infer::InferenceResult,
+    infer::{
+        ConstantInference, InferenceResult, OverrideInference, TypeAliasInference,
+        VariableInference,
+    },
     ty::pretty::{
         TypeVerbosity, pretty_fn_with_verbosity, pretty_type, pretty_type_with_verbosity,
     },
@@ -77,7 +80,7 @@ pub(crate) fn complete_names_in_scope(
                 .container
                 .and_then(hir::ChildContainer::as_def_with_body_id)
                 .map(|definition| {
-                    let inference = InferenceResult::of(context.db, definition);
+                    let (inference, _) = InferenceResult::of_body(context.db, definition);
                     inference[local]
                 })
                 .map(|r#type| pretty_type(context.db, r#type)),
@@ -124,31 +127,36 @@ fn render_detail(
             format!("struct {}", name.as_str())
         },
         ModuleDefinitionId::GlobalVariable(id) => {
-            let variable_type = InferenceResult::of(db, DefinitionWithBodyId::GlobalVariable(id));
+            let inference = VariableInference::of(db, id);
             format!(
                 "var {}: {}",
                 name.as_str(),
-                pretty_type_with_verbosity(db, variable_type.return_type(), TypeVerbosity::Compact)
+                pretty_type_with_verbosity(db, inference.return_type, TypeVerbosity::Compact)
             )
         },
         ModuleDefinitionId::GlobalConstant(id) => {
-            let constant_type = InferenceResult::of(db, DefinitionWithBodyId::GlobalConstant(id));
+            let inference = ConstantInference::of(db, id);
             format!(
                 "const {}: {}",
                 name.as_str(),
-                pretty_type_with_verbosity(db, constant_type.return_type(), TypeVerbosity::Compact)
+                pretty_type_with_verbosity(db, inference.return_type, TypeVerbosity::Compact)
             )
         },
         ModuleDefinitionId::Override(id) => {
-            let override_type = InferenceResult::of(db, DefinitionWithBodyId::Override(id));
+            let inference = OverrideInference::of(db, id);
             format!(
                 "override {}: {}",
                 name.as_str(),
-                pretty_type_with_verbosity(db, override_type.return_type(), TypeVerbosity::Compact)
+                pretty_type_with_verbosity(db, inference.return_type, TypeVerbosity::Compact)
             )
         },
-        ModuleDefinitionId::TypeAlias(_) => {
-            format!("alias {}", name.as_str())
+        ModuleDefinitionId::TypeAlias(id) => {
+            let inference = TypeAliasInference::of(db, id);
+            format!(
+                "alias {} = {}",
+                name.as_str(),
+                pretty_type_with_verbosity(db, inference.return_type, TypeVerbosity::Compact)
+            )
         },
         ModuleDefinitionId::GlobalAssertStatement(_) => {
             // const_asserts don't have a name or binding, and will probably never be autocompleted - or will their

@@ -7,6 +7,7 @@ use wgsl_types::syntax::AddressSpace;
 
 use crate::{
     db::HirDatabase,
+    infer::StructInference,
     ty::{ArraySize, ArrayType, ScalarType, Type, TypeKind, VecSize, VectorType},
 };
 
@@ -130,7 +131,7 @@ impl TypeKind {
             })
             .align_of(address_space, db),
             Self::Struct(r#struct) => {
-                let fields = &db.field_types(*r#struct).0;
+                let fields = &StructInference::of(db, *r#struct).fields;
                 let (align, _) =
                     struct_member_layout(fields, db, AddressSpace::Storage, |_, _, _| {})?;
                 Some(if address_space == AddressSpace::Uniform {
@@ -238,7 +239,7 @@ impl TypeKind {
             })
             .size_of(address_space, db),
             Self::Struct(r#struct) => {
-                let fields = &db.field_types(*r#struct).0;
+                let fields = &StructInference::of(db, *r#struct).fields;
                 let (_, size) =
                     struct_member_layout(fields, db, AddressSpace::Storage, |_, _, _| {})?;
                 Some(size)

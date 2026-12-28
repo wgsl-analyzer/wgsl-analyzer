@@ -17,26 +17,29 @@ use base_db::{EditionedFileId, Lookup as _, TextRange};
 use expect_test::Expect;
 use hir_def::{
     HasSource as _,
-    body::Body,
+    body::{Body, BodySourceMap},
     db::{DefinitionWithBodyId, ModuleDefinitionId},
     expression::ExpressionId,
-    expression_store::{
-        ExpressionSourceMap, ExpressionStore, ExpressionStoreOwnerId, ExpressionStoreSource,
-        SyntheticSyntax,
-    },
+    expression_store::{ExpressionSourceMap, SyntheticSyntax},
     item_scope::ItemScope,
     item_tree::Name,
     resolver::ResolutionDiagnostic,
-    signature::{StructSignature, TypeAliasSignature},
+    signature::{
+        AssertStatementSignature, ConstantSignature, FunctionSignature, OverrideSignature,
+        StructSignature, TypeAliasSignature, VariableSignature,
+    },
     type_specifier::{IdentExpressionId, IdentOrTypeId, TypeSpecifierId},
 };
 use syntax::{AstNode as _, Diagnostic, SyntaxNode};
 use test_fixture::WithFixture as _;
 
 use crate::{
-    db::HirDatabase as _,
-    diagnostics::{InferenceDiagnostic, InferenceDiagnosticKind},
-    infer::{InferenceResult, TypeExpectation, TypeOrValueExpectation},
+    diagnostics::InferenceDiagnostic,
+    infer::{
+        AssertStatementInference, ConstantInference, FunctionInference, InferenceResult,
+        OverrideInference, StructInference, TypeAliasInference, TypeExpectation,
+        TypeOrValueExpectation, VariableInference, get_name_and_range,
+    },
     lower::LoweredKind,
     test_db::TestDatabase,
     ty::{
@@ -99,63 +102,133 @@ impl<'db> InferPrinter<'db> {
         for definition in definitions {
             match definition {
                 ModuleDefinitionId::Function(id) => {
-                    self.infer_with_body(DefinitionWithBodyId::Function(id), buffer);
+                    let (_, signature_map) = FunctionSignature::with_source_map(self.db, id);
+                    let signature_inference = FunctionInference::of(self.db, id);
+                    self.print_signature_inference_result(
+                        &signature_inference.inference,
+                        signature_map,
+                        buffer,
+                    );
+
+                    let (_, body_source_map) =
+                        Body::with_source_map(self.db, DefinitionWithBodyId::Function(id));
+                    let (body_inference, _) =
+                        InferenceResult::of_body(self.db, DefinitionWithBodyId::Function(id));
+                    self.print_body_inference_result(body_inference, body_source_map, buffer);
                 },
                 ModuleDefinitionId::GlobalVariable(id) => {
-                    self.infer_with_body(DefinitionWithBodyId::GlobalVariable(id), buffer);
+                    let (_, signature_map) = VariableSignature::with_source_map(self.db, id);
+                    let signature_inference = VariableInference::of(self.db, id);
+                    self.print_return_type(definition, signature_inference.return_type, buffer);
+                    self.print_signature_inference_result(
+                        &signature_inference.inference,
+                        signature_map,
+                        buffer,
+                    );
+
+                    let (_, body_source_map) =
+                        Body::with_source_map(self.db, DefinitionWithBodyId::GlobalVariable(id));
+                    let (body_inference, _) =
+                        InferenceResult::of_body(self.db, DefinitionWithBodyId::GlobalVariable(id));
+                    self.print_body_inference_result(body_inference, body_source_map, buffer);
                 },
                 ModuleDefinitionId::GlobalConstant(id) => {
-                    self.infer_with_body(DefinitionWithBodyId::GlobalConstant(id), buffer);
-                },
-                ModuleDefinitionId::GlobalAssertStatement(id) => {
-                    self.infer_with_body(DefinitionWithBodyId::GlobalAssertStatement(id), buffer);
+                    let (_, signature_map) = ConstantSignature::with_source_map(self.db, id);
+                    let signature_inference = ConstantInference::of(self.db, id);
+                    self.print_return_type(definition, signature_inference.return_type, buffer);
+                    self.print_signature_inference_result(
+                        &signature_inference.inference,
+                        signature_map,
+                        buffer,
+                    );
+
+                    let (_, body_source_map) =
+                        Body::with_source_map(self.db, DefinitionWithBodyId::GlobalConstant(id));
+
+                    let (body_inference, _) =
+                        InferenceResult::of_body(self.db, DefinitionWithBodyId::GlobalConstant(id));
+                    self.print_body_inference_result(body_inference, body_source_map, buffer);
                 },
                 ModuleDefinitionId::Override(id) => {
-                    self.infer_with_body(DefinitionWithBodyId::Override(id), buffer);
+                    let (_, signature_map) = OverrideSignature::with_source_map(self.db, id);
+                    let signature_inference = OverrideInference::of(self.db, id);
+                    self.print_return_type(definition, signature_inference.return_type, buffer);
+                    self.print_signature_inference_result(
+                        &signature_inference.inference,
+                        signature_map,
+                        buffer,
+                    );
+
+                    let (_, body_source_map) =
+                        Body::with_source_map(self.db, DefinitionWithBodyId::Override(id));
+                    let (body_inference, _) =
+                        InferenceResult::of_body(self.db, DefinitionWithBodyId::Override(id));
+                    self.print_body_inference_result(body_inference, body_source_map, buffer);
+                },
+                ModuleDefinitionId::GlobalAssertStatement(id) => {
+                    let (_, signature_map) = AssertStatementSignature::with_source_map(self.db, id);
+                    let signature_inference = AssertStatementInference::of(self.db, id);
+                    self.print_signature_inference_result(
+                        &signature_inference.inference,
+                        signature_map,
+                        buffer,
+                    );
+
+                    let (_, body_source_map) = Body::with_source_map(
+                        self.db,
+                        DefinitionWithBodyId::GlobalAssertStatement(id),
+                    );
+                    let (body_inference, _) = InferenceResult::of_body(
+                        self.db,
+                        DefinitionWithBodyId::GlobalAssertStatement(id),
+                    );
+                    self.print_body_inference_result(body_inference, body_source_map, buffer);
                 },
                 ModuleDefinitionId::Struct(id) => {
                     let (_, signature_map) = StructSignature::with_source_map(self.db, id);
-                    let (_, diagnostics) = &*self.db.field_types(id);
-
+                    let diagnostics = StructInference::of(self.db, id).inference.diagnostics();
                     for diagnostic in diagnostics {
                         self.print_diagnostic(diagnostic, signature_map, buffer);
                     }
                 },
                 ModuleDefinitionId::TypeAlias(id) => {
                     let (_, signature_map) = TypeAliasSignature::with_source_map(self.db, id);
-                    let (_, diagnostics) = &*self.db.type_alias_type(id);
-                    for diagnostic in diagnostics {
-                        self.print_diagnostic(diagnostic, signature_map, buffer);
-                    }
+                    let signature_inference = TypeAliasInference::of(self.db, id);
+                    self.print_return_type(definition, signature_inference.return_type, buffer);
+                    self.print_signature_inference_result(
+                        &signature_inference.inference,
+                        signature_map,
+                        buffer,
+                    );
                 },
             }
         }
     }
 
-    fn infer_with_body(
+    fn print_return_type(
         &self,
-        definition: DefinitionWithBodyId,
+        definition: ModuleDefinitionId,
+        return_type: Type,
         buffer: &mut String,
     ) {
-        let (_, signature_map) = ExpressionStore::with_source_map(
-            self.db,
-            ExpressionStoreOwnerId::Signature(definition.into()),
-        );
-        let (_, body_source_map) = Body::with_source_map(self.db, definition);
-        let inference_result = InferenceResult::of(self.db, definition);
+        let (name, range) = get_name_and_range(self.db, definition);
+        let text = name.as_str().to_string();
+        let pretty = pretty_type_with_verbosity(self.db, return_type, self.verbosity);
+        writeln!(buffer, "{range:?} '{}': {pretty}", ellipsize(text, 15)).unwrap();
+    }
 
+    fn print_signature_inference_result(
+        &self,
+        inference_result: &InferenceResult,
+        source_map: &ExpressionSourceMap,
+        buffer: &mut String,
+    ) {
         let mut types: Vec<(SyntaxNode, Type)> = Vec::new();
 
-        for (binding, r#type) in inference_result.type_of_binding.iter() {
-            let node = match body_source_map.binding_to_source(binding) {
-                Ok(sp) => sp.to_node(&self.root).syntax().clone(),
-                Err(SyntheticSyntax) => continue,
-            };
-            types.push((node, *r#type));
-        }
+        assert_eq!(inference_result.type_of_binding.iter().next(), None);
 
         for (expr, r#type) in inference_result.type_of_expression.iter() {
-            let node = match body_source_map.expression_to_source(expr) {
+            let node = match source_map.expression_to_source(expr) {
                 Ok(sp) => sp.to_node(&self.root).syntax().clone(),
                 Err(SyntheticSyntax) => continue,
             };
@@ -173,11 +246,46 @@ impl<'db> InferPrinter<'db> {
         }
 
         for diagnostic in inference_result.diagnostics() {
-            let source_map = match diagnostic.source {
-                ExpressionStoreSource::Body => body_source_map.expression_source_map(),
-                ExpressionStoreSource::Signature => signature_map,
-            };
             self.print_diagnostic(diagnostic, source_map, buffer);
+        }
+    }
+
+    fn print_body_inference_result(
+        &self,
+        inference_result: &InferenceResult,
+        source_map: &BodySourceMap,
+        buffer: &mut String,
+    ) {
+        let mut types: Vec<(SyntaxNode, Type)> = Vec::new();
+
+        for (binding, r#type) in inference_result.type_of_binding.iter() {
+            let node = match source_map.binding_to_source(binding) {
+                Ok(sp) => sp.to_node(&self.root).syntax().clone(),
+                Err(SyntheticSyntax) => continue,
+            };
+            types.push((node, *r#type));
+        }
+
+        for (expr, r#type) in inference_result.type_of_expression.iter() {
+            let node = match source_map.expression_to_source(expr) {
+                Ok(sp) => sp.to_node(&self.root).syntax().clone(),
+                Err(SyntheticSyntax) => continue,
+            };
+            types.push((node, *r#type));
+        }
+
+        // sort ranges for consistency
+        types.sort_by_key(|(node, _)| {
+            let range = node.text_range();
+            (range.start(), range.end())
+        });
+
+        for (node, r#type) in types {
+            self.print_type(&node, r#type, buffer);
+        }
+
+        for diagnostic in inference_result.diagnostics() {
+            self.print_diagnostic(diagnostic, source_map.expression_source_map(), buffer);
         }
     }
 
@@ -202,18 +310,18 @@ impl<'db> InferPrinter<'db> {
         source_map: &ExpressionSourceMap,
         buffer: &mut String,
     ) {
-        match &diagnostic.kind {
-            InferenceDiagnosticKind::AssignmentNotAReference { actual, left_side } => {
+        match &diagnostic {
+            InferenceDiagnostic::AssignmentNotAReference { actual, left_side } => {
                 debug_assert!(
                     !actual.is_err(self.db),
                     "don't give a diagnostic for downstream issues"
                 );
                 self.print_assignment_not_a_reference(source_map, buffer, *actual, *left_side);
             },
-            InferenceDiagnosticKind::AssignmentNotWritable { left_side } => {
+            InferenceDiagnostic::AssignmentNotWritable { left_side } => {
                 self.print_assignment_not_writable(source_map, buffer, *left_side);
             },
-            InferenceDiagnosticKind::TypeMismatch {
+            InferenceDiagnostic::TypeMismatch {
                 expression,
                 expected,
                 actual,
@@ -224,12 +332,12 @@ impl<'db> InferPrinter<'db> {
                 );
                 self.print_type_mismatch(source_map, buffer, *expression, *expected, *actual);
             },
-            InferenceDiagnosticKind::TemplateMismatch {
+            InferenceDiagnostic::TemplateMismatch {
                 expression,
                 expected,
                 actual,
             } => self.print_template_mismatch(source_map, buffer, *expression, *expected, actual),
-            InferenceDiagnosticKind::TemplateCountMismatch {
+            InferenceDiagnostic::TemplateCountMismatch {
                 expression,
                 expected,
                 actual,
@@ -240,25 +348,25 @@ impl<'db> InferPrinter<'db> {
                 *expected,
                 *actual,
             ),
-            InferenceDiagnosticKind::CyclicType { name, range } => {
+            InferenceDiagnostic::CyclicType { name, range } => {
                 self.print_cyclic_type(buffer, name, *range);
             },
-            InferenceDiagnosticKind::WgslError {
+            InferenceDiagnostic::WgslError {
                 expression,
                 message,
             } => {
                 self.print_wgsl_error(source_map, buffer, *expression, message);
             },
-            InferenceDiagnosticKind::WgslErrorForFunction {
+            InferenceDiagnostic::WgslErrorForFunction {
                 expression,
                 message,
             } => {
                 self.print_wgsl_error_for_function(source_map, buffer, *expression, message);
             },
-            InferenceDiagnosticKind::UnexpectedTemplateArgument { expression } => {
+            InferenceDiagnostic::UnexpectedTemplateArgument { expression } => {
                 self.print_unexpected_template_argument(source_map, buffer, *expression);
             },
-            InferenceDiagnosticKind::UnexpectedLoweredKind {
+            InferenceDiagnostic::UnexpectedLoweredKind {
                 actual,
                 expected,
                 expression,
@@ -272,21 +380,21 @@ impl<'db> InferPrinter<'db> {
                 );
             },
 
-            InferenceDiagnosticKind::NoConstructor {
+            InferenceDiagnostic::NoConstructor {
                 expression,
                 parameters,
                 r#type,
             } => {
                 self.print_no_constructor(source_map, buffer, *expression, parameters, *r#type);
             },
-            InferenceDiagnosticKind::NoOverload {
+            InferenceDiagnostic::NoOverload {
                 expression,
                 parameters,
                 name,
             } => {
                 self.print_no_overload(source_map, buffer, *expression, parameters, name);
             },
-            InferenceDiagnosticKind::NoSuchField {
+            InferenceDiagnostic::NoSuchField {
                 expression,
                 name,
                 r#type,
@@ -297,31 +405,31 @@ impl<'db> InferPrinter<'db> {
                 );
                 self.print_no_such_field(source_map, buffer, *expression, name, *r#type);
             },
-            InferenceDiagnosticKind::StoreTypeMustBeStorable { actual, expression } => {
+            InferenceDiagnostic::StoreTypeMustBeStorable { actual, expression } => {
                 debug_assert!(
                     !actual.is_err(self.db),
                     "don't give a diagnostic for downstream issues"
                 );
                 self.print_store_type_must_be_storable(source_map, buffer, *actual, *expression);
             },
-            InferenceDiagnosticKind::ArrayAccessInvalidType { expression, r#type } => {
+            InferenceDiagnostic::ArrayAccessInvalidType { expression, r#type } => {
                 debug_assert!(
                     !r#type.is_err(self.db),
                     "don't give a diagnostic for downstream issues"
                 );
                 self.print_array_access_invalid(source_map, buffer, *expression, *r#type);
             },
-            InferenceDiagnosticKind::UnexpectedReturnValue { actual, expression } => {
+            InferenceDiagnostic::UnexpectedReturnValue { actual, expression } => {
                 self.print_unexpected_return_value(source_map, buffer, *actual, *expression);
             },
-            InferenceDiagnosticKind::NotConstructible { expression, r#type } => {
+            InferenceDiagnostic::NotConstructible { expression, r#type } => {
                 debug_assert!(
                     !r#type.is_err(self.db),
                     "don't give a diagnostic for downstream issues"
                 );
                 self.print_not_constructible(source_map, buffer, *expression, *r#type);
             },
-            InferenceDiagnosticKind::FunctionCallArgCountMismatch {
+            InferenceDiagnostic::FunctionCallArgCountMismatch {
                 expression,
                 n_actual,
                 n_expected,
@@ -334,23 +442,23 @@ impl<'db> InferPrinter<'db> {
                     *n_expected,
                 );
             },
-            InferenceDiagnosticKind::FunctionCallMissing { expression } => {
+            InferenceDiagnostic::FunctionCallMissing { expression } => {
                 self.print_function_call_missing(source_map, buffer, *expression);
             },
-            InferenceDiagnosticKind::FunctionHasNoReturnValue { expression } => {
+            InferenceDiagnostic::FunctionHasNoReturnValue { expression } => {
                 self.print_function_returns_void(source_map, buffer, *expression);
             },
-            InferenceDiagnosticKind::InvalidAddressOf { expression } => {
+            InferenceDiagnostic::InvalidAddressOf { expression } => {
                 self.print_invalid_address_of(source_map, buffer, *expression);
             },
-            InferenceDiagnosticKind::UnexpectedRuntimeInitializer { expression } => {
+            InferenceDiagnostic::UnexpectedRuntimeInitializer { expression } => {
                 self.print_unexpected_runtime_initializer(source_map, buffer, *expression);
             },
-            InferenceDiagnosticKind::ResolutionDiagnostic {
+            InferenceDiagnostic::ResolutionDiagnostic {
                 expression,
                 diagnostic,
             } => self.print_resolution_diagnostic(source_map, buffer, *expression, diagnostic),
-            InferenceDiagnosticKind::MissingEnableExtension {
+            InferenceDiagnostic::MissingEnableExtension {
                 expression,
                 extension,
             } => self.print_missing_enable_extension(source_map, buffer, *expression, *extension),

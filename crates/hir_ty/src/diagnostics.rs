@@ -2,7 +2,6 @@ use std::range::RangeInclusive;
 
 use hir_def::{
     expression::ExpressionId,
-    expression_store::ExpressionStoreSource,
     item_tree::Name,
     resolver::ResolutionDiagnostic,
     type_specifier::{IdentExpressionId, IdentOrTypeId},
@@ -15,14 +14,8 @@ use crate::{
     ty::Type,
 };
 
-#[derive(PartialEq, Eq, Debug)]
-pub struct InferenceDiagnostic {
-    pub source: ExpressionStoreSource,
-    pub kind: InferenceDiagnosticKind,
-}
-
-#[derive(PartialEq, Eq, Debug)]
-pub enum InferenceDiagnosticKind {
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum InferenceDiagnostic {
     AssignmentNotAReference {
         left_side: ExpressionId,
         actual: Type,

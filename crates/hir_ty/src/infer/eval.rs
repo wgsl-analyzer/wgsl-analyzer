@@ -9,7 +9,7 @@ use hir_def::{
 use wgsl_types::inst::Instance;
 
 use crate::{
-    diagnostics::InferenceDiagnosticKind,
+    diagnostics::InferenceDiagnostic,
     infer::{
         InferenceResult,
         generics::{TemplateParameters, TypeOrValue},
@@ -109,13 +109,10 @@ impl ExpressionInferenceContext<'_> {
             match operand.op_ref() {
                 Ok(operand) => operand,
                 Err(error) => {
-                    result.push_diagnostic(
-                        self.store.store_source,
-                        InferenceDiagnosticKind::WgslError {
-                            expression,
-                            message: error.to_string(),
-                        },
-                    );
+                    result.push_diagnostic(InferenceDiagnostic::WgslError {
+                        expression,
+                        message: error.to_string(),
+                    });
                     Instance::Unknown
                 },
             }
@@ -124,24 +121,18 @@ impl ExpressionInferenceContext<'_> {
                 Ok(operand) => match wgsl_types::builtin::call_unary_op(operator, &operand) {
                     Ok(operand) => operand,
                     Err(error) => {
-                        result.push_diagnostic(
-                            self.store.store_source,
-                            InferenceDiagnosticKind::WgslError {
-                                expression,
-                                message: error.to_string(),
-                            },
-                        );
+                        result.push_diagnostic(InferenceDiagnostic::WgslError {
+                            expression,
+                            message: error.to_string(),
+                        });
                         Instance::Unknown
                     },
                 },
                 Err(error) => {
-                    result.push_diagnostic(
-                        self.store.store_source,
-                        InferenceDiagnosticKind::WgslError {
-                            expression,
-                            message: error.to_string(),
-                        },
-                    );
+                    result.push_diagnostic(InferenceDiagnostic::WgslError {
+                        expression,
+                        message: error.to_string(),
+                    });
                     Instance::Unknown
                 },
             }
@@ -165,25 +156,19 @@ impl ExpressionInferenceContext<'_> {
                     Lowered::Type(r#type) => TypeOrValue::Type(r#type),
                     Lowered::ConstructibleTypeGenerator(generator) => {
                         // Expressions like `foo<vec3>`, where one should be writing `foo<vec3<f32>>` or `foo<vec3f>`
-                        result.push_diagnostic(
-                            self.store.store_source,
-                            InferenceDiagnosticKind::TemplateCountMismatch {
-                                expression: IdentOrTypeId::Ident(*ident_expression),
-                                expected: generator.expected_template_count(),
-                                actual: 0,
-                            },
-                        );
+                        result.push_diagnostic(InferenceDiagnostic::TemplateCountMismatch {
+                            expression: IdentOrTypeId::Ident(*ident_expression),
+                            expected: generator.expected_template_count(),
+                            actual: 0,
+                        });
                         TypeOrValue::Type(TypeKind::Error.intern(self.db))
                     },
                     Lowered::Enumerant(enumerant) => TypeOrValue::Enumerant(enumerant),
                     Lowered::Function(_) | Lowered::BuiltinFunction(_, _) => {
                         // Expressions like `foo<another_function>`, where one should be writing `foo<another_function()>`
-                        result.push_diagnostic(
-                            self.store.store_source,
-                            InferenceDiagnosticKind::FunctionCallMissing {
-                                expression: template_argument,
-                            },
-                        );
+                        result.push_diagnostic(InferenceDiagnostic::FunctionCallMissing {
+                            expression: template_argument,
+                        });
                         TypeOrValue::Type(TypeKind::Error.intern(self.db))
                     },
                     Lowered::GlobalConstant(_)

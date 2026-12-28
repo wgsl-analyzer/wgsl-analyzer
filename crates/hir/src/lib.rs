@@ -17,11 +17,11 @@ use hir_def::{
         TypeAliasId,
     },
     expression::{ExpressionId, StatementId},
-    expression_store::{ExpressionStore, ExpressionStoreOwnerId, ExpressionStoreSource},
+    expression_store::{ExpressionStore, ExpressionStoreOwnerId},
     item_scope::ItemScope,
     item_tree::{ItemTree, ModuleItemId},
     resolver::Resolver,
-    signature::{FieldId, FunctionSignature, ParameterId, StructSignature, TypeAliasSignature},
+    signature::{FieldId, FunctionSignature, ParameterId, StructSignature},
     type_specifier::IdentExpressionId,
 };
 pub use hir_ty::{AddressSpace, db::HirDatabase};
@@ -393,7 +393,8 @@ impl<'db> SourceAnalyzer<'db> {
         definition: DefinitionWithBodyId,
     ) -> Self {
         let (body, body_source_map) = Body::with_source_map(db, definition);
-        let infer = InferenceResult::of(db, definition);
+        // TODO: The source analyzer should also work for signatures, see: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1728
+        let (infer, _) = InferenceResult::of_body(db, definition);
         Self {
             db,
             body,
@@ -692,7 +693,7 @@ impl HasSource for Field {
 }
 
 /// The defs which can be visible in the module.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModuleDef {
     Function(Function),
     GlobalVariable(GlobalVariable),
@@ -705,8 +706,8 @@ pub enum ModuleDef {
 
 impl ModuleDef {
     #[must_use]
-    pub const fn as_def_id(&self) -> ModuleDefinitionId {
-        match *self {
+    pub const fn as_def_id(self) -> ModuleDefinitionId {
+        match self {
             Self::Function(function) => ModuleDefinitionId::Function(function.id),
             Self::GlobalVariable(variable) => ModuleDefinitionId::GlobalVariable(variable.id),
             Self::GlobalConstant(constant) => ModuleDefinitionId::GlobalConstant(constant.id),
@@ -722,8 +723,8 @@ impl ModuleDef {
     }
 
     #[must_use]
-    pub const fn as_def_with_body_id(&self) -> Option<DefinitionWithBodyId> {
-        match *self {
+    pub const fn as_def_with_body_id(self) -> Option<DefinitionWithBodyId> {
+        match self {
             Self::Function(function) => Some(DefinitionWithBodyId::Function(function.id)),
             Self::GlobalVariable(variable) => {
                 Some(DefinitionWithBodyId::GlobalVariable(variable.id))
@@ -797,69 +798,38 @@ impl Module {
         validate_identifiers(self.file_id, db, accumulator);
 
         for item in self.definitions(db) {
-            match item {
-                ModuleDef::Function(_) => {},
-                ModuleDef::GlobalVariable(variable) => {
-                    diagnostics::global_variable::collect(db, variable.id, |error| {
-                        if let Some(source) = variable.source(db) {
-                            let source = source.map(|declaration| AstPointer::new(&declaration));
-                            accumulator.push(diagnostics::any_diag_from_global_var(error, source));
-                        }
-                    });
-                },
-                ModuleDef::GlobalConstant(_constant) => {},
-                ModuleDef::Override(_constant) => {},
-                ModuleDef::GlobalAssertStatement(_global_assert_statement) => {},
-                ModuleDef::Struct(r#struct) => {
-                    let file = r#struct.id.lookup(db).file_id;
-                    let (_, signature_map) = StructSignature::with_source_map(db, r#struct.id);
-                    let (_, diagnostics) = &*db.field_types(r#struct.id);
-                    for diagnostic in diagnostics {
-                        if diagnostic.source != ExpressionStoreSource::Signature {
-                            tracing::warn!(
-                                "struct diagnostic with an invalid source {:?}",
-                                diagnostic
-                            );
-                            continue;
-                        }
-                        match diagnostics::to_any_diagnostic(&diagnostic.kind, signature_map, file)
-                        {
-                            Some(diagnostic) => accumulator.push(diagnostic),
-                            None => {
-                                tracing::warn!("could not create diagnostic from {:?}", diagnostic);
-                            },
-                        }
-                    }
-                },
-                ModuleDef::TypeAlias(type_alias) => {
-                    let file = type_alias.id.lookup(db).file_id;
-                    let (_, signature_map) = TypeAliasSignature::with_source_map(db, type_alias.id);
-                    let diagnostics = &db.type_alias_type(type_alias.id).1;
-                    for diagnostic in diagnostics {
-                        if diagnostic.source != ExpressionStoreSource::Signature {
-                            tracing::warn!(
-                                "type alias diagnostic with an invalid source {:?}",
-                                diagnostic
-                            );
-                            continue;
-                        }
-                        match diagnostics::to_any_diagnostic(&diagnostic.kind, signature_map, file)
-                        {
-                            Some(diagnostic) => accumulator.push(diagnostic),
-                            None => {
-                                tracing::warn!("could not create diagnostic from {:?}", diagnostic);
-                            },
-                        }
-                    }
-                },
-            }
-            check_expression_errors(db, accumulator, &item);
-            check_type_errors(db, accumulator, &item);
+            semantic_diagnostics_for(db, item, accumulator);
         }
 
         for diagnostic in &ItemScope::of(db, self.file_id).diagnostics {
             accumulator.push(diagnostics::any_diag_from_def_diagnostic(db, diagnostic));
         }
+    }
+}
+
+fn semantic_diagnostics_for(
+    db: &dyn HirDatabase,
+    item: ModuleDef,
+    accumulator: &mut Vec<AnyDiagnostic>,
+) {
+    check_expression_errors(db, accumulator, item);
+    check_type_errors(db, accumulator, item);
+    // And custom validations
+    match item {
+        ModuleDef::GlobalVariable(variable) => {
+            diagnostics::global_variable::collect(db, variable.id, |error| {
+                if let Some(source) = variable.source(db) {
+                    let source = source.map(|declaration| AstPointer::new(&declaration));
+                    accumulator.push(diagnostics::any_diag_from_global_var(error, source));
+                }
+            });
+        },
+        ModuleDef::Function(_)
+        | ModuleDef::GlobalConstant(_)
+        | ModuleDef::Override(_)
+        | ModuleDef::GlobalAssertStatement(_)
+        | ModuleDef::Struct(_)
+        | ModuleDef::TypeAlias(_) => {},
     }
 }
 
@@ -928,7 +898,7 @@ fn validate_identifiers(
 fn check_expression_errors(
     db: &dyn HirDatabase,
     accumulator: &mut Vec<AnyDiagnostic>,
-    item: &ModuleDef,
+    item: ModuleDef,
 ) {
     let (_, signature_map) =
         ExpressionStore::with_source_map(db, ExpressionStoreOwnerId::Signature(item.as_def_id()));
@@ -948,24 +918,29 @@ fn check_expression_errors(
 fn check_type_errors(
     db: &dyn HirDatabase,
     accumulator: &mut Vec<AnyDiagnostic>,
-    item: &ModuleDef,
+    item: ModuleDef,
 ) {
+    let file_id = item.as_def_id().file_id(db);
+    let (_, signature_map) =
+        ExpressionStore::with_source_map(db, ExpressionStoreOwnerId::Signature(item.as_def_id()));
+    let signature_inference = InferenceResult::of_signature(db, item.as_def_id());
+    for diagnostic in signature_inference.diagnostics() {
+        match diagnostics::to_any_diagnostic(diagnostic, signature_map, file_id) {
+            Some(diagnostic) => accumulator.push(diagnostic),
+            None => {
+                tracing::warn!("could not create diagnostic from {:?}", diagnostic);
+            },
+        }
+    }
+
     if let Some(definition) = item.as_def_with_body_id() {
-        let file = definition.file_id(db);
-        let (_, signature_map) = ExpressionStore::with_source_map(
-            db,
-            ExpressionStoreOwnerId::Signature(definition.into()),
-        );
-        let (_, source_map) = Body::with_source_map(db, definition);
-        let infer = InferenceResult::of(db, definition);
-        for diagnostic in infer.diagnostics() {
+        let (_, body_source_map) = Body::with_source_map(db, definition);
+        let (body_inference, _) = InferenceResult::of_body(db, definition);
+        for diagnostic in body_inference.diagnostics() {
             match diagnostics::to_any_diagnostic(
-                &diagnostic.kind,
-                match diagnostic.source {
-                    ExpressionStoreSource::Body => source_map.expression_source_map(),
-                    ExpressionStoreSource::Signature => signature_map,
-                },
-                file,
+                diagnostic,
+                body_source_map.expression_source_map(),
+                file_id,
             ) {
                 Some(diagnostic) => accumulator.push(diagnostic),
                 None => {

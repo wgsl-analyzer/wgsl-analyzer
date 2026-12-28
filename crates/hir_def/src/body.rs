@@ -32,8 +32,6 @@ pub struct Body {
     pub statements: Arena<Statement>,
     pub bindings: Arena<Binding>,
 
-    // for global declarations
-    pub main_binding: Option<BindingId>,
     // for functions
     pub parameters: Vec<BindingId>,
 

@@ -1,9 +1,9 @@
-use std::{num::NonZeroU32, range::RangeInclusive};
+use std::num::NonZeroU32;
 
 use base_db::{EditionedFileId, Intern as _, Lookup as _};
 use hir_def::{
     body::BindingId,
-    db::{DefinitionWithBodyId, GlobalConstantId, GlobalVariableId, OverrideId, StructId},
+    db::{GlobalConstantId, GlobalVariableId, OverrideId, StructId},
     expression::{BinaryOperation, Expression, ExpressionId, UnaryOperator},
     expression_store::ExpressionStore,
     item_tree::Name,
@@ -21,10 +21,11 @@ use wgsl_types::{
 
 use crate::{
     db::HirDatabase,
-    diagnostics::InferenceDiagnosticKind,
+    diagnostics::InferenceDiagnostic,
     function::{FunctionDetails, ResolvedFunctionId},
     infer::{
-        InferenceResult, TypeExpectation,
+        ConstantInference, InferenceResult, OverrideInference, StructInference, TypeAliasInference,
+        TypeExpectation, VariableInference,
         generics::TemplateParameters,
         wgsl_converter::{WgslTypeConverter, to_wgsl_binary_operator, to_wgsl_unary_operator},
     },
@@ -99,10 +100,9 @@ impl<'db> ExpressionInferenceContext<'db> {
                 if let Some(r#type) = r#type {
                     r#type
                 } else {
-                    result.push_diagnostic(
-                        self.store.store_source,
-                        InferenceDiagnosticKind::FunctionHasNoReturnValue { expression },
-                    );
+                    result.push_diagnostic(InferenceDiagnostic::FunctionHasNoReturnValue {
+                        expression,
+                    });
                     self.error_type()
                 }
             },
@@ -115,14 +115,11 @@ impl<'db> ExpressionInferenceContext<'db> {
                 let index_kind = index_type.kind(self.db);
                 let index_inner = index_kind.unref(self.db);
                 if !index_inner.is_index() {
-                    result.push_diagnostic(
-                        self.store.store_source,
-                        InferenceDiagnosticKind::TypeMismatch {
-                            expression: *index,
-                            expected: TypeExpectation::IntegerIndex,
-                            actual: index_type,
-                        },
-                    );
+                    result.push_diagnostic(InferenceDiagnostic::TypeMismatch {
+                        expression: *index,
+                        expected: TypeExpectation::IntegerIndex,
+                        actual: index_type,
+                    });
                 }
                 // The base may be a vector, matrix, or fixed-size array type, or a memory view to a vector, matrix, fixed-size array, or runtime-sized array type.
                 match left_kind {
@@ -216,13 +213,10 @@ impl<'db> ExpressionInferenceContext<'db> {
                     | TypeKind::AccelerationStructure(_)
                     | TypeKind::Reference(_)
                     | TypeKind::Pointer(_) => {
-                        result.push_diagnostic(
-                            self.store.store_source,
-                            InferenceDiagnosticKind::ArrayAccessInvalidType {
-                                expression,
-                                r#type: left_side,
-                            },
-                        );
+                        result.push_diagnostic(InferenceDiagnostic::ArrayAccessInvalidType {
+                            expression,
+                            r#type: left_side,
+                        });
                         // nothing we can return here is useful
                         self.error_type()
                     },
@@ -264,14 +258,11 @@ impl<'db> ExpressionInferenceContext<'db> {
     ) -> Type {
         let r#type = self.infer_expression(expression, resolver, result);
         if !expected.matches(self.db, r#type) {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::TypeMismatch {
-                    expression,
-                    actual: r#type,
-                    expected,
-                },
-            );
+            result.push_diagnostic(InferenceDiagnostic::TypeMismatch {
+                expression,
+                actual: r#type,
+                expected,
+            });
         }
         r#type
     }
@@ -368,14 +359,11 @@ impl<'db> ExpressionInferenceContext<'db> {
             | TypeKind::AccelerationStructure(_)
             | TypeKind::Reference(_)
             | TypeKind::Pointer(_) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::NoSuchField {
-                        expression: field_expression,
-                        name: name.clone(),
-                        r#type: expression_type,
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::NoSuchField {
+                    expression: field_expression,
+                    name: name.clone(),
+                    r#type: expression_type,
+                });
                 // no more useful type to return here
                 self.error_type()
             },
@@ -394,26 +382,20 @@ impl<'db> ExpressionInferenceContext<'db> {
                 function.parameters().zip(arguments.iter().copied())
             {
                 if !actual_type.is_convertible_to(expected, self.db) {
-                    result.push_diagnostic(
-                        self.store.store_source,
-                        InferenceDiagnosticKind::TypeMismatch {
-                            expression: actual_expression,
-                            actual: actual_type,
-                            expected: TypeExpectation::Exact(expected),
-                        },
-                    );
+                    result.push_diagnostic(InferenceDiagnostic::TypeMismatch {
+                        expression: actual_expression,
+                        actual: actual_type,
+                        expected: TypeExpectation::Exact(expected),
+                    });
                 }
             }
             function.return_type
         } else {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::FunctionCallArgCountMismatch {
-                    expression: callee,
-                    n_expected: function.parameters.len(),
-                    n_actual: arguments.len(),
-                },
-            );
+            result.push_diagnostic(InferenceDiagnostic::FunctionCallArgCountMismatch {
+                expression: callee,
+                n_expected: function.parameters.len(),
+                n_actual: arguments.len(),
+            });
             Some(self.error_type())
         }
     }
@@ -431,10 +413,7 @@ impl<'db> ExpressionInferenceContext<'db> {
             return self.error_type();
         }
         if self.is_address_of_vector_component(operand, operator, resolver, result) {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::InvalidAddressOf { expression },
-            );
+            result.push_diagnostic(InferenceDiagnostic::InvalidAddressOf { expression });
             return self.error_type();
         }
         // Load rule does not apply to this specific operator because it has precondition `r: ref<AS,T,AM>`
@@ -450,13 +429,10 @@ impl<'db> ExpressionInferenceContext<'db> {
         ) {
             Ok(r#type) => converter.from_wgsl_types(r#type),
             Err(error) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::WgslError {
-                        expression,
-                        message: error.to_string(),
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::WgslError {
+                    expression,
+                    message: error.to_string(),
+                });
                 self.error_type()
             },
         }
@@ -486,13 +462,10 @@ impl<'db> ExpressionInferenceContext<'db> {
         ) {
             Ok(r#type) => converter.from_wgsl_types(r#type),
             Err(error) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::WgslError {
-                        expression,
-                        message: error.to_string(),
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::WgslError {
+                    expression,
+                    message: error.to_string(),
+                });
                 self.error_type()
             },
         }
@@ -507,15 +480,9 @@ impl<'db> ExpressionInferenceContext<'db> {
             self.lower_ident_or_type(IdentOrTypeId::Ident(ident_expression), resolver, result);
 
         match lowered {
-            Lowered::GlobalConstant(id) => {
-                InferenceResult::of(self.db, DefinitionWithBodyId::GlobalConstant(id)).return_type
-            },
-            Lowered::GlobalVariable(id) => {
-                InferenceResult::of(self.db, DefinitionWithBodyId::GlobalVariable(id)).return_type
-            },
-            Lowered::Override(id) => {
-                InferenceResult::of(self.db, DefinitionWithBodyId::Override(id)).return_type
-            },
+            Lowered::GlobalConstant(id) => ConstantInference::of(self.db, id).return_type,
+            Lowered::GlobalVariable(id) => VariableInference::of(self.db, id).return_type,
+            Lowered::Override(id) => OverrideInference::of(self.db, id).return_type,
             Lowered::Local(id) => result.type_of_binding[id],
             Lowered::BuiltinDeclaration(_, value) => {
                 let converter = WgslTypeConverter::new(self.db);
@@ -527,14 +494,11 @@ impl<'db> ExpressionInferenceContext<'db> {
             | Lowered::Function(_)
             | Lowered::BuiltinFunction(_, _)
             | Lowered::Enumerant(_) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::UnexpectedLoweredKind {
-                        expression: IdentOrTypeId::Ident(ident_expression),
-                        expected: LoweredKind::Variable,
-                        actual: lowered.kind(),
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::UnexpectedLoweredKind {
+                    expression: IdentOrTypeId::Ident(ident_expression),
+                    expected: LoweredKind::Variable,
+                    actual: lowered.kind(),
+                });
                 self.error_type()
             },
             Lowered::Error => self.error_type(),
@@ -551,14 +515,11 @@ impl<'db> ExpressionInferenceContext<'db> {
     ) -> Type {
         let index_out_of_bounds = |index: VecIndex| index.as_u8() > vector_type.size.as_u8();
         let mut error = || {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::NoSuchField {
-                    expression: field_expression,
-                    name: name.clone(),
-                    r#type: expression_type,
-                },
-            );
+            result.push_diagnostic(InferenceDiagnostic::NoSuchField {
+                expression: field_expression,
+                name: name.clone(),
+                r#type: expression_type,
+            });
             self.error_type()
         };
         match IndexList::parse_name(name) {
@@ -610,14 +571,11 @@ impl<'db> ExpressionInferenceContext<'db> {
         let index_out_of_bounds =
             |index: VecIndex| index.as_u8() > swizzle_view.vector_size.as_u8();
         let mut error = || {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::NoSuchField {
-                    expression: field_expression,
-                    name: name.clone(),
-                    r#type: expression_type,
-                },
-            );
+            result.push_diagnostic(InferenceDiagnostic::NoSuchField {
+                expression: field_expression,
+                name: name.clone(),
+                r#type: expression_type,
+            });
             self.error_type()
         };
         match IndexList::parse_name(name) {
@@ -665,19 +623,16 @@ impl<'db> ExpressionInferenceContext<'db> {
         result: &mut InferenceResult,
     ) -> Type {
         let struct_data = StructSignature::of(self.db, r#struct);
-        let field_types = &self.db.field_types(r#struct).0;
+        let field_types = &StructInference::of(self.db, r#struct).fields;
         if let Some(field) = struct_data.field(name) {
             result.set_field_resolution(expression, FieldId { r#struct, field });
             field_types[field]
         } else {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::NoSuchField {
-                    expression: field_expression,
-                    name: name.clone(),
-                    r#type: expression_type,
-                },
-            );
+            result.push_diagnostic(InferenceDiagnostic::NoSuchField {
+                expression: field_expression,
+                name: name.clone(),
+                r#type: expression_type,
+            });
             self.error_type()
         }
     }
@@ -698,14 +653,11 @@ impl<'db> ExpressionInferenceContext<'db> {
         {
             field_type
         } else {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::NoSuchField {
-                    expression: field_expression,
-                    name: name.clone(),
-                    r#type: expression_type,
-                },
-            );
+            result.push_diagnostic(InferenceDiagnostic::NoSuchField {
+                expression: field_expression,
+                name: name.clone(),
+                r#type: expression_type,
+            });
             self.error_type()
         }
     }
@@ -781,14 +733,11 @@ impl<'db> ExpressionInferenceContext<'db> {
             | Lowered::GlobalVariable(_)
             | Lowered::Override(_)
             | Lowered::Local(_) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::UnexpectedLoweredKind {
-                        expression: IdentOrTypeId::Ident(callee),
-                        expected: LoweredKind::Function,
-                        actual: lowered.kind(),
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::UnexpectedLoweredKind {
+                    expression: IdentOrTypeId::Ident(callee),
+                    expected: LoweredKind::Function,
+                    actual: lowered.kind(),
+                });
                 Some(self.error_type())
             },
             Lowered::Error => Some(self.error_type()),
@@ -804,10 +753,7 @@ impl<'db> ExpressionInferenceContext<'db> {
         result: &mut InferenceResult,
     ) -> Type {
         if !r#type.is_constructible(self.db) && !r#type.is_err(self.db) {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::NotConstructible { expression, r#type },
-            );
+            result.push_diagnostic(InferenceDiagnostic::NotConstructible { expression, r#type });
             // continue with inference just to give me helpful diagnostics and types
         }
         match r#type.kind(self.db) {
@@ -867,14 +813,11 @@ impl<'db> ExpressionInferenceContext<'db> {
         // validate types
         for (argument_expression, argument_type) in arguments {
             if !argument_type.is_convertible_to(array_type.inner, self.db) {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::TypeMismatch {
-                        expression: *argument_expression,
-                        expected: TypeExpectation::Exact(array_type.inner),
-                        actual: *argument_type,
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::TypeMismatch {
+                    expression: *argument_expression,
+                    expected: TypeExpectation::Exact(array_type.inner),
+                    actual: *argument_type,
+                });
             }
         }
         // validate arity
@@ -885,14 +828,11 @@ impl<'db> ExpressionInferenceContext<'db> {
         if let ArraySize::Constant(size) = array_type.size
             && arguments.len() != size.get() as usize
         {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::FunctionCallArgCountMismatch {
-                    expression,
-                    n_expected: size.get() as usize,
-                    n_actual: arguments.len(),
-                },
-            );
+            result.push_diagnostic(InferenceDiagnostic::FunctionCallArgCountMismatch {
+                expression,
+                n_expected: size.get() as usize,
+                n_actual: arguments.len(),
+            });
         }
         r#type
     }
@@ -919,14 +859,11 @@ impl<'db> ExpressionInferenceContext<'db> {
             wgsl_types::builtin::type_ctor(vec.name(), Some(template), &wgsl_arguments);
 
         if construction_result.is_err() {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::NoConstructor {
-                    expression,
-                    r#type,
-                    parameters: arguments.iter().map(|(_, r#type)| *r#type).collect(),
-                },
-            );
+            result.push_diagnostic(InferenceDiagnostic::NoConstructor {
+                expression,
+                r#type,
+                parameters: arguments.iter().map(|(_, r#type)| *r#type).collect(),
+            });
         }
         r#type
     }
@@ -956,14 +893,11 @@ impl<'db> ExpressionInferenceContext<'db> {
         let construction_result =
             wgsl_types::builtin::type_ctor(matrix.name(), Some(template), &wgsl_arguments);
         if construction_result.is_err() {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::NoConstructor {
-                    expression,
-                    r#type,
-                    parameters: argument_types,
-                },
-            );
+            result.push_diagnostic(InferenceDiagnostic::NoConstructor {
+                expression,
+                r#type,
+                parameters: argument_types,
+            });
         }
         r#type
     }
@@ -998,14 +932,11 @@ impl<'db> ExpressionInferenceContext<'db> {
     ) -> Type {
         let incomplete_type = || TypeKind::Array(array_type.clone()).intern(self.db);
         let Some((_, mut first_argument_type)) = arguments.first().copied() else {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::NoOverload {
-                    expression,
-                    name: array_type.name().into(),
-                    parameters: vec![],
-                },
-            );
+            result.push_diagnostic(InferenceDiagnostic::NoOverload {
+                expression,
+                name: array_type.name().into(),
+                parameters: vec![],
+            });
             return incomplete_type();
         };
 
@@ -1017,14 +948,11 @@ impl<'db> ExpressionInferenceContext<'db> {
                 // Narrowing the expected type
                 first_argument_type = *argument_type;
             } else {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::TypeMismatch {
-                        expression: *argument_expression,
-                        expected: TypeExpectation::Exact(first_argument_type),
-                        actual: *argument_type,
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::TypeMismatch {
+                    expression: *argument_expression,
+                    expected: TypeExpectation::Exact(first_argument_type),
+                    actual: *argument_type,
+                });
             }
         }
         if let Ok(length) = u32::try_from(arguments.len())
@@ -1037,15 +965,12 @@ impl<'db> ExpressionInferenceContext<'db> {
             })
             .intern(self.db)
         } else {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::FunctionCallArgCountMismatch {
-                    expression,
-                    #[expect(clippy::as_conversions, reason = "usize always holds a u32")]
-                    n_expected: ArraySize::MAX.get() as usize,
-                    n_actual: arguments.len(),
-                },
-            );
+            result.push_diagnostic(InferenceDiagnostic::FunctionCallArgCountMismatch {
+                expression,
+                #[expect(clippy::as_conversions, reason = "usize always holds a u32")]
+                n_expected: ArraySize::MAX.get() as usize,
+                n_actual: arguments.len(),
+            });
             TypeKind::Array(ArrayType {
                 inner: first_argument_type,
                 binding_array: false,
@@ -1087,14 +1012,11 @@ impl<'db> ExpressionInferenceContext<'db> {
         {
             converter.from_wgsl_types(inferred_type)
         } else {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::NoOverload {
-                    expression,
-                    name: vector_type.name().into(),
-                    parameters: argument_types,
-                },
-            );
+            result.push_diagnostic(InferenceDiagnostic::NoOverload {
+                expression,
+                name: vector_type.name().into(),
+                parameters: argument_types,
+            });
             incomplete_type()
         }
     }
@@ -1109,14 +1031,11 @@ impl<'db> ExpressionInferenceContext<'db> {
         let incomplete_type = || TypeKind::Matrix(matrix_type.clone()).intern(self.db);
         // using the zero-value constructor is impossible because the template wasn't written
         if arguments.is_empty() {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::NoOverload {
-                    expression,
-                    name: matrix_type.name().into(),
-                    parameters: vec![],
-                },
-            );
+            result.push_diagnostic(InferenceDiagnostic::NoOverload {
+                expression,
+                name: matrix_type.name().into(),
+                parameters: vec![],
+            });
             return incomplete_type();
         }
         let name = matrix_type.name();
@@ -1132,14 +1051,11 @@ impl<'db> ExpressionInferenceContext<'db> {
         if let Ok(inferred_type) = wgsl_types::builtin::type_ctor(name, None, &wgsl_arguments) {
             converter.from_wgsl_types(inferred_type)
         } else {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::NoOverload {
-                    expression,
-                    name: matrix_type.name().into(),
-                    parameters: argument_types,
-                },
-            );
+            result.push_diagnostic(InferenceDiagnostic::NoOverload {
+                expression,
+                name: matrix_type.name().into(),
+                parameters: argument_types,
+            });
             incomplete_type()
         }
     }
@@ -1170,14 +1086,11 @@ impl<'db> ExpressionInferenceContext<'db> {
         {
             converter.from_wgsl_types(inferred_type)
         } else {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::NoConstructor {
-                    expression,
-                    r#type,
-                    parameters: argument_types,
-                },
-            );
+            result.push_diagnostic(InferenceDiagnostic::NoConstructor {
+                expression,
+                r#type,
+                parameters: argument_types,
+            });
             r#type
         }
     }
@@ -1196,14 +1109,11 @@ impl<'db> ExpressionInferenceContext<'db> {
         }
         let signature = StructSignature::of(self.db, struct_id);
         if arguments.len() != signature.fields.len() {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::FunctionCallArgCountMismatch {
-                    expression,
-                    n_expected: signature.fields.len(),
-                    n_actual: arguments.len(),
-                },
-            );
+            result.push_diagnostic(InferenceDiagnostic::FunctionCallArgCountMismatch {
+                expression,
+                n_expected: signature.fields.len(),
+                n_actual: arguments.len(),
+            });
             return self.error_type();
         }
         let argument_types = arguments
@@ -1214,20 +1124,17 @@ impl<'db> ExpressionInferenceContext<'db> {
             return r#type;
         }
 
-        let field_types = &self.db.field_types(struct_id).0;
+        let field_types = &StructInference::of(self.db, struct_id).fields;
         let mut has_errors = false;
         for ((_, field_type), (argument_expression, argument_type)) in
             field_types.iter().zip(arguments.iter())
         {
             if !argument_type.is_convertible_to(*field_type, self.db) {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::TypeMismatch {
-                        expression: *argument_expression,
-                        expected: TypeExpectation::from_type(*field_type),
-                        actual: *argument_type,
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::TypeMismatch {
+                    expression: *argument_expression,
+                    expected: TypeExpectation::from_type(*field_type),
+                    actual: *argument_type,
+                });
                 has_errors = true;
             }
         }
@@ -1252,14 +1159,11 @@ impl<'db> ExpressionInferenceContext<'db> {
             return r#type;
         }
         if arguments.len() != builtin_struct.fields.len() {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::FunctionCallArgCountMismatch {
-                    expression,
-                    n_expected: builtin_struct.fields.len(),
-                    n_actual: arguments.len(),
-                },
-            );
+            result.push_diagnostic(InferenceDiagnostic::FunctionCallArgCountMismatch {
+                expression,
+                n_expected: builtin_struct.fields.len(),
+                n_actual: arguments.len(),
+            });
             return self.error_type();
         }
         let argument_types = arguments
@@ -1275,14 +1179,11 @@ impl<'db> ExpressionInferenceContext<'db> {
             builtin_struct.fields.iter().zip(arguments.iter())
         {
             if !argument_type.is_convertible_to(*field_type, self.db) {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::TypeMismatch {
-                        expression: *argument_expression,
-                        expected: TypeExpectation::from_type(*field_type),
-                        actual: *argument_type,
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::TypeMismatch {
+                    expression: *argument_expression,
+                    expected: TypeExpectation::from_type(*field_type),
+                    actual: *argument_type,
+                });
                 has_errors = true;
             }
         }
@@ -1377,31 +1278,31 @@ impl ExpressionInferenceContext<'_> {
             self.eval_template_args(template_parameters, resolver, result);
         match resolved_type {
             Ok(ResolveKind::TypeAlias(id)) => {
-                self.expect_no_template(&template_parameters, result);
-                Lowered::Type(self.db.type_alias_type(id).0)
+                template_parameters.expect_no_template(result);
+                Lowered::Type(TypeAliasInference::of(self.db, id).return_type)
             },
             Ok(ResolveKind::Struct(id)) => {
-                self.expect_no_template(&template_parameters, result);
+                template_parameters.expect_no_template(result);
                 Lowered::Type(TypeKind::Struct(id).intern(self.db))
             },
             Ok(ResolveKind::Function(id)) => {
-                self.expect_no_template(&template_parameters, result);
+                template_parameters.expect_no_template(result);
                 Lowered::Function(self.db.function_type(id))
             },
             Ok(ResolveKind::GlobalConstant(id)) => {
-                self.expect_no_template(&template_parameters, result);
+                template_parameters.expect_no_template(result);
                 Lowered::GlobalConstant(id)
             },
             Ok(ResolveKind::GlobalVariable(id)) => {
-                self.expect_no_template(&template_parameters, result);
+                template_parameters.expect_no_template(result);
                 Lowered::GlobalVariable(id)
             },
             Ok(ResolveKind::Override(id)) => {
-                self.expect_no_template(&template_parameters, result);
+                template_parameters.expect_no_template(result);
                 Lowered::Override(id)
             },
             Ok(ResolveKind::Local(local, _function_parent)) => {
-                self.expect_no_template(&template_parameters, result);
+                template_parameters.expect_no_template(result);
                 Lowered::Local(local)
             },
             Ok(ResolveKind::BuiltinFunction(name)) => {
@@ -1424,21 +1325,18 @@ impl ExpressionInferenceContext<'_> {
                 }
             },
             Ok(ResolveKind::BuiltinEnumerant(name)) => {
-                self.expect_no_template(&template_parameters, result);
+                template_parameters.expect_no_template(result);
                 self.lower_builtin_enumerant(expression, &name, result)
             },
             Ok(ResolveKind::BuiltinDeclaration(name)) => {
-                self.expect_no_template(&template_parameters, result);
+                template_parameters.expect_no_template(result);
                 self.lower_builtin_declaration(expression, name, result)
             },
             Err(diagnostic) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::ResolutionDiagnostic {
-                        expression,
-                        diagnostic,
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::ResolutionDiagnostic {
+                    expression,
+                    diagnostic,
+                });
                 Lowered::Error
             },
         }
@@ -1455,142 +1353,62 @@ impl ExpressionInferenceContext<'_> {
         match lowered {
             Lowered::Type(r#type) => r#type,
             Lowered::ConstructibleTypeGenerator(generator) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::TemplateCountMismatch {
-                        expression: IdentOrTypeId::Type(type_specifier_id),
-                        expected: generator.expected_template_count(),
-                        actual: 0,
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::TemplateCountMismatch {
+                    expression: IdentOrTypeId::Type(type_specifier_id),
+                    expected: generator.expected_template_count(),
+                    actual: 0,
+                });
                 TypeKind::Error.intern(self.db)
             },
             Lowered::GlobalConstant(_) | Lowered::BuiltinDeclaration(_, _) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::UnexpectedLoweredKind {
-                        expression: IdentOrTypeId::Type(type_specifier_id),
-                        expected: LoweredKind::Type,
-                        actual: LoweredKind::Constant,
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::UnexpectedLoweredKind {
+                    expression: IdentOrTypeId::Type(type_specifier_id),
+                    expected: LoweredKind::Type,
+                    actual: LoweredKind::Constant,
+                });
                 TypeKind::Error.intern(self.db)
             },
             Lowered::Enumerant(_) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::UnexpectedLoweredKind {
-                        expression: IdentOrTypeId::Type(type_specifier_id),
-                        expected: LoweredKind::Type,
-                        actual: LoweredKind::Enumerant,
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::UnexpectedLoweredKind {
+                    expression: IdentOrTypeId::Type(type_specifier_id),
+                    expected: LoweredKind::Type,
+                    actual: LoweredKind::Enumerant,
+                });
                 TypeKind::Error.intern(self.db)
             },
             Lowered::Function(_) | Lowered::BuiltinFunction(_, _) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::UnexpectedLoweredKind {
-                        expression: IdentOrTypeId::Type(type_specifier_id),
-                        expected: LoweredKind::Type,
-                        actual: LoweredKind::Function,
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::UnexpectedLoweredKind {
+                    expression: IdentOrTypeId::Type(type_specifier_id),
+                    expected: LoweredKind::Type,
+                    actual: LoweredKind::Function,
+                });
                 TypeKind::Error.intern(self.db)
             },
             Lowered::Local(_) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::UnexpectedLoweredKind {
-                        expression: IdentOrTypeId::Type(type_specifier_id),
-                        expected: LoweredKind::Type,
-                        actual: LoweredKind::Local,
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::UnexpectedLoweredKind {
+                    expression: IdentOrTypeId::Type(type_specifier_id),
+                    expected: LoweredKind::Type,
+                    actual: LoweredKind::Local,
+                });
                 TypeKind::Error.intern(self.db)
             },
             Lowered::Override(_) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::UnexpectedLoweredKind {
-                        expression: IdentOrTypeId::Type(type_specifier_id),
-                        expected: LoweredKind::Type,
-                        actual: LoweredKind::Override,
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::UnexpectedLoweredKind {
+                    expression: IdentOrTypeId::Type(type_specifier_id),
+                    expected: LoweredKind::Type,
+                    actual: LoweredKind::Override,
+                });
                 TypeKind::Error.intern(self.db)
             },
             Lowered::GlobalVariable(_) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::UnexpectedLoweredKind {
-                        expression: IdentOrTypeId::Type(type_specifier_id),
-                        expected: LoweredKind::Type,
-                        actual: LoweredKind::Variable,
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::UnexpectedLoweredKind {
+                    expression: IdentOrTypeId::Type(type_specifier_id),
+                    expected: LoweredKind::Type,
+                    actual: LoweredKind::Variable,
+                });
                 TypeKind::Error.intern(self.db)
             },
             Lowered::Error => TypeKind::Error.intern(self.db),
-        }
-    }
-
-    pub(crate) fn expect_no_template(
-        &self,
-        template_parameters: &TemplateParameters,
-        result: &mut InferenceResult,
-    ) {
-        if template_parameters.len() == 0 {
-            return;
-        }
-        let mut iter = template_parameters.clone();
-        while let Some((_, template_expression)) = iter.take_next() {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::UnexpectedTemplateArgument {
-                    expression: template_expression,
-                },
-            );
-        }
-    }
-
-    pub(crate) fn expect_n_templates(
-        &self,
-        expression: IdentOrTypeId,
-        template_parameters: &TemplateParameters,
-        expected: RangeInclusive<usize>,
-        result: &mut InferenceResult,
-    ) {
-        if template_parameters.len() < expected.start {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::TemplateCountMismatch {
-                    expression,
-                    expected,
-                    actual: template_parameters.len(),
-                },
-            );
-        } else if template_parameters.len() > expected.last {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::TemplateCountMismatch {
-                    expression,
-                    expected,
-                    actual: template_parameters.len(),
-                },
-            );
-            let mut template = template_parameters.clone();
-            for _ in expected {
-                std::mem::drop(template.take_next());
-            }
-            while let Some((_, template_expression)) = template.take_next() {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::UnexpectedTemplateArgument {
-                        expression: template_expression,
-                    },
-                );
-            }
         }
     }
 }

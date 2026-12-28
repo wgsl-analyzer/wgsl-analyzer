@@ -74,6 +74,7 @@ impl fmt::Display for AddressSpaceError {
     }
 }
 
+// TODO: Move this logic to hir-ty. See: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/775
 #[expect(clippy::cognitive_complexity, reason = "TODO")]
 #[expect(clippy::too_many_lines, reason = "TODO")]
 pub fn validate_address_space<DiagnosticBuilder>(

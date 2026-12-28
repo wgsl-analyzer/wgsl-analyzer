@@ -11,7 +11,10 @@ use hir_def::{
 
 use crate::{
     db::HirDatabase,
-    infer::generics::{TemplateParameters, TypeOrValue},
+    infer::{
+        StructInference,
+        generics::{TemplateParameters, TypeOrValue},
+    },
     ty::{
         ArraySize, ArrayType, AtomicType, BuiltinStruct, MatrixType, Pointer, Reference,
         ScalarType, SwizzleView, TextureDimensionality, TextureKind, TextureType, Type, TypeKind,
@@ -188,7 +191,7 @@ impl<'db> WgslTypeConverter<'db> {
         struct_id: StructId,
     ) -> wgsl_types::ty::StructType {
         let data = StructSignature::of(self.db, struct_id);
-        let fields = &self.db.field_types(struct_id).0;
+        let fields = &StructInference::of(self.db, struct_id).fields;
         let name = self.intern_struct(struct_id);
         wgsl_types::ty::StructType {
             name,

@@ -12,8 +12,8 @@ use hir_def::{
     name_resolution::{DefDiagnostic, DefDiagnosticKind},
 };
 use hir_ty::{
-    db::HirDatabase, diagnostics::InferenceDiagnosticKind, infer::TypeExpectation,
-    lower::LoweredKind, ty::Type, validate::AddressSpaceError,
+    db::HirDatabase, diagnostics::InferenceDiagnostic, infer::TypeExpectation, lower::LoweredKind,
+    ty::Type, validate::AddressSpaceError,
 };
 use syntax::{EnableExtension, ast, pointer::AstPointer};
 
@@ -277,12 +277,12 @@ impl AnyDiagnostic {
 
 #[expect(clippy::too_many_lines, reason = "long but simple match")]
 pub(crate) fn to_any_diagnostic(
-    infer_diagnostic: &InferenceDiagnosticKind,
+    infer_diagnostic: &InferenceDiagnostic,
     source_map: &ExpressionSourceMap,
     file_id: EditionedFileId,
 ) -> Option<AnyDiagnostic> {
     Some(match infer_diagnostic {
-        InferenceDiagnosticKind::AssignmentNotAReference { left_side, actual } => {
+        InferenceDiagnostic::AssignmentNotAReference { left_side, actual } => {
             let pointer = source_map.expression_to_source(*left_side).ok()?.clone();
             let source = InFile::new(file_id, pointer);
             AnyDiagnostic::AssignmentNotAReference {
@@ -290,12 +290,12 @@ pub(crate) fn to_any_diagnostic(
                 actual: *actual,
             }
         },
-        InferenceDiagnosticKind::AssignmentNotWritable { left_side } => {
+        InferenceDiagnostic::AssignmentNotWritable { left_side } => {
             let pointer = source_map.expression_to_source(*left_side).ok()?.clone();
             let source = InFile::new(file_id, pointer);
             AnyDiagnostic::AssignmentNotWritable { left_side: source }
         },
-        InferenceDiagnosticKind::TypeMismatch {
+        InferenceDiagnostic::TypeMismatch {
             expression,
             expected,
             actual,
@@ -308,7 +308,7 @@ pub(crate) fn to_any_diagnostic(
                 actual: *actual,
             }
         },
-        InferenceDiagnosticKind::TemplateMismatch {
+        InferenceDiagnostic::TemplateMismatch {
             expression,
             expected,
             actual,
@@ -321,7 +321,7 @@ pub(crate) fn to_any_diagnostic(
                 actual: actual.clone(),
             }
         },
-        InferenceDiagnosticKind::TemplateCountMismatch {
+        InferenceDiagnostic::TemplateCountMismatch {
             expression,
             expected,
             actual,
@@ -334,12 +334,12 @@ pub(crate) fn to_any_diagnostic(
                 actual: *actual,
             }
         },
-        InferenceDiagnosticKind::UnexpectedTemplateArgument { expression } => {
+        InferenceDiagnostic::UnexpectedTemplateArgument { expression } => {
             let pointer = source_map.expression_to_source(*expression).ok()?.clone();
             let source = InFile::new(file_id, pointer);
             AnyDiagnostic::UnexpectedTemplateArgument { expression: source }
         },
-        InferenceDiagnosticKind::NoSuchField {
+        InferenceDiagnostic::NoSuchField {
             expression,
             name,
             r#type,
@@ -352,7 +352,7 @@ pub(crate) fn to_any_diagnostic(
                 r#type: *r#type,
             }
         },
-        InferenceDiagnosticKind::ArrayAccessInvalidType { expression, r#type } => {
+        InferenceDiagnostic::ArrayAccessInvalidType { expression, r#type } => {
             let pointer = source_map.expression_to_source(*expression).ok()?.clone();
             let source = InFile::new(file_id, pointer);
             AnyDiagnostic::ArrayAccessInvalidType {
@@ -360,7 +360,7 @@ pub(crate) fn to_any_diagnostic(
                 r#type: *r#type,
             }
         },
-        InferenceDiagnosticKind::NotConstructible { expression, r#type } => {
+        InferenceDiagnostic::NotConstructible { expression, r#type } => {
             let pointer = source_map
                 .ident_expression_to_source(*expression)
                 .ok()?
@@ -371,7 +371,7 @@ pub(crate) fn to_any_diagnostic(
                 r#type: *r#type,
             }
         },
-        InferenceDiagnosticKind::NoConstructor {
+        InferenceDiagnostic::NoConstructor {
             expression,
             r#type,
             parameters,
@@ -387,7 +387,7 @@ pub(crate) fn to_any_diagnostic(
                 parameters: parameters.clone(),
             }
         },
-        InferenceDiagnosticKind::FunctionCallArgCountMismatch {
+        InferenceDiagnostic::FunctionCallArgCountMismatch {
             expression,
             n_expected,
             n_actual,
@@ -403,17 +403,17 @@ pub(crate) fn to_any_diagnostic(
                 n_actual: *n_actual,
             }
         },
-        InferenceDiagnosticKind::FunctionCallMissing { expression } => {
+        InferenceDiagnostic::FunctionCallMissing { expression } => {
             let pointer = source_map.expression_to_source(*expression).ok()?.clone();
             let source = InFile::new(file_id, pointer);
             AnyDiagnostic::FunctionCallMissing { expression: source }
         },
-        InferenceDiagnosticKind::FunctionHasNoReturnValue { expression } => {
+        InferenceDiagnostic::FunctionHasNoReturnValue { expression } => {
             let pointer = source_map.expression_to_source(*expression).ok()?.clone();
             let source = InFile::new(file_id, pointer);
             AnyDiagnostic::FunctionHasNoReturnValue { expression: source }
         },
-        InferenceDiagnosticKind::NoOverload {
+        InferenceDiagnostic::NoOverload {
             expression,
             parameters,
             name,
@@ -429,12 +429,12 @@ pub(crate) fn to_any_diagnostic(
                 parameters: parameters.clone(),
             }
         },
-        InferenceDiagnosticKind::CyclicType { name, range } => AnyDiagnostic::CyclicType {
+        InferenceDiagnostic::CyclicType { name, range } => AnyDiagnostic::CyclicType {
             file_id,
             name: name.clone(),
             range: *range,
         },
-        InferenceDiagnosticKind::StoreTypeMustBeStorable { actual, expression } => {
+        InferenceDiagnostic::StoreTypeMustBeStorable { actual, expression } => {
             let pointer = source_map.expression_to_source(*expression).ok()?.clone();
             let source = InFile::new(file_id, pointer);
             AnyDiagnostic::StoreTypeMustBeStorable {
@@ -442,7 +442,7 @@ pub(crate) fn to_any_diagnostic(
                 actual: *actual,
             }
         },
-        InferenceDiagnosticKind::WgslError {
+        InferenceDiagnostic::WgslError {
             expression,
             message,
         } => {
@@ -453,7 +453,7 @@ pub(crate) fn to_any_diagnostic(
                 message: message.clone(),
             }
         },
-        InferenceDiagnosticKind::WgslErrorForFunction {
+        InferenceDiagnostic::WgslErrorForFunction {
             expression,
             message,
         } => {
@@ -467,7 +467,7 @@ pub(crate) fn to_any_diagnostic(
                 message: message.clone(),
             }
         },
-        InferenceDiagnosticKind::UnexpectedLoweredKind {
+        InferenceDiagnostic::UnexpectedLoweredKind {
             expression,
             expected,
             actual,
@@ -480,7 +480,7 @@ pub(crate) fn to_any_diagnostic(
                 actual: *actual,
             }
         },
-        InferenceDiagnosticKind::UnexpectedReturnValue { expression, actual } => {
+        InferenceDiagnostic::UnexpectedReturnValue { expression, actual } => {
             let pointer = source_map.expression_to_source(*expression).ok()?.clone();
             let source = InFile::new(file_id, pointer);
             AnyDiagnostic::UnexpectedReturnValue {
@@ -488,17 +488,17 @@ pub(crate) fn to_any_diagnostic(
                 actual: *actual,
             }
         },
-        InferenceDiagnosticKind::InvalidAddressOf { expression } => {
+        InferenceDiagnostic::InvalidAddressOf { expression } => {
             let pointer = source_map.expression_to_source(*expression).ok()?.clone();
             let source = InFile::new(file_id, pointer);
             AnyDiagnostic::InvalidAddressOf { expression: source }
         },
-        InferenceDiagnosticKind::UnexpectedRuntimeInitializer { expression } => {
+        InferenceDiagnostic::UnexpectedRuntimeInitializer { expression } => {
             let pointer = source_map.expression_to_source(*expression).ok()?.clone();
             let source = InFile::new(file_id, pointer);
             AnyDiagnostic::UnexpectedRuntimeInitializer { expression: source }
         },
-        InferenceDiagnosticKind::ResolutionDiagnostic {
+        InferenceDiagnostic::ResolutionDiagnostic {
             expression,
             diagnostic,
         } => {
@@ -509,7 +509,7 @@ pub(crate) fn to_any_diagnostic(
                 diagnostic: diagnostic.clone(),
             }
         },
-        InferenceDiagnosticKind::MissingEnableExtension {
+        InferenceDiagnostic::MissingEnableExtension {
             expression,
             extension,
         } => {

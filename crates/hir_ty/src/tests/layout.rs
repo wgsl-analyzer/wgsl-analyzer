@@ -7,7 +7,7 @@ use test_fixture::WithFixture as _;
 use wgsl_types::syntax::AddressSpace;
 
 use crate::{
-    db::HirDatabase as _,
+    infer::StructInference,
     layout::struct_member_layout,
     test_db::TestDatabase,
     tests::text_range_start,
@@ -58,11 +58,11 @@ impl<'db> LayoutPrinter<'db> {
                 | ModuleDefinitionId::TypeAlias(_) => (),
                 ModuleDefinitionId::Struct(id) => {
                     let signature = StructSignature::of(self.db, id);
-                    let (fields, diagnostics) = &*self.db.field_types(id);
-                    assert_eq!(diagnostics.as_slice(), []);
+                    let inference = StructInference::of(self.db, id);
+                    assert_eq!(inference.inference.diagnostics(), []);
                     let mut fields_output = vec![];
                     let Some((align, size)) = struct_member_layout(
-                        fields,
+                        &inference.fields,
                         self.db,
                         AddressSpace::Storage,
                         |field_data, field_type, field_layout| {

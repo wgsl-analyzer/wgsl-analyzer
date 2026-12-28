@@ -28,8 +28,8 @@ fn foo() {
             let definitions = module_info.definitions.clone();
             for definition in definitions {
                 if let ModuleDefinitionId::Function(id) = definition {
-                    let inference_results =
-                        InferenceResult::of(&db, DefinitionWithBodyId::Function(id));
+                    let (inference_results, _) =
+                        InferenceResult::of_body(&db, DefinitionWithBodyId::Function(id));
                     assert_eq!(inference_results.diagnostics(), []);
                 }
             }
@@ -74,8 +74,8 @@ fn foo() {
             let definitions = module_info.definitions.clone();
             for definition in definitions {
                 if let ModuleDefinitionId::Function(id) = definition {
-                    let inference_results =
-                        InferenceResult::of(&db, DefinitionWithBodyId::Function(id));
+                    let (inference_results, _) =
+                        InferenceResult::of_body(&db, DefinitionWithBodyId::Function(id));
                     assert_eq!(inference_results.diagnostics(), []);
                 }
             }
@@ -118,8 +118,8 @@ fn baz() -> i32 {
             let definitions = module_info.definitions.clone();
             for definition in definitions {
                 if let ModuleDefinitionId::Function(id) = definition {
-                    let inference_results =
-                        InferenceResult::of(&db, DefinitionWithBodyId::Function(id));
+                    let (inference_results, _) =
+                        InferenceResult::of_body(&db, DefinitionWithBodyId::Function(id));
                     assert_eq!(inference_results.diagnostics(), []);
                 }
             }
@@ -180,8 +180,8 @@ fn baz() -> i32 {
             let definitions = module_info.definitions.clone();
             for definition in definitions {
                 if let ModuleDefinitionId::Function(id) = definition {
-                    let inference_results =
-                        InferenceResult::of(&db, DefinitionWithBodyId::Function(id));
+                    let (inference_results, _) =
+                        InferenceResult::of_body(&db, DefinitionWithBodyId::Function(id));
                     assert_eq!(inference_results.diagnostics(), []);
                 }
             }

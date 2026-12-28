@@ -11,7 +11,7 @@ use wgsl_types::{
     ty::SamplerType,
 };
 
-use crate::db::HirDatabase;
+use crate::{db::HirDatabase, infer::StructInference};
 
 impl_intern_key!(Type, TypeKind);
 impl_intern_lookup!(Type, TypeKind);
@@ -122,9 +122,8 @@ impl Type {
             TypeKind::Error | TypeKind::Scalar(_) | TypeKind::Vector(_) | TypeKind::Matrix(_) => {
                 true
             },
-            TypeKind::Struct(struct_id) => db
-                .field_types(struct_id)
-                .0
+            TypeKind::Struct(struct_id) => StructInference::of(db, struct_id)
+                .fields
                 .iter()
                 .all(|(_, field_type)| *field_type.is_constructible(db)),
             TypeKind::BuiltinStruct(builtin_struct) => {
@@ -416,9 +415,8 @@ impl TypeKind {
             // irrelevant diagnostics (for example, when a struct is not yet defined).
             Self::Matrix(_) | Self::Atomic(_) | Self::Error => true,
             Self::Array(array) => array.inner.kind(db).is_host_shareable(db),
-            Self::Struct(r#struct) => db
-                .field_types(*r#struct)
-                .0
+            Self::Struct(r#struct) => StructInference::of(db, *r#struct)
+                .fields
                 .iter()
                 .all(|(_, r#type)| r#type.kind(db).is_host_shareable(db)),
             Self::BuiltinStruct(_)
@@ -438,9 +436,8 @@ impl TypeKind {
     ) -> bool {
         match self {
             Self::Array(_) => true,
-            Self::Struct(r#struct) => db
-                .field_types(*r#struct)
-                .0
+            Self::Struct(r#struct) => StructInference::of(db, *r#struct)
+                .fields
                 .iter()
                 .any(|(_, r#type)| r#type.kind(db).is_or_contains_array(db)),
             Self::BuiltinStruct(r#struct) => r#struct
@@ -472,9 +469,8 @@ impl TypeKind {
                 inner: _,
                 binding_array: _,
             }) => true,
-            Self::Struct(r#struct) => db
-                .field_types(*r#struct)
-                .0
+            Self::Struct(r#struct) => StructInference::of(db, *r#struct)
+                .fields
                 .iter()
                 .any(|(_, r#type)| r#type.kind(db).contains_runtime_sized_array(db)),
 
@@ -509,8 +505,8 @@ impl TypeKind {
                 if *id == r#struct {
                     return true;
                 }
-                db.field_types(*id)
-                    .0
+                StructInference::of(db, *id)
+                    .fields
                     .values()
                     .any(|r#type| r#type.contains_struct(db, r#struct))
             },

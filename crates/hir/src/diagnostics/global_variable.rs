@@ -1,7 +1,7 @@
-use hir_def::db::{DefinitionWithBodyId, GlobalVariableId};
+use hir_def::db::GlobalVariableId;
 use hir_ty::{
     db::HirDatabase,
-    infer::InferenceResult,
+    infer::VariableInference,
     ty::{ArrayType, Reference, TypeKind},
     validate::AddressSpaceError,
 };
@@ -18,8 +18,8 @@ pub fn collect<DiagnosticsBuilder>(
 ) where
     DiagnosticsBuilder: FnMut(GlobalVariableDiagnostic),
 {
-    let inference = InferenceResult::of(db, DefinitionWithBodyId::GlobalVariable(variable));
-    let type_kind = inference.return_type().kind(db);
+    let inference = VariableInference::of(db, variable);
+    let type_kind = inference.return_type.kind(db);
 
     if let TypeKind::Reference(Reference {
         address_space,

@@ -92,7 +92,7 @@ impl Collector<'_> {
         }
         let root = Either::Left(self.collect_compound_statement_opt(body));
 
-        self.finish(None, parameters, root)
+        self.finish(parameters, root)
     }
 
     fn collect_global_variable_declaration(
@@ -100,9 +100,7 @@ impl Collector<'_> {
         declaration: &ast::VariableDeclaration,
     ) -> (Body, BodySourceMap) {
         let root = Either::Right(self.collect_expression_opt(declaration.init()));
-        let main_binding = declaration.name().map(|binding| self.collect_name(binding));
-
-        self.finish(main_binding, Vec::new(), root)
+        self.finish(Vec::new(), root)
     }
 
     fn collect_global_constant_declaration(
@@ -110,8 +108,7 @@ impl Collector<'_> {
         declaration: &ast::ConstantDeclaration,
     ) -> (Body, BodySourceMap) {
         let root = Either::Right(self.collect_expression_opt(declaration.init()));
-        let main_binding = declaration.name().map(|binding| self.collect_name(binding));
-        self.finish(main_binding, Vec::new(), root)
+        self.finish(Vec::new(), root)
     }
 
     fn collect_global_assert_statement(
@@ -119,7 +116,7 @@ impl Collector<'_> {
         declaration: &ast::AssertStatement,
     ) -> (Body, BodySourceMap) {
         let root = Either::Right(self.collect_expression_opt(declaration.expression()));
-        self.finish(None, Vec::new(), root)
+        self.finish(Vec::new(), root)
     }
 
     fn collect_override_declaration(
@@ -127,13 +124,11 @@ impl Collector<'_> {
         declaration: &ast::OverrideDeclaration,
     ) -> (Body, BodySourceMap) {
         let root = Either::Right(self.collect_expression_opt(declaration.init()));
-        let main_binding = declaration.name().map(|binding| self.collect_name(binding));
-        self.finish(main_binding, Vec::new(), root)
+        self.finish(Vec::new(), root)
     }
 
     fn finish(
         mut self,
-        main_binding: Option<BindingId>,
         parameters: Vec<BindingId>,
         root: Either<StatementId, ExpressionId>,
     ) -> (Body, BodySourceMap) {
@@ -144,7 +139,6 @@ impl Collector<'_> {
             attributes: self.attributes,
             statements: self.statements,
             bindings: self.bindings,
-            main_binding,
             parameters,
             root,
         };
