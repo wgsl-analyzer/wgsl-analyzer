@@ -100,109 +100,94 @@ impl<'db> InferPrinter<'db> {
         let mut definitions = module_info.definitions.clone();
         definitions.sort_by_key(|definition| text_range_start(*definition, self.db));
         for definition in definitions {
-            match definition {
-                ModuleDefinitionId::Function(id) => {
-                    let (_, signature_map) = FunctionSignature::with_source_map(self.db, id);
-                    let signature_inference = FunctionInference::of(self.db, id);
-                    self.print_signature_inference_result(
-                        &signature_inference.inference,
-                        signature_map,
-                        buffer,
-                    );
-
-                    let (_, body_source_map) =
-                        Body::with_source_map(self.db, DefinitionWithBodyId::Function(id));
-                    let (body_inference, _) =
-                        InferenceResult::of_body(self.db, DefinitionWithBodyId::Function(id));
-                    self.print_body_inference_result(body_inference, body_source_map, buffer);
-                },
-                ModuleDefinitionId::GlobalVariable(id) => {
-                    let (_, signature_map) = VariableSignature::with_source_map(self.db, id);
-                    let signature_inference = VariableInference::of(self.db, id);
-                    self.print_return_type(definition, signature_inference.return_type, buffer);
-                    self.print_signature_inference_result(
-                        &signature_inference.inference,
-                        signature_map,
-                        buffer,
-                    );
-
-                    let (_, body_source_map) =
-                        Body::with_source_map(self.db, DefinitionWithBodyId::GlobalVariable(id));
-                    let (body_inference, _) =
-                        InferenceResult::of_body(self.db, DefinitionWithBodyId::GlobalVariable(id));
-                    self.print_body_inference_result(body_inference, body_source_map, buffer);
-                },
-                ModuleDefinitionId::GlobalConstant(id) => {
-                    let (_, signature_map) = ConstantSignature::with_source_map(self.db, id);
-                    let signature_inference = ConstantInference::of(self.db, id);
-                    self.print_return_type(definition, signature_inference.return_type, buffer);
-                    self.print_signature_inference_result(
-                        &signature_inference.inference,
-                        signature_map,
-                        buffer,
-                    );
-
-                    let (_, body_source_map) =
-                        Body::with_source_map(self.db, DefinitionWithBodyId::GlobalConstant(id));
-
-                    let (body_inference, _) =
-                        InferenceResult::of_body(self.db, DefinitionWithBodyId::GlobalConstant(id));
-                    self.print_body_inference_result(body_inference, body_source_map, buffer);
-                },
-                ModuleDefinitionId::Override(id) => {
-                    let (_, signature_map) = OverrideSignature::with_source_map(self.db, id);
-                    let signature_inference = OverrideInference::of(self.db, id);
-                    self.print_return_type(definition, signature_inference.return_type, buffer);
-                    self.print_signature_inference_result(
-                        &signature_inference.inference,
-                        signature_map,
-                        buffer,
-                    );
-
-                    let (_, body_source_map) =
-                        Body::with_source_map(self.db, DefinitionWithBodyId::Override(id));
-                    let (body_inference, _) =
-                        InferenceResult::of_body(self.db, DefinitionWithBodyId::Override(id));
-                    self.print_body_inference_result(body_inference, body_source_map, buffer);
-                },
-                ModuleDefinitionId::GlobalAssertStatement(id) => {
-                    let (_, signature_map) = AssertStatementSignature::with_source_map(self.db, id);
-                    let signature_inference = AssertStatementInference::of(self.db, id);
-                    self.print_signature_inference_result(
-                        &signature_inference.inference,
-                        signature_map,
-                        buffer,
-                    );
-
-                    let (_, body_source_map) = Body::with_source_map(
-                        self.db,
-                        DefinitionWithBodyId::GlobalAssertStatement(id),
-                    );
-                    let (body_inference, _) = InferenceResult::of_body(
-                        self.db,
-                        DefinitionWithBodyId::GlobalAssertStatement(id),
-                    );
-                    self.print_body_inference_result(body_inference, body_source_map, buffer);
-                },
-                ModuleDefinitionId::Struct(id) => {
-                    let (_, signature_map) = StructSignature::with_source_map(self.db, id);
-                    let diagnostics = StructInference::of(self.db, id).inference.diagnostics();
-                    for diagnostic in diagnostics {
-                        self.print_diagnostic(diagnostic, signature_map, buffer);
-                    }
-                },
-                ModuleDefinitionId::TypeAlias(id) => {
-                    let (_, signature_map) = TypeAliasSignature::with_source_map(self.db, id);
-                    let signature_inference = TypeAliasInference::of(self.db, id);
-                    self.print_return_type(definition, signature_inference.return_type, buffer);
-                    self.print_signature_inference_result(
-                        &signature_inference.inference,
-                        signature_map,
-                        buffer,
-                    );
-                },
+            self.infer_signature(definition, buffer);
+            if let Some(definition_with_body) = definition.with_body() {
+                self.infer_body(definition_with_body, buffer);
             }
         }
+    }
+
+    fn infer_signature(
+        &self,
+        definition: ModuleDefinitionId,
+        buffer: &mut String,
+    ) {
+        match definition {
+            ModuleDefinitionId::Function(id) => {
+                let (_, signature_map) = FunctionSignature::with_source_map(self.db, id);
+                let signature_inference = FunctionInference::of(self.db, id);
+                self.print_signature_inference_result(
+                    &signature_inference.inference,
+                    signature_map,
+                    buffer,
+                );
+            },
+            ModuleDefinitionId::GlobalVariable(id) => {
+                let (_, signature_map) = VariableSignature::with_source_map(self.db, id);
+                let signature_inference = VariableInference::of(self.db, id);
+                self.print_return_type(definition, signature_inference.return_type, buffer);
+                self.print_signature_inference_result(
+                    &signature_inference.inference,
+                    signature_map,
+                    buffer,
+                );
+            },
+            ModuleDefinitionId::GlobalConstant(id) => {
+                let (_, signature_map) = ConstantSignature::with_source_map(self.db, id);
+                let signature_inference = ConstantInference::of(self.db, id);
+                self.print_return_type(definition, signature_inference.return_type, buffer);
+                self.print_signature_inference_result(
+                    &signature_inference.inference,
+                    signature_map,
+                    buffer,
+                );
+            },
+            ModuleDefinitionId::Override(id) => {
+                let (_, signature_map) = OverrideSignature::with_source_map(self.db, id);
+                let signature_inference = OverrideInference::of(self.db, id);
+                self.print_return_type(definition, signature_inference.return_type, buffer);
+                self.print_signature_inference_result(
+                    &signature_inference.inference,
+                    signature_map,
+                    buffer,
+                );
+            },
+            ModuleDefinitionId::GlobalAssertStatement(id) => {
+                let (_, signature_map) = AssertStatementSignature::with_source_map(self.db, id);
+                let signature_inference = AssertStatementInference::of(self.db, id);
+                self.print_signature_inference_result(
+                    &signature_inference.inference,
+                    signature_map,
+                    buffer,
+                );
+            },
+            ModuleDefinitionId::Struct(id) => {
+                let (_, signature_map) = StructSignature::with_source_map(self.db, id);
+                let diagnostics = StructInference::of(self.db, id).inference.diagnostics();
+                for diagnostic in diagnostics {
+                    self.print_diagnostic(diagnostic, signature_map, buffer);
+                }
+            },
+            ModuleDefinitionId::TypeAlias(id) => {
+                let (_, signature_map) = TypeAliasSignature::with_source_map(self.db, id);
+                let signature_inference = TypeAliasInference::of(self.db, id);
+                self.print_return_type(definition, signature_inference.return_type, buffer);
+                self.print_signature_inference_result(
+                    &signature_inference.inference,
+                    signature_map,
+                    buffer,
+                );
+            },
+        }
+    }
+    fn infer_body(
+        &self,
+        id: DefinitionWithBodyId,
+        buffer: &mut String,
+    ) {
+        let (_, body_source_map) = Body::with_source_map(self.db, id);
+        let (body_inference, _) = InferenceResult::of_body(self.db, id);
+        self.print_body_inference_result(body_inference, body_source_map, buffer);
     }
 
     fn print_return_type(
@@ -212,7 +197,7 @@ impl<'db> InferPrinter<'db> {
         buffer: &mut String,
     ) {
         let (name, range) = get_name_and_range(self.db, definition);
-        let text = name.as_str().to_string();
+        let text = name.as_str().to_owned();
         let pretty = pretty_type_with_verbosity(self.db, return_type, self.verbosity);
         writeln!(buffer, "{range:?} '{}': {pretty}", ellipsize(text, 15)).unwrap();
     }
