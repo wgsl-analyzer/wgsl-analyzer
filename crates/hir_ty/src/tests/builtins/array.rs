@@ -29,7 +29,11 @@ fn f() {
 ",
         expect![[r#"
             65..100 'storage_read': ref<storage, S, read>
+            50..51 '0': integer
+            62..63 '0': integer
             124..163 'storage_rw': ref<storage, S, read_write>
+            109..110 '0': integer
+            121..122 '1': integer
             182..198 'runtim...adonly': u32
             201..232 'arrayL....data)': u32
             213..231 '&stora...d.data': ptr<storage, array<vec4<f32>>, read>

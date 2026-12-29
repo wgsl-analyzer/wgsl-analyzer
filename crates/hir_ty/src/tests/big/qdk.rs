@@ -3941,13 +3941,29 @@ fn execute(
             17975..17990 'MAX_QUBIT_COUNT': expected integer but got [error]
             18509..18530 'THREAD...KGROUP': expected integer but got [error]
             18853..18924 'workgr...lation': ref<storage, WorkgroupCollationBuffer, read_write>
+            18838..18839 '0': integer
+            18850..18851 '0': integer
             19024..19072 'shots': ref<storage, array<ShotData>, read_write>
+            19009..19010 '0': integer
+            19021..19022 '1': integer
             19096..19130 'ops': ref<storage, array<Op>, read>
+            19081..19082 '0': integer
+            19093..19094 '2': integer
             19240..19291 'stateVector': ref<storage, array<vec2<f32>>, read_write>
+            19225..19226 '0': integer
+            19237..19238 '3': integer
             19366..19419 'results': ref<storage, array<atomic<u32>>, read_write>
+            19351..19352 '0': integer
+            19363..19364 '4': integer
             19443..19496 'diagnostics': ref<storage, DiagnosticData, read_write>
+            19428..19429 '0': integer
+            19440..19441 '5': integer
             19520..19552 'uniforms': ref<uniform, Uniforms, read>
+            19505..19506 '0': integer
+            19517..19518 '6': integer
             19576..19617 'batch_data': ref<storage, BatchData, read>
+            19561..19562 '0': integer
+            19573..19574 '7': integer
             19619..19710 'qubitP...lities': ref<workgroup, array<QubitProbabilityPerThread>, read_write>
             19687..19708 'THREAD...KGROUP': expected integer but got [error]
             19895..19896 'a': vec2<f32>
@@ -8649,6 +8665,7 @@ fn execute(
             101642..101647 'op.q1': ref<storage, u32, read>
             101649..101651 'op': ptr<storage, Op, read>
             101649..101654 'op.q2': ref<storage, u32, read>
+            101728..101749 'THREAD...KGROUP': i32
             101797..101808 'workgroupId': vec3<u32>
             101862..101865 'tid': u32
             101904..101910 'params': ShotParams
@@ -8717,6 +8734,7 @@ fn execute(
             102892..102907 'params.shot_idx': i32
             102923..102924 'm': ref<function, u32, read_write>
             102928..102930 '0u': u32
+            105505..105506 '1': integer
             105562..105565 'gid': vec3<u32>
             105702..105710 'shot_idx': u32
             105713..105716 'gid': vec3<u32>
@@ -10886,12 +10904,14 @@ fn execute(
             154382..154411 'shots[...status': ref<storage, u32, read_write>
             154388..154396 'shot_idx': u32
             154414..154428 'STATUS_RUNNING': u32
+            154705..154706 '1': integer
             154753..154761 'globalId': vec3<u32>
             154784..154795 'IS_ADAPTIVE': bool
             154832..154840 'globalId': vec3<u32>
             154832..154842 'globalId.x': u32
             154887..154895 'globalId': vec3<u32>
             154887..154897 'globalId.x': u32
+            154934..154955 'THREAD...KGROUP': i32
             155000..155011 'workgroupId': vec3<u32>
             155065..155068 'tid': u32
             155085..155093 'shot_idx': i32

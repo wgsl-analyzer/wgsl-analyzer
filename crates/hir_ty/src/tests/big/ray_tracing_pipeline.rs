@@ -46,6 +46,8 @@ fn closest_hit_main(@builtin(object_ray_origin) origin: vec3<f32>, @builtin(obje
         expect![[r#"
             103..141 'hit_num': ref<ray_payload, HitCounters, read_write>
             165..204 'acc_struct': ref<handle, acceleration_structure, read>
+            150..151 '0': integer
+            162..163 '0': integer
             266..268 'id': vec3<u32>
             311..326 'num_invocations': vec3<u32>
             345..352 'hit_num': ref<ray_payload, HitCounters, read_write>

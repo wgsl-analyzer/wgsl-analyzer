@@ -113,6 +113,8 @@ fn automatic_ptr_dereference() {
         ",
         expect![[r#"
             72..119 'mybuff': ref<storage, array<MyData>, read_write>
+            57..58 '0': integer
+            69..70 '1': integer
             130..135 'index': u32
             148..154 'mybuff': ref<storage, array<MyData>, read_write>
             148..161 'mybuff[index]': ref<storage, MyData, read_write>
@@ -750,6 +752,8 @@ fn ref_vec_read_swizzle() {
         ",
         expect![[r#"
             22..54 'v': ref<storage, vec3<f32>, read>
+            7..8 '0': integer
+            19..20 '0': integer
             75..76 'x': vec2<f32>
             79..80 'v': ref<storage, vec3<f32>, read>
             79..83 'v.yx': vec2<f32>
@@ -1017,6 +1021,8 @@ fn var_array() {
         ",
         expect![[r#"
             22..64 'data': ref<storage, array<f32>, read_write>
+            7..8 '0': integer
+            19..20 '0': integer
         "#]],
     );
 }
@@ -1770,6 +1776,8 @@ fn add_refs_and_ptrs() {
         ",
         expect![[r#"
             65..112 'MyBuff': ref<storage, array<MyData>, read_write>
+            50..51 '0': integer
+            62..63 '9': integer
             122..127 'index': u32
             151..155 'data': ptr<storage, MyData, read_write>
             158..172 '&MyBuff[index]': ptr<storage, MyData, read_write>
@@ -2083,6 +2091,7 @@ fn main(@builtin(position) pos: vec4f) -> @location(0) vec4f {
 }
         ",
         expect![[r#"
+            62..63 '0': integer
             37..40 'pos': vec4<f32>
             81..82 'x': ref<function, f32, read_write>
             122..123 'x': ref<function, i32, read_write>
@@ -2501,6 +2510,7 @@ struct BufferContents {
 
         ",
         expect![[r#"
+            37..38 '0': integer
             58..62 '&buf': ptr<storage, BufferContents, read_write>
             59..62 'buf': ref<storage, BufferContents, read_write>
             78..90 '&buf.counter': ptr<storage, atomic<u32>, read_write>
@@ -2509,6 +2519,8 @@ struct BufferContents {
             92..94 '1u': u32
             106..117 'vec4<f32>()': vec4<f32>
             224..269 'buf': ref<storage, BufferContents, read_write>
+            209..210 '0': integer
+            221..222 '0': integer
         "#]],
     );
 }
@@ -2738,6 +2750,8 @@ fn foo() {
 ",
         expect![[r#"
             22..44 'x': ref<storage, vec2<u32>, read>
+            7..8 '0': integer
+            19..20 '0': integer
             61..62 'x': ref<storage, vec2<u32>, read>
             65..72 'vec2u()': vec2<u32>
             61..62 'x': cannot assign to value with `read` access mode
