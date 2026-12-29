@@ -203,7 +203,8 @@ fn this_races(@builtin(local_invocation_index) gid: u32) {
 }
         ",
         expect![[r#"
-            48..49 'w': ref<workgroup, vec4<u32>, read_write>
+            33..57 'w': ref<workgroup, vec4<u32>, read_write>
+            84..85 '2': integer
             134..137 'gid': u32
             154..157 'gid': u32
             154..162 'gid == 0': bool
@@ -322,7 +323,9 @@ fn foo() {
 }
         ",
         expect![[r#"
-            61..66 'robuf': ref<storage, vec4<u32>, read>
+            48..74 'robuf': ref<storage, vec4<u32>, read>
+            33..34 '0': integer
+            45..46 '0': integer
             91..96 'robuf': ref<storage, vec4<u32>, read>
             91..99 'robuf.xz': vec2<u32>
             102..109 'vec2u()': vec2<u32>
@@ -407,7 +410,9 @@ fn foo() {
 }
         ",
         expect![[r#"
-            150..155 'robuf': ref<storage, vec4<u32>, read>
+            137..163 'robuf': ref<storage, vec4<u32>, read>
+            122..123 '0': integer
+            134..135 '0': integer
             180..185 'robuf': ref<storage, vec4<u32>, read>
             180..188 'robuf.xz': vec2<u32>
             191..198 'vec2u()': vec2<u32>

@@ -11,6 +11,7 @@ use hir_def::{
 };
 use hir_ty::{
     function::FunctionDetails,
+    infer::StructInference,
     layout::FieldLayout,
     lower::ResolvedCall,
     ty::pretty::{TypeVerbosity, pretty_type_with_verbosity},
@@ -372,7 +373,7 @@ fn get_struct_layout_hints(
 
     for r#struct in module_info.structs() {
         let r#struct = Location::new(file_id, r#struct).intern(semantics.db);
-        let fields = semantics.db.field_types(r#struct);
+        let field_types = &StructInference::of(semantics.db, r#struct).fields;
 
         // TODO check uniform_buffer_standard_layout extension here
         // https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1358
@@ -383,7 +384,7 @@ fn get_struct_layout_hints(
         };
 
         hir_ty::layout::struct_member_layout(
-            &fields.0,
+            field_types,
             semantics.db,
             address_space,
             |field, _, field_layout| {

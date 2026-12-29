@@ -28,20 +28,20 @@ fn foo() {
             let definitions = module_info.definitions.clone();
             for definition in definitions {
                 if let ModuleDefinitionId::Function(id) = definition {
-                    let inference_results =
-                        InferenceResult::of(&db, DefinitionWithBodyId::Function(id));
+                    let (inference_results, _) =
+                        InferenceResult::of_body(&db, DefinitionWithBodyId::Function(id));
                     assert_eq!(inference_results.diagnostics(), []);
                 }
             }
         },
-        &[("infer_query", 1)],
+        &[("infer_body_query", 1)],
         expect_test::expect![[r#"
             [
                 "ItemScope::of_",
                 "ItemTree::of_",
                 "EditionedFileId::parse_",
                 "AstIdMap::of_",
-                "infer_query",
+                "infer_body_query",
                 "builtin_package",
                 "file_package",
                 "ItemScope::of_",
@@ -51,6 +51,7 @@ fn foo() {
                 "Body::of_",
                 "Body::with_source_map_",
                 "EditionedFileId::extensions_",
+                "FunctionInference::of_",
                 "FunctionSignature::of_",
                 "FunctionSignature::with_source_map_",
                 "ExprScopes::of_",
@@ -74,13 +75,13 @@ fn foo() {
             let definitions = module_info.definitions.clone();
             for definition in definitions {
                 if let ModuleDefinitionId::Function(id) = definition {
-                    let inference_results =
-                        InferenceResult::of(&db, DefinitionWithBodyId::Function(id));
+                    let (inference_results, _) =
+                        InferenceResult::of_body(&db, DefinitionWithBodyId::Function(id));
                     assert_eq!(inference_results.diagnostics(), []);
                 }
             }
         },
-        &[("infer_query", 0)],
+        &[("infer_body_query", 0)],
         expect_test::expect![[r#"
             [
                 "EditionedFileId::parse_",
@@ -118,20 +119,20 @@ fn baz() -> i32 {
             let definitions = module_info.definitions.clone();
             for definition in definitions {
                 if let ModuleDefinitionId::Function(id) = definition {
-                    let inference_results =
-                        InferenceResult::of(&db, DefinitionWithBodyId::Function(id));
+                    let (inference_results, _) =
+                        InferenceResult::of_body(&db, DefinitionWithBodyId::Function(id));
                     assert_eq!(inference_results.diagnostics(), []);
                 }
             }
         },
-        &[("infer_query", 3)],
+        &[("infer_body_query", 3)],
         expect_test::expect![[r#"
             [
                 "ItemScope::of_",
                 "ItemTree::of_",
                 "EditionedFileId::parse_",
                 "AstIdMap::of_",
-                "infer_query",
+                "infer_body_query",
                 "builtin_package",
                 "file_package",
                 "ItemScope::of_",
@@ -141,18 +142,21 @@ fn baz() -> i32 {
                 "Body::of_",
                 "Body::with_source_map_",
                 "EditionedFileId::extensions_",
+                "FunctionInference::of_",
                 "FunctionSignature::of_",
                 "FunctionSignature::with_source_map_",
                 "ExprScopes::of_",
-                "infer_query",
+                "infer_body_query",
                 "Body::of_",
                 "Body::with_source_map_",
+                "FunctionInference::of_",
                 "FunctionSignature::of_",
                 "FunctionSignature::with_source_map_",
                 "ExprScopes::of_",
-                "infer_query",
+                "infer_body_query",
                 "Body::of_",
                 "Body::with_source_map_",
+                "FunctionInference::of_",
                 "FunctionSignature::of_",
                 "FunctionSignature::with_source_map_",
                 "ExprScopes::of_",
@@ -180,13 +184,13 @@ fn baz() -> i32 {
             let definitions = module_info.definitions.clone();
             for definition in definitions {
                 if let ModuleDefinitionId::Function(id) = definition {
-                    let inference_results =
-                        InferenceResult::of(&db, DefinitionWithBodyId::Function(id));
+                    let (inference_results, _) =
+                        InferenceResult::of_body(&db, DefinitionWithBodyId::Function(id));
                     assert_eq!(inference_results.diagnostics(), []);
                 }
             }
         },
-        &[("infer_query", 0)],
+        &[("infer_body_query", 0)],
         expect_test::expect![[r#"
             [
                 "EditionedFileId::parse_",

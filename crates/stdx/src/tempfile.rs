@@ -250,7 +250,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn named_temp_file_allows_read_only_sharing() {
-        use std::os::windows::fs::OpenOptionsExt;
+        use std::os::windows::fs::OpenOptionsExt as _;
 
         const FILE_SHARE_READ: u32 = 1;
         const FILE_SHARE_DELETE: u32 = 4;

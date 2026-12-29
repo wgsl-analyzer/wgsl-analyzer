@@ -279,36 +279,41 @@ mod windows_paths {
             }
         }
     }
-    #[test]
-    fn paths_encoding() {
-        // drive letter casing agnostic
-        test_eq("C:/x.rs", "c:/x.rs");
-        // separator agnostic
-        test_eq("C:/x/y.rs", "C:\\x\\y.rs");
-
-        fn test_eq(
-            a: &str,
-            b: &str,
-        ) {
-            let mut b1 = Vec::new();
-            let mut b2 = Vec::new();
-            vfs(a).encode(&mut b1);
-            vfs(b).encode(&mut b2);
-            assert_eq!(b1, b2);
-        }
-    }
-
-    #[test]
-    fn test_separator_root_dir_encoding() {
-        let mut buffer = Vec::new();
-        vfs("C:/x/y").encode(&mut buffer);
-        assert_eq!(&buffer, &[0, 67, 58, 92, 120, 92, 121])
-    }
-
     #[cfg(test)]
-    fn vfs(string: &str) -> super::VfsPath {
-        use super::{AbsPathBuf, VfsPath};
-        VfsPath::from(string.parse::<AbsPathBuf>().unwrap())
+    mod tests {
+        use super::*;
+        use crate::VfsPath;
+        use paths::AbsPathBuf;
+
+        #[test]
+        fn paths_encoding() {
+            // drive letter casing agnostic
+            test_eq("C:/x.rs", "c:/x.rs");
+            // separator agnostic
+            test_eq("C:/x/y.rs", "C:\\x\\y.rs");
+
+            fn test_eq(
+                a: &str,
+                b: &str,
+            ) {
+                let mut b1 = Vec::new();
+                let mut b2 = Vec::new();
+                vfs(a).encode(&mut b1);
+                vfs(b).encode(&mut b2);
+                assert_eq!(b1, b2);
+            }
+        }
+
+        #[test]
+        fn root_dir_encoding() {
+            let mut buffer = Vec::new();
+            vfs("C:/x/y").encode(&mut buffer);
+            assert_eq!(&buffer, &[0, 67, 58, 92, 120, 92, 121]);
+        }
+
+        fn vfs(string: &str) -> VfsPath {
+            VfsPath::from(string.parse::<AbsPathBuf>().unwrap())
+        }
     }
 }
 

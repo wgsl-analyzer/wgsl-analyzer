@@ -1,25 +1,31 @@
+mod alias_signature;
+mod assert_signature;
 pub mod builtin;
+mod constant_signature;
 pub mod eval;
 pub mod expectation;
+mod function_signature;
 pub mod generics;
 pub mod infer_expression;
+mod override_signature;
+mod struct_signature;
+mod variable_signature;
 mod wgsl_converter;
 
 use std::ops::Index;
 
 use base_db::{Intern as _, Lookup as _};
-use either::Either;
 use hir_def::{
     HasSource as _,
     body::{BindingId, Body, scope::ExprScopes},
     db::{DefinitionWithBodyId, ModuleDefinitionId},
     expression::{Expression, ExpressionId, Statement, StatementId, SwitchCaseSelector},
-    expression_store::{ExpressionStore, ExpressionStoreSource},
+    expression_store::ExpressionStoreSource,
     item_tree::Name,
     resolver::Resolver,
     signature::{
-        AssertStatementSignature, ConstantSignature, FieldId, FunctionSignature, OverrideSignature,
-        StructSignature, TypeAliasSignature, VariableSignature,
+        ConstantSignature, FieldId, FunctionSignature, OverrideSignature, StructSignature,
+        TypeAliasSignature, VariableSignature,
     },
     type_specifier::{IdentExpressionId, TypeSpecifierId},
 };
@@ -27,82 +33,150 @@ use la_arena::ArenaMap;
 use rustc_hash::FxHashMap;
 use wgsl_types::syntax::{AccessMode, AddressSpace, Enumerant};
 
-pub use crate::infer::expectation::{TypeExpectation, TypeOrValueExpectation, ValueExpectation};
+pub use crate::infer::{
+    alias_signature::TypeAliasInference,
+    assert_signature::AssertStatementInference,
+    constant_signature::ConstantInference,
+    expectation::{TypeExpectation, TypeOrValueExpectation, ValueExpectation},
+    function_signature::FunctionInference,
+    override_signature::OverrideInference,
+    struct_signature::StructInference,
+    variable_signature::VariableInference,
+};
 use crate::{
     db::HirDatabase,
-    diagnostics::{InferenceDiagnostic, InferenceDiagnosticKind},
-    infer::{generics::TypeOrValue, infer_expression::ExpressionInferenceContext},
-    lower::{DefaultTypes, ResolvedCall},
+    diagnostics::InferenceDiagnostic,
+    infer::{
+        constant_signature::constant_signature_infer_query, generics::TypeOrValue,
+        infer_expression::ExpressionInferenceContext,
+        override_signature::override_signature_infer_query,
+        variable_signature::variable_signature_infer_query,
+    },
+    lower::ResolvedCall,
     ty::{Reference, ScalarType, Type, TypeKind},
 };
 
 #[salsa::tracked]
 impl InferenceResult {
-    /// Infers the type of a global item.
-    /// For `const`s and co, it first uses the specified type,
-    /// and then uses the body (expression) to infer the return type.
-    pub fn of(
+    pub fn of_signature(
+        db: &dyn HirDatabase,
+        definition: ModuleDefinitionId,
+    ) -> &Self {
+        match definition {
+            ModuleDefinitionId::Function(id) => &FunctionInference::of(db, id).inference,
+            ModuleDefinitionId::GlobalVariable(id) => &VariableInference::of(db, id).inference,
+            ModuleDefinitionId::GlobalConstant(id) => &ConstantInference::of(db, id).inference,
+            ModuleDefinitionId::Override(id) => &OverrideInference::of(db, id).inference,
+            ModuleDefinitionId::Struct(id) => &StructInference::of(db, id).inference,
+            ModuleDefinitionId::TypeAlias(id) => &TypeAliasInference::of(db, id).inference,
+            ModuleDefinitionId::GlobalAssertStatement(id) => {
+                &AssertStatementInference::of(db, id).inference
+            },
+        }
+    }
+
+    /// Infers the body of a global item.
+    /// Uses the signature for functions, only uses the body for variables and constants.
+    pub fn of_body(
         db: &dyn HirDatabase,
         definition: DefinitionWithBodyId,
-    ) -> &Self {
-        infer_query(db, definition)
+    ) -> (&Self, Option<Type>) {
+        let (result, return_type) = infer_body_query(db, definition);
+        (result, *return_type)
     }
 }
 
-#[salsa::tracked(returns(ref), cycle_result = infer_cycle_result)]
-fn infer_query(
+#[salsa::tracked(returns(ref))]
+fn infer_body_query(
     db: &dyn HirDatabase,
     definition: DefinitionWithBodyId,
-) -> InferenceResult {
+) -> (InferenceResult, Option<Type>) {
     let resolver = definition.resolver(db);
     let body = Body::of(db, definition);
-    let mut context = InferenceContext::new(db, definition.into(), resolver);
 
     match definition {
-        DefinitionWithBodyId::Function(function) => {
-            let data = FunctionSignature::of(db, function);
-            let return_type = context.collect_fn(data, body);
-            context.infer_body(body, return_type, AbstractHandling::Concretize);
+        DefinitionWithBodyId::Function(id) => {
+            let mut inference = InferenceContext::new(db, definition.into(), resolver);
+            let signature = FunctionInference::of(db, id);
+            for (parameter_type, &binding_id) in signature.parameters.iter().zip(&body.parameters) {
+                inference.set_binding_type(binding_id, *parameter_type);
+            }
+            let statement = body.root.left().unwrap();
+            inference.infer_statement(statement, body, signature.return_type);
+            (inference.resolve_all(), signature.return_type)
         },
-        DefinitionWithBodyId::GlobalVariable(variable) => {
-            let data = VariableSignature::of(db, variable);
-            let return_type = context.collect_global_variable(data, body);
-            context.infer_body(body, return_type, AbstractHandling::Concretize);
-            context.infer_global_variable(data, body);
+        DefinitionWithBodyId::GlobalVariable(id) => {
+            let mut result = InferenceResult::new_body(TypeKind::Error.intern(db));
+            let inference = ExpressionInferenceContext::new(db, resolver.file_id(), &body.store);
+            let expected_type = match variable_signature_infer_query(db, id).return_type {
+                Some(return_type) => TypeExpectation::Exact(return_type),
+                None => TypeExpectation::Any,
+            };
+
+            // TODO: This is duuubious. Most don't have an initializer.
+            let expression = body.root.right().unwrap();
+            let mut return_type = inference.infer_expression_expect(
+                expression,
+                &resolver,
+                expected_type,
+                &mut result,
+            );
+            if let TypeKind::Reference(_) | TypeKind::Pointer(_) = return_type.kind(db) {
+                result.push_diagnostic(InferenceDiagnostic::UnexpectedRuntimeInitializer {
+                    expression,
+                });
+                return_type = TypeKind::Error.intern(db);
+            }
+            (result, Some(return_type))
         },
-        DefinitionWithBodyId::GlobalConstant(constant) => {
-            let data = ConstantSignature::of(db, constant);
-            let return_type = context.collect_global_constant(data, body);
-            context.infer_body(body, return_type, AbstractHandling::Abstract);
+        DefinitionWithBodyId::GlobalConstant(id) => {
+            let mut result = InferenceResult::new_body(TypeKind::Error.intern(db));
+            let inference = ExpressionInferenceContext::new(db, resolver.file_id(), &body.store);
+            let expected_type = match constant_signature_infer_query(db, id).return_type {
+                Some(return_type) => TypeExpectation::Exact(return_type),
+                None => TypeExpectation::Any,
+            };
+
+            let expression = body.root.right().unwrap();
+            let return_type = inference.infer_expression_expect(
+                expression,
+                &resolver,
+                expected_type,
+                &mut result,
+            );
+            (result, Some(return_type))
         },
-        DefinitionWithBodyId::Override(override_declaration) => {
-            let data = OverrideSignature::of(db, override_declaration);
-            let return_type = context.collect_override(data, body);
-            context.infer_body(body, return_type, AbstractHandling::Concretize);
+        DefinitionWithBodyId::Override(id) => {
+            let mut result = InferenceResult::new_body(TypeKind::Error.intern(db));
+            let inference = ExpressionInferenceContext::new(db, resolver.file_id(), &body.store);
+            let expected_type = match override_signature_infer_query(db, id).return_type {
+                Some(return_type) => TypeExpectation::Exact(return_type),
+                None => TypeExpectation::Any,
+            };
+
+            // TODO: This is duuubious. Most don't have an initializer.
+            let expression = body.root.right().unwrap();
+            let return_type = inference.infer_expression_expect(
+                expression,
+                &resolver,
+                expected_type,
+                &mut result,
+            );
+            (result, Some(return_type))
         },
-        DefinitionWithBodyId::GlobalAssertStatement(global_assert_statement) => {
-            let data = AssertStatementSignature::of(db, global_assert_statement);
-            context.collect_global_assert_statement(data, body);
+        DefinitionWithBodyId::GlobalAssertStatement(_) => {
+            let mut result = InferenceResult::new_body(TypeKind::Error.intern(db));
+            let inference = ExpressionInferenceContext::new(db, resolver.file_id(), &body.store);
+            let expression = body.root.right().unwrap();
+            inference.infer_expression_expect(
+                expression,
+                &resolver,
+                TypeExpectation::Exact(TypeKind::Scalar(ScalarType::Bool).intern(db)),
+                &mut result,
+            );
+            (result, None)
         },
     }
-
-    context.resolve_all()
-}
-
-fn infer_cycle_result(
-    db: &dyn HirDatabase,
-    _: salsa::Id,
-    definition: DefinitionWithBodyId,
-) -> InferenceResult {
-    let mut inference_result = InferenceResult::new(TypeKind::Error.intern(db));
-    let (name, range) = get_name_and_range(db, ModuleDefinitionId::from(definition));
-
-    inference_result.diagnostics.push(InferenceDiagnostic {
-        source: ExpressionStoreSource::Body,
-        kind: InferenceDiagnosticKind::CyclicType { name, range },
-    });
-
-    inference_result
 }
 
 pub fn get_name_and_range(
@@ -141,28 +215,52 @@ pub fn get_name_and_range(
     }
 }
 
-#[derive(PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct InferenceResult {
     pub(crate) type_of_expression: ArenaMap<ExpressionId, Type>,
     pub(crate) type_of_binding: ArenaMap<BindingId, Type>,
-    diagnostics: Vec<InferenceDiagnostic>,
-    return_type: Type,
     call_resolutions: FxHashMap<IdentExpressionId, ResolvedCall>,
     field_resolutions: FxHashMap<ExpressionId, FieldId>,
+    store_source: ExpressionStoreSource,
+    diagnostics: Vec<InferenceDiagnostic>,
     error_type: Type,
 }
 
 impl InferenceResult {
-    pub(crate) fn new(error_type: Type) -> Self {
+    pub(crate) fn new_signature(error_type: Type) -> Self {
         Self {
             type_of_expression: ArenaMap::default(),
             type_of_binding: ArenaMap::default(),
-            diagnostics: Vec::default(),
-            return_type: error_type,
             call_resolutions: FxHashMap::default(),
             field_resolutions: FxHashMap::default(),
+            store_source: ExpressionStoreSource::Signature,
+            diagnostics: Vec::default(),
             error_type,
         }
+    }
+    pub(crate) fn new_body(error_type: Type) -> Self {
+        Self {
+            type_of_expression: ArenaMap::default(),
+            type_of_binding: ArenaMap::default(),
+            call_resolutions: FxHashMap::default(),
+            field_resolutions: FxHashMap::default(),
+            store_source: ExpressionStoreSource::Body,
+            diagnostics: Vec::default(),
+            error_type,
+        }
+    }
+    pub(crate) fn new_signature_cycle(
+        db: &dyn HirDatabase,
+        definition: ModuleDefinitionId,
+    ) -> Self {
+        let mut inference_result = Self::new_signature(TypeKind::Error.intern(db));
+        let (name, range) = get_name_and_range(db, definition);
+
+        inference_result
+            .diagnostics
+            .push(InferenceDiagnostic::CyclicType { name, range });
+
+        inference_result
     }
     fn set_expression_type(
         &mut self,
@@ -181,13 +279,9 @@ impl InferenceResult {
 
     fn push_diagnostic(
         &mut self,
-        source: ExpressionStoreSource,
-        diagnostic: InferenceDiagnosticKind,
+        diagnostic: InferenceDiagnostic,
     ) {
-        self.diagnostics.push(InferenceDiagnostic {
-            source,
-            kind: diagnostic,
-        });
+        self.diagnostics.push(diagnostic);
     }
 
     #[must_use]
@@ -209,16 +303,6 @@ impl InferenceResult {
     #[must_use]
     pub fn diagnostics(&self) -> &[InferenceDiagnostic] {
         &self.diagnostics
-    }
-
-    #[must_use]
-    pub fn into_diagnostics(self) -> Vec<InferenceDiagnostic> {
-        self.diagnostics
-    }
-
-    #[must_use]
-    pub const fn return_type(&self) -> Type {
-        self.return_type
     }
 
     #[must_use]
@@ -262,7 +346,6 @@ pub struct InferenceContext<'db> {
     /// Root resolver for the entire module.
     resolver: Resolver<'db>,
     result: InferenceResult, // set in collect_* calls
-    return_type: Type,
 }
 
 impl<'db> InferenceContext<'db> {
@@ -271,13 +354,11 @@ impl<'db> InferenceContext<'db> {
         owner: ModuleDefinitionId,
         resolver: Resolver<'db>,
     ) -> Self {
-        let types = DefaultTypes::new(db);
         Self {
             db,
             owner,
             resolver,
-            result: InferenceResult::new(types.error),
-            return_type: types.error,
+            result: InferenceResult::new_body(TypeKind::Error.intern(db)),
         }
     }
 
@@ -289,255 +370,15 @@ impl<'db> InferenceContext<'db> {
         self.result.type_of_binding.insert(binding, r#type);
     }
 
-    fn bind_return_type(
-        &mut self,
-        r#type: Option<Type>,
-        body: &Body,
-    ) {
-        if let Some(r#type) = r#type
-            && let Some(binding) = body.main_binding
-        {
-            self.set_binding_type(binding, r#type);
-        }
-
-        self.return_type = r#type.unwrap_or_else(|| self.error_type());
-    }
-
     fn push_diagnostic(
         &mut self,
-        source: ExpressionStoreSource,
-        diagnostic: InferenceDiagnosticKind,
+        diagnostic: InferenceDiagnostic,
     ) {
-        self.result.diagnostics.push(InferenceDiagnostic {
-            source,
-            kind: diagnostic,
-        });
+        self.result.diagnostics.push(diagnostic);
     }
 
-    fn resolve_all(mut self) -> InferenceResult {
-        self.result.return_type = self.return_type;
+    fn resolve_all(self) -> InferenceResult {
         self.result
-    }
-
-    fn collect_global_variable(
-        &mut self,
-        variable: &VariableSignature,
-        body: &Body,
-    ) -> Option<Type> {
-        let signature_inference =
-            ExpressionInferenceContext::new(self.db, self.resolver.file_id(), &variable.store);
-        let r#type = variable
-            .r#type
-            .map(|r#type| signature_inference.lower_type(r#type, &self.resolver, &mut self.result));
-
-        self.bind_return_type(r#type, body);
-        r#type
-    }
-
-    fn infer_global_variable(
-        &mut self,
-        variable: &VariableSignature,
-        body: &Body,
-    ) {
-        let (address_space, access_mode) =
-            self.infer_variable_template(&variable.template_parameters, &variable.store);
-        if address_space == AddressSpace::Function {
-            // Function address space is not allowed at the module level
-            self.push_diagnostic(
-                variable.store.store_source,
-                InferenceDiagnosticKind::UnexpectedTemplateArgument {
-                    expression: variable.template_parameters[0],
-                },
-            );
-        }
-
-        // Pointers and References are runtime, cannot be used to init a module level var
-        if let Either::Right(initializer) = body.root
-            && matches!(
-                self.return_type.kind(self.db),
-                TypeKind::Reference(_) | TypeKind::Pointer(_)
-            )
-        {
-            self.push_diagnostic(
-                body.store_source,
-                InferenceDiagnosticKind::UnexpectedRuntimeInitializer {
-                    expression: initializer,
-                },
-            );
-            //Reset the type so `make_ref` below keeps its invariant and analysis can continue
-            self.return_type = self.error_type();
-        }
-
-        self.bind_return_type(
-            Some(self.make_ref(self.return_type, address_space, access_mode)),
-            body,
-        );
-    }
-
-    fn infer_variable_template(
-        &mut self,
-        template: &[ExpressionId],
-        store: &ExpressionStore,
-    ) -> (AddressSpace, AccessMode) {
-        let inference = ExpressionInferenceContext::new(self.db, self.resolver.file_id(), store);
-
-        let mut template_args =
-            inference.eval_template_args(template, &self.resolver, &mut self.result);
-
-        let default_address_space = match store.store_source {
-            ExpressionStoreSource::Body => AddressSpace::Function,
-            ExpressionStoreSource::Signature => AddressSpace::Handle,
-        };
-
-        let address_space = match template_args.take_next() {
-            Some((TypeOrValue::Enumerant(Enumerant::AddressSpace(address_space)), _)) => {
-                address_space
-            },
-            Some((_, expression)) => {
-                self.push_diagnostic(
-                    store.store_source,
-                    InferenceDiagnosticKind::UnexpectedTemplateArgument { expression },
-                );
-                default_address_space
-            },
-            None => default_address_space,
-        };
-        let access_mode = match template_args.take_next() {
-            // Only the storage address space allows for an access mode
-            Some((TypeOrValue::Enumerant(Enumerant::AccessMode(access_mode)), _))
-                if address_space == AddressSpace::Storage =>
-            {
-                access_mode
-            },
-            Some((_, expression)) => {
-                self.push_diagnostic(
-                    store.store_source,
-                    InferenceDiagnosticKind::UnexpectedTemplateArgument { expression },
-                );
-                address_space.default_access_mode()
-            },
-            None => address_space.default_access_mode(),
-        };
-
-        // Mark extra template arguments as errors
-        if template.len() > 2 {
-            for expression in &template[2..] {
-                self.push_diagnostic(
-                    store.store_source,
-                    InferenceDiagnosticKind::UnexpectedTemplateArgument {
-                        expression: *expression,
-                    },
-                );
-            }
-        }
-        (address_space, access_mode)
-    }
-
-    fn collect_global_constant(
-        &mut self,
-        constant: &ConstantSignature,
-        body: &Body,
-    ) -> Option<Type> {
-        let signature_inference =
-            ExpressionInferenceContext::new(self.db, self.resolver.file_id(), &constant.store);
-        let r#type = constant
-            .r#type
-            .map(|r#type| signature_inference.lower_type(r#type, &self.resolver, &mut self.result));
-
-        self.bind_return_type(r#type, body);
-        r#type
-    }
-
-    fn collect_override(
-        &mut self,
-        override_data: &OverrideSignature,
-        body: &Body,
-    ) -> Option<Type> {
-        let signature_inference =
-            ExpressionInferenceContext::new(self.db, self.resolver.file_id(), &override_data.store);
-        let r#type = override_data
-            .r#type
-            .map(|r#type| signature_inference.lower_type(r#type, &self.resolver, &mut self.result));
-
-        self.bind_return_type(r#type, body);
-        r#type
-    }
-
-    /// # Panics
-    /// Panics if the assert statement has been constructed with a statement instead of an expression.
-    fn collect_global_assert_statement(
-        &mut self,
-        assert_statement: &AssertStatementSignature,
-        body: &Body,
-    ) {
-        let _signature_inference = ExpressionInferenceContext::new(
-            self.db,
-            self.resolver.file_id(),
-            &assert_statement.store,
-        );
-
-        // TODO: Hmmm not sure if I like this
-        let expression = body.root.right().unwrap();
-        let expected_type =
-            TypeExpectation::from_type(TypeKind::Scalar(ScalarType::Bool).intern(self.db));
-        let body_inference =
-            ExpressionInferenceContext::new(self.db, self.resolver.file_id(), &body.store);
-
-        body_inference.infer_expression_expect(
-            expression,
-            &self.resolver,
-            expected_type,
-            &mut self.result,
-        );
-    }
-
-    fn collect_fn(
-        &mut self,
-        function_data: &FunctionSignature,
-        body: &Body,
-    ) -> Option<Type> {
-        let signature_inference =
-            ExpressionInferenceContext::new(self.db, self.resolver.file_id(), &function_data.store);
-        for ((_, parameter), &binding_id) in function_data.parameters.iter().zip(&body.parameters) {
-            let parameter_type =
-                signature_inference.lower_type(parameter.r#type, &self.resolver, &mut self.result);
-            self.set_binding_type(binding_id, parameter_type);
-        }
-        let r#type = function_data.return_type.map(|type_ref| {
-            signature_inference.lower_type(type_ref, &self.resolver, &mut self.result)
-        });
-        self.return_type = r#type.unwrap_or_else(|| self.error_type());
-        r#type
-    }
-
-    /// Runs type inference on the body and infer the type for `const`s, `var`s and `override`s.
-    fn infer_body(
-        &mut self,
-        body: &Body,
-        return_type: Option<Type>,
-        abstract_handling: AbstractHandling,
-    ) {
-        match body.root {
-            Either::Left(statement) => {
-                self.infer_statement(statement, body, return_type);
-            },
-            Either::Right(expression) => {
-                let body_inference =
-                    ExpressionInferenceContext::new(self.db, self.resolver.file_id(), &body.store);
-
-                let r#type = self.infer_initializer(
-                    &body_inference,
-                    &self.resolver.clone(),
-                    Some(expression),
-                    return_type,
-                    abstract_handling,
-                );
-
-                if return_type.is_none() {
-                    self.bind_return_type(Some(r#type), body);
-                }
-            },
-        }
     }
 
     fn resolver_for_expression(
@@ -565,7 +406,6 @@ impl<'db> InferenceContext<'db> {
         let ModuleDefinitionId::Function(function) = self.owner else {
             return self.resolver.clone();
         };
-
         let expression_scopes = ExprScopes::of(self.db, DefinitionWithBodyId::Function(function));
 
         if let Some(scope_id) = expression_scopes.scope_for_statement(statement) {
@@ -589,7 +429,16 @@ impl<'db> InferenceContext<'db> {
         let inference = ExpressionInferenceContext::new(self.db, resolver.file_id(), &body.store);
 
         match &body.statements[statement] {
-            Statement::Compound { statements } | Statement::ConditionalCompound { statements } => {
+            Statement::Compound {
+                attributes,
+                statements,
+            } => {
+                inference.infer_attributes(*attributes, &resolver, &mut self.result);
+                for statement in statements {
+                    self.infer_statement(*statement, body, return_type);
+                }
+            },
+            Statement::ConditionalCompound { statements } => {
                 for statement in statements {
                     self.infer_statement(*statement, body, return_type);
                 }
@@ -607,29 +456,27 @@ impl<'db> InferenceContext<'db> {
                     && !r#type.kind(self.db).is_storable()
                     && !r#type.is_err(self.db)
                 {
-                    self.push_diagnostic(
-                        body.store_source,
-                        InferenceDiagnosticKind::StoreTypeMustBeStorable {
-                            actual: r#type,
-                            expression: *initializer_expression,
-                        },
-                    );
+                    self.push_diagnostic(InferenceDiagnostic::StoreTypeMustBeStorable {
+                        actual: r#type,
+                        expression: *initializer_expression,
+                    });
                     // this ensures that make_ref has a valid input and analysis can continue
                     r#type = TypeKind::Error.intern(self.db);
                 }
 
-                let (address_space, access_mode) =
-                    self.infer_variable_template(template_parameters, body);
+                let (address_space, access_mode) = infer_variable_template(
+                    template_parameters,
+                    &inference,
+                    &resolver,
+                    &mut self.result,
+                );
                 if address_space != AddressSpace::Function {
                     // Only function address space is allowed
-                    self.push_diagnostic(
-                        body.store_source,
-                        InferenceDiagnosticKind::UnexpectedTemplateArgument {
-                            expression: template_parameters[0],
-                        },
-                    );
+                    self.push_diagnostic(InferenceDiagnostic::UnexpectedTemplateArgument {
+                        expression: template_parameters[0],
+                    });
                 }
-                let reference_type = self.make_ref(r#type, address_space, access_mode);
+                let reference_type = make_ref(self.db, r#type, address_space, access_mode);
                 self.set_binding_type(*binding_id, reference_type);
             },
             Statement::Const {
@@ -675,21 +522,17 @@ impl<'db> InferenceContext<'db> {
                     );
                 },
                 (Some(expression), None) => {
-                    let actual = inference.infer_expression_expect(
-                        *expression,
-                        &resolver,
-                        TypeExpectation::from_type(self.return_type),
-                        &mut self.result,
-                    );
-                    self.push_diagnostic(
-                        body.store_source,
-                        InferenceDiagnosticKind::UnexpectedReturnValue {
-                            expression: *expression,
-                            actual,
-                        },
-                    );
+                    let actual =
+                        inference.infer_expression(*expression, &resolver, &mut self.result);
+                    self.push_diagnostic(InferenceDiagnostic::UnexpectedReturnValue {
+                        expression: *expression,
+                        actual,
+                    });
                 },
-                _ => (),
+                (None, Some(_return_type)) => {
+                    // TODO: report an error (expected something to be returned)
+                },
+                (None, None) => (),
             },
             Statement::Assignment {
                 left_side,
@@ -704,12 +547,9 @@ impl<'db> InferenceContext<'db> {
                         access_mode,
                     }) => {
                         if !access_mode.is_write() {
-                            self.push_diagnostic(
-                                body.store_source,
-                                InferenceDiagnosticKind::AssignmentNotWritable {
-                                    left_side: *left_side,
-                                },
-                            );
+                            self.push_diagnostic(InferenceDiagnostic::AssignmentNotWritable {
+                                left_side: *left_side,
+                            });
                         }
                         inner
                     },
@@ -729,13 +569,10 @@ impl<'db> InferenceContext<'db> {
                     | TypeKind::RayQuery(_)
                     | TypeKind::AccelerationStructure(_) => {
                         if !left_type.is_err(self.db) {
-                            self.push_diagnostic(
-                                body.store_source,
-                                InferenceDiagnosticKind::AssignmentNotAReference {
-                                    left_side: *left_side,
-                                    actual: left_type,
-                                },
-                            );
+                            self.push_diagnostic(InferenceDiagnostic::AssignmentNotAReference {
+                                left_side: *left_side,
+                                actual: left_type,
+                            });
                         }
                         // helpful instead of full error
                         left_type
@@ -760,13 +597,10 @@ impl<'db> InferenceContext<'db> {
                     reference.inner
                 } else {
                     if !left_type.is_err(self.db) {
-                        self.push_diagnostic(
-                            body.store_source,
-                            InferenceDiagnosticKind::AssignmentNotAReference {
-                                left_side: *left_side,
-                                actual: left_type,
-                            },
-                        );
+                        self.push_diagnostic(InferenceDiagnostic::AssignmentNotAReference {
+                            left_side: *left_side,
+                            actual: left_type,
+                        });
                     }
                     // helpful instead of full error
                     left_type
@@ -782,14 +616,11 @@ impl<'db> InferenceContext<'db> {
                 );
 
                 if !r#type.is_convertible_to(left_inner, self.db) {
-                    self.push_diagnostic(
-                        body.store_source,
-                        InferenceDiagnosticKind::TypeMismatch {
-                            expression: *right_side,
-                            actual: r#type,
-                            expected: TypeExpectation::Exact(left_inner),
-                        },
-                    );
+                    self.push_diagnostic(InferenceDiagnostic::TypeMismatch {
+                        expression: *right_side,
+                        actual: r#type,
+                        expected: TypeExpectation::Exact(left_inner),
+                    });
                 }
             },
             Statement::PhonyAssignment { right_side } => {
@@ -807,34 +638,30 @@ impl<'db> InferenceContext<'db> {
                     reference.inner
                 } else {
                     if !left_type.is_err(self.db) {
-                        self.push_diagnostic(
-                            body.store_source,
-                            InferenceDiagnosticKind::AssignmentNotAReference {
-                                left_side: *expression,
-                                actual: left_type,
-                            },
-                        );
+                        self.push_diagnostic(InferenceDiagnostic::AssignmentNotAReference {
+                            left_side: *expression,
+                            actual: left_type,
+                        });
                     }
                     // helpful instead of full error
                     left_type
                 };
 
                 if !TypeExpectation::IntegerScalar.matches(self.db, left_inner) {
-                    self.push_diagnostic(
-                        body.store_source,
-                        InferenceDiagnosticKind::TypeMismatch {
-                            expression: *expression,
-                            actual: left_inner,
-                            expected: TypeExpectation::IntegerScalar,
-                        },
-                    );
+                    self.push_diagnostic(InferenceDiagnostic::TypeMismatch {
+                        expression: *expression,
+                        actual: left_inner,
+                        expected: TypeExpectation::IntegerScalar,
+                    });
                 }
             },
             Statement::If {
+                attributes,
                 condition,
                 then_block,
                 else_block,
             } => {
+                inference.infer_attributes(*attributes, &resolver, &mut self.result);
                 self.infer_statement(*then_block, body, return_type);
                 if let Some(else_block) = else_block {
                     self.infer_statement(*else_block, body, return_type);
@@ -846,7 +673,12 @@ impl<'db> InferenceContext<'db> {
                     &mut self.result,
                 );
             },
-            Statement::While { condition, block } => {
+            Statement::While {
+                attributes,
+                condition,
+                block,
+            } => {
+                inference.infer_attributes(*attributes, &resolver, &mut self.result);
                 self.infer_statement(*block, body, return_type);
                 inference.infer_expression_expect(
                     *condition,
@@ -856,23 +688,22 @@ impl<'db> InferenceContext<'db> {
                 );
             },
             Statement::Switch {
+                attributes,
                 expression,
                 case_blocks,
             } => {
+                inference.infer_attributes(*attributes, &resolver, &mut self.result);
                 let selector_type = inference
                     .infer_expression(*expression, &resolver, &mut self.result)
                     .loaded(self.db)
                     .concretize(self.db);
 
                 if !selector_type.kind(self.db).is_numeric_scalar() {
-                    self.push_diagnostic(
-                        body.store_source,
-                        InferenceDiagnosticKind::TypeMismatch {
-                            expression: *expression,
-                            expected: TypeExpectation::IntegerScalar,
-                            actual: selector_type,
-                        },
-                    );
+                    self.push_diagnostic(InferenceDiagnostic::TypeMismatch {
+                        expression: *expression,
+                        expected: TypeExpectation::IntegerScalar,
+                        actual: selector_type,
+                    });
                 }
 
                 for (case_selectors, case) in case_blocks {
@@ -888,14 +719,11 @@ impl<'db> InferenceContext<'db> {
                             );
 
                             if !case_selector_type.kind(self.db).is_numeric_scalar() {
-                                self.push_diagnostic(
-                                    body.store_source,
-                                    InferenceDiagnosticKind::TypeMismatch {
-                                        expression: *case_selector_expression,
-                                        expected: TypeExpectation::IntegerScalar,
-                                        actual: case_selector_type,
-                                    },
-                                );
+                                self.push_diagnostic(InferenceDiagnostic::TypeMismatch {
+                                    expression: *case_selector_expression,
+                                    expected: TypeExpectation::IntegerScalar,
+                                    actual: case_selector_type,
+                                });
                             }
                         }
                     }
@@ -903,11 +731,13 @@ impl<'db> InferenceContext<'db> {
                 }
             },
             Statement::For {
+                attributes,
                 initializer,
                 condition,
                 continuing_part,
                 block,
             } => {
+                inference.infer_attributes(*attributes, &resolver, &mut self.result);
                 if let Some(init) = initializer {
                     self.infer_statement(*init, body, return_type);
                 }
@@ -929,8 +759,9 @@ impl<'db> InferenceContext<'db> {
 
                 self.infer_statement(*block, body, return_type);
             },
-            Statement::Loop { body: loop_body } => {
-                self.infer_statement(*loop_body, body, return_type);
+            Statement::Loop { attributes, block } => {
+                inference.infer_attributes(*attributes, &resolver, &mut self.result);
+                self.infer_statement(*block, body, return_type);
             },
             Statement::Assert { expression } => {
                 inference.infer_expression_expect(
@@ -1033,9 +864,73 @@ impl<'db> InferenceContext<'db> {
                     r#type
                 }
             },
-            (None, None) => self.error_type(),
+            (None, None) => TypeKind::Error.intern(self.db),
         }
     }
+}
+
+fn infer_variable_template(
+    template: &[ExpressionId],
+    inference: &ExpressionInferenceContext<'_>,
+    resolver: &Resolver<'_>,
+    result: &mut InferenceResult,
+) -> (AddressSpace, AccessMode) {
+    let mut template_args = inference.eval_template_args(template, resolver, result);
+
+    let default_address_space = match inference.store.store_source {
+        ExpressionStoreSource::Body => AddressSpace::Function,
+        ExpressionStoreSource::Signature => AddressSpace::Handle,
+    };
+
+    let address_space = match template_args.take_next() {
+        Some((TypeOrValue::Enumerant(Enumerant::AddressSpace(address_space)), _)) => address_space,
+        Some((_, expression)) => {
+            result.push_diagnostic(InferenceDiagnostic::UnexpectedTemplateArgument { expression });
+            default_address_space
+        },
+        None => default_address_space,
+    };
+    let access_mode = match template_args.take_next() {
+        // Only the storage address space allows for an access mode
+        Some((TypeOrValue::Enumerant(Enumerant::AccessMode(access_mode)), _))
+            if address_space == AddressSpace::Storage =>
+        {
+            access_mode
+        },
+        Some((_, expression)) => {
+            result.push_diagnostic(InferenceDiagnostic::UnexpectedTemplateArgument { expression });
+            address_space.default_access_mode()
+        },
+        None => address_space.default_access_mode(),
+    };
+
+    // Mark extra template arguments as errors
+    if template.len() > 2 {
+        for expression in &template[2..] {
+            result.push_diagnostic(InferenceDiagnostic::UnexpectedTemplateArgument {
+                expression: *expression,
+            });
+        }
+    }
+    (address_space, access_mode)
+}
+
+fn make_ref(
+    db: &dyn HirDatabase,
+    r#type: Type,
+    address_space: AddressSpace,
+    access_mode: AccessMode,
+) -> Type {
+    debug_assert!(!matches!(
+        r#type.kind(db),
+        TypeKind::Reference(_) | TypeKind::Pointer(_)
+    ));
+    TypeKind::Reference(Reference {
+        address_space,
+        inner: r#type,
+        access_mode,
+    })
+    .intern(db)
 }
 
 #[derive(PartialEq, Eq, Copy, Clone)]
@@ -1045,28 +940,6 @@ enum AbstractHandling {
 }
 
 impl InferenceContext<'_> {
-    fn make_ref(
-        &self,
-        r#type: Type,
-        address_space: AddressSpace,
-        access_mode: AccessMode,
-    ) -> Type {
-        debug_assert!(!matches!(
-            r#type.kind(self.db),
-            TypeKind::Reference(_) | TypeKind::Pointer(_)
-        ));
-        TypeKind::Reference(Reference {
-            address_space,
-            inner: r#type,
-            access_mode,
-        })
-        .intern(self.db)
-    }
-
-    const fn error_type(&self) -> Type {
-        self.result.error_type
-    }
-
     fn bool_type(&self) -> Type {
         TypeKind::Scalar(ScalarType::Bool).intern(self.db)
     }

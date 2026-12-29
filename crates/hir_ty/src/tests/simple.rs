@@ -15,6 +15,7 @@ fn type_alias_in_struct() {
         }
         ",
         expect![[r#"
+            0..16 'Foo': u32
             57..58 'a': S
             61..65 'S(5)': S
             63..64 '5': integer
@@ -111,7 +112,9 @@ fn automatic_ptr_dereference() {
         }
         ",
         expect![[r#"
-            97..103 'mybuff': ref<storage, array<MyData>, read_write>
+            72..119 'mybuff': ref<storage, array<MyData>, read_write>
+            57..58 '0': integer
+            69..70 '1': integer
             130..135 'index': u32
             148..154 'mybuff': ref<storage, array<MyData>, read_write>
             148..161 'mybuff[index]': ref<storage, MyData, read_write>
@@ -565,7 +568,7 @@ fn f() {
 }
 ",
         expect![[r#"
-            56..62 'person': ref<private, S, read_write>
+            43..66 'person': ref<private, S, read_write>
             218..220 'uv': ref<function, vec2<f32>, read_write>
             1119..1121 'uv': ref<function, vec2<f32>, read_write>
             1119..1123 'uv.x': ref<function, f32, read_write>
@@ -748,7 +751,9 @@ fn ref_vec_read_swizzle() {
         }
         ",
         expect![[r#"
-            41..42 'v': ref<storage, vec3<f32>, read>
+            22..54 'v': ref<storage, vec3<f32>, read>
+            7..8 '0': integer
+            19..20 '0': integer
             75..76 'x': vec2<f32>
             79..80 'v': ref<storage, vec3<f32>, read>
             79..83 'v.yx': vec2<f32>
@@ -787,7 +792,7 @@ fn assign_to_error() {
         }
         ",
         expect![[r#"
-            15..16 'x': ref<workgroup, [error], read_write>
+            0..22 'x': ref<workgroup, [error], read_write>
             18..21 'Foo': `Foo` not found in scope
             39..40 'x': ref<workgroup, [error], read_write>
             43..44 'x': ref<workgroup, [error], read_write>
@@ -913,10 +918,10 @@ fn const_array() {
         const b = array(1,2,3);
         ",
         expect![[r#"
-            6..7 'a': array<f32, 1>
+            0..34 'a': array<f32, 1>
             25..33 'array(1)': array<integer, 1>
             31..32 '1': integer
-            41..42 'b': array<integer, 3>
+            35..58 'b': array<integer, 3>
             45..57 'array(1,2,3)': array<integer, 3>
             51..52 '1': integer
             53..54 '2': integer
@@ -934,12 +939,12 @@ fn const_vec() {
         const c = vec2();
         ",
         expect![[r#"
-            6..7 'a': vec3<u32>
+            0..29 'a': vec3<u32>
             21..28 'vec3(1)': vec3<integer>
             26..27 '1': integer
-            36..37 'b': vec2<f32>
+            30..48 'b': vec2<f32>
             40..47 'vec2f()': vec2<f32>
-            55..56 'c': vec2<integer>
+            49..66 'c': vec2<integer>
             59..65 'vec2()': vec2<integer>
         "#]],
     );
@@ -953,7 +958,7 @@ fn const_array_of_vec() {
         const pos_explicit = array<vec2f, 1>(vec2(-1.0, -1.0));
         ",
         expect![[r#"
-            6..9 'pos': array<vec2<float>, 2>
+            0..52 'pos': array<vec2<float>, 2>
             12..51 'array(...-1.0))': array<vec2<float>, 2>
             18..33 'vec2(1.0,  1.0)': vec2<float>
             23..26 '1.0': float
@@ -962,7 +967,7 @@ fn const_array_of_vec() {
             40..43 '1.0': float
             45..49 '-1.0': float
             46..49 '1.0': float
-            59..71 'pos_explicit': array<vec2<f32>, 1>
+            53..108 'pos_explicit': array<vec2<f32>, 1>
             74..107 'array<...-1.0))': array<vec2<f32>, 1>
             90..106 'vec2(-... -1.0)': vec2<float>
             95..99 '-1.0': float
@@ -981,9 +986,9 @@ fn const_u32_as_array_size() {
         var layers: array<f32, maxLayers>;
         ",
         expect![[r#"
-            6..15 'maxLayers': u32
+            0..22 'maxLayers': u32
             18..21 '12u': u32
-            27..33 'layers': ref<handle, array<f32>, read>
+            23..57 'layers': ref<handle, array<f32>, read>
             46..55 'maxLayers': expected integer but got [error]
         "#]],
     );
@@ -997,9 +1002,9 @@ fn multiply_with_minus_one() {
     const y = x * -1;
         "#,
         expect![[r#"
-            6..7 'x': i32
+            0..17 'x': i32
             15..16 '1': integer
-            24..25 'y': i32
+            18..35 'y': i32
             28..29 'x': i32
             28..34 'x * -1': i32
             32..34 '-1': integer
@@ -1015,7 +1020,9 @@ fn var_array() {
         @group(0) @binding(0) var<storage, read_write> data: array<f32>;
         ",
         expect![[r#"
-            47..51 'data': ref<storage, array<f32>, read_write>
+            22..64 'data': ref<storage, array<f32>, read_write>
+            7..8 '0': integer
+            19..20 '0': integer
         "#]],
     );
 }
@@ -1047,9 +1054,9 @@ const some_integer = 1;
 const some_i32: i32 = 1;
         ",
         expect![[r#"
-            6..18 'some_integer': integer
+            0..23 'some_integer': integer
             21..22 '1': integer
-            30..38 'some_i32': i32
+            24..48 'some_i32': i32
             46..47 '1': integer
         "#]],
     );
@@ -1069,7 +1076,7 @@ var f32_promotion : f32 = 5;
 }
         ",
         expect![[r#"
-            4..17 'i32_from_type': ref<handle, i32, read>
+            0..28 'i32_from_type': ref<handle, i32, read>
             26..27 '3': integer
             46..54 'some_i32': i32
             57..58 '2': integer
@@ -1091,10 +1098,10 @@ const a = -4;
 const b: f32 = -3.5;
         ",
         expect![[r#"
-            6..7 'a': integer
+            0..13 'a': integer
             10..12 '-4': integer
             11..12 '4': integer
-            20..21 'b': f32
+            14..34 'b': f32
             29..33 '-3.5': float
             30..33 '3.5': float
         "#]],
@@ -1234,7 +1241,7 @@ let b = vec4(vec3f(1f), 1f);
 }
     ",
         expect![[r#"
-            6..7 'a': vec3<f32>
+            0..27 'a': vec3<f32>
             10..26 'vec3(1...f, 3f)': vec3<f32>
             15..17 '1f': f32
             19..21 '2f': f32
@@ -1255,7 +1262,7 @@ fn texture_storage_2d_template() {
 var framebuffer : texture_storage_2d<rgba16float, write>;
     ",
         expect![[r#"
-            4..15 'framebuffer': ref<handle, texture_storage_2d<rgba16float,write>, read>
+            0..57 'framebuffer': ref<handle, texture_storage_2d<rgba16float,write>, read>
         "#]],
     );
 }
@@ -1268,7 +1275,7 @@ fn global_assert_statement_correct() {
         const_assert 27 < a;
     ",
         expect![[r#"
-            6..7 'a': integer
+            0..13 'a': integer
             10..12 '29': integer
             27..29 '27': integer
             27..33 '27 < a': bool
@@ -1285,7 +1292,7 @@ fn global_assert_statement_wrong() {
         const_assert 27 + a;
     ",
         expect![[r#"
-            6..7 'a': integer
+            0..13 'a': integer
             10..12 '29': integer
             27..29 '27': integer
             27..33 '27 + a': integer
@@ -1300,7 +1307,7 @@ fn global_var_function_address_space_error() {
     check_infer(
         "var<function> not_allowed_at_module_level: u32;",
         expect![[r#"
-            14..41 'not_al..._level': ref<function, u32, read_write>
+            0..47 'not_al..._level': ref<function, u32, read_write>
             4..12 'function': unexpected template argument `function`
         "#]],
     );
@@ -1338,14 +1345,14 @@ fn array_index_is_i32() {
         const a = arr[index];
         ",
         expect![[r#"
-            6..11 'index': i32
+            0..17 'index': i32
             14..16 '1i': i32
-            24..27 'arr': array<i32, 3>
+            18..53 'arr': array<i32, 3>
             30..52 'array<... 2, 3)': array<i32, 3>
             44..45 '1': integer
             47..48 '2': integer
             50..51 '3': integer
-            60..61 'a': i32
+            54..75 'a': i32
             64..67 'arr': array<i32, 3>
             64..74 'arr[index]': i32
             68..73 'index': i32
@@ -1362,14 +1369,14 @@ fn array_index_is_u32() {
         const a = arr[index];
         ",
         expect![[r#"
-            6..11 'index': u32
+            0..17 'index': u32
             14..16 '1u': u32
-            24..27 'arr': array<i32, 3>
+            18..53 'arr': array<i32, 3>
             30..52 'array<... 2, 3)': array<i32, 3>
             44..45 '1': integer
             47..48 '2': integer
             50..51 '3': integer
-            60..61 'a': i32
+            54..75 'a': i32
             64..67 'arr': array<i32, 3>
             64..74 'arr[index]': i32
             68..73 'index': u32
@@ -1386,14 +1393,14 @@ fn array_index_is_abstract_int() {
         const a = arr[index];
         ",
         expect![[r#"
-            6..11 'index': integer
+            0..16 'index': integer
             14..15 '1': integer
-            23..26 'arr': array<i32, 3>
+            17..52 'arr': array<i32, 3>
             29..51 'array<... 2, 3)': array<i32, 3>
             43..44 '1': integer
             46..47 '2': integer
             49..50 '3': integer
-            59..60 'a': i32
+            53..74 'a': i32
             63..66 'arr': array<i32, 3>
             63..73 'arr[index]': i32
             67..72 'index': integer
@@ -1410,14 +1417,14 @@ fn array_index_is_not_f32() {
         const a = arr[index];
         ",
         expect![[r#"
-            6..11 'index': f32
+            0..19 'index': f32
             14..18 '1.0f': f32
-            26..29 'arr': array<i32, 3>
+            20..55 'arr': array<i32, 3>
             32..54 'array<... 2, 3)': array<i32, 3>
             46..47 '1': integer
             49..50 '2': integer
             52..53 '3': integer
-            62..63 'a': i32
+            56..77 'a': i32
             66..69 'arr': array<i32, 3>
             66..76 'arr[index]': i32
             70..75 'index': f32
@@ -1478,14 +1485,14 @@ fn array_index_is_not_abstract_float() {
         const a = arr[index];
         ",
         expect![[r#"
-            6..11 'index': float
+            0..18 'index': float
             14..17 '1.0': float
-            25..28 'arr': array<i32, 3>
+            19..54 'arr': array<i32, 3>
             31..53 'array<... 2, 3)': array<i32, 3>
             45..46 '1': integer
             48..49 '2': integer
             51..52 '3': integer
-            61..62 'a': i32
+            55..76 'a': i32
             65..68 'arr': array<i32, 3>
             65..75 'arr[index]': i32
             69..74 'index': float
@@ -1503,14 +1510,14 @@ fn array_index_is_not_bool() {
         const a = arr[index];
         ",
         expect![[r#"
-            6..11 'index': bool
+            0..19 'index': bool
             14..18 'true': bool
-            26..29 'arr': array<i32, 3>
+            20..55 'arr': array<i32, 3>
             32..54 'array<... 2, 3)': array<i32, 3>
             46..47 '1': integer
             49..50 '2': integer
             52..53 '3': integer
-            62..63 'a': i32
+            56..77 'a': i32
             66..69 'arr': array<i32, 3>
             66..76 'arr[index]': i32
             70..75 'index': bool
@@ -1528,14 +1535,14 @@ fn vec_index_is_int() {
         const a = vec[index];
         ",
         expect![[r#"
-            6..11 'index': i32
+            0..17 'index': i32
             14..16 '1i': i32
-            24..27 'vec': vec3<f32>
+            18..55 'vec': vec3<f32>
             30..54 'vec3<f..., 3.0)': vec3<f32>
             40..43 '1.0': float
             45..48 '2.0': float
             50..53 '3.0': float
-            62..63 'a': f32
+            56..77 'a': f32
             66..69 'vec': vec3<f32>
             66..76 'vec[index]': f32
             70..75 'index': i32
@@ -1552,14 +1559,14 @@ fn vec_index_is_not_f32() {
         const a = vec[index];
         ",
         expect![[r#"
-            6..11 'index': f32
+            0..19 'index': f32
             14..18 '1.0f': f32
-            26..29 'vec': vec3<f32>
+            20..57 'vec': vec3<f32>
             32..56 'vec3<f..., 3.0)': vec3<f32>
             42..45 '1.0': float
             47..50 '2.0': float
             52..55 '3.0': float
-            64..65 'a': f32
+            58..79 'a': f32
             68..71 'vec': vec3<f32>
             68..78 'vec[index]': f32
             72..77 'index': f32
@@ -1577,15 +1584,15 @@ fn mat_index_is_int() {
         const a = mat[index][0];
         ",
         expect![[r#"
-            6..11 'index': i32
+            0..17 'index': i32
             14..16 '1i': i32
-            24..27 'mat': mat2x2<f32>
+            18..62 'mat': mat2x2<f32>
             30..61 'mat2x2..., 4.0)': mat2x2<f32>
             42..45 '1.0': float
             47..50 '2.0': float
             52..55 '3.0': float
             57..60 '4.0': float
-            69..70 'a': f32
+            63..87 'a': f32
             73..76 'mat': mat2x2<f32>
             73..83 'mat[index]': vec2<f32>
             73..86 'mat[index][0]': f32
@@ -1627,15 +1634,15 @@ fn mat_index_i_is_not_f32() {
         const a = mat[index][0];
         ",
         expect![[r#"
-            6..11 'index': f32
+            0..19 'index': f32
             14..18 '1.0f': f32
-            26..29 'mat': mat2x2<f32>
+            20..64 'mat': mat2x2<f32>
             32..63 'mat2x2..., 4.0)': mat2x2<f32>
             44..47 '1.0': float
             49..52 '2.0': float
             54..57 '3.0': float
             59..62 '4.0': float
-            71..72 'a': f32
+            65..89 'a': f32
             75..78 'mat': mat2x2<f32>
             75..85 'mat[index]': vec2<f32>
             75..88 'mat[index][0]': f32
@@ -1655,15 +1662,15 @@ fn mat_index_j_is_not_f32() {
         const a = mat[0][index];
         ",
         expect![[r#"
-            6..11 'index': f32
+            0..19 'index': f32
             14..18 '1.0f': f32
-            26..29 'mat': mat2x2<f32>
+            20..64 'mat': mat2x2<f32>
             32..63 'mat2x2..., 4.0)': mat2x2<f32>
             44..47 '1.0': float
             49..52 '2.0': float
             54..57 '3.0': float
             59..62 '4.0': float
-            71..72 'a': f32
+            65..89 'a': f32
             75..78 'mat': mat2x2<f32>
             75..81 'mat[0]': vec2<f32>
             75..88 'mat[0][index]': f32
@@ -1695,7 +1702,7 @@ fn no_builtin_overload() {
         var x = 1f + mat2x2f();
         ",
         expect![[r#"
-            4..5 'x': ref<handle, [error], read>
+            0..23 'x': ref<handle, [error], read>
             8..10 '1f': f32
             8..22 '1f + mat2x2f()': [error]
             13..22 'mat2x2f()': mat2x2<f32>
@@ -1711,7 +1718,7 @@ fn deref_not_a_pointer() {
         var x = *1f;
         ",
         expect![[r#"
-            4..5 'x': ref<handle, [error], read>
+            0..12 'x': ref<handle, [error], read>
             8..11 '*1f': [error]
             9..11 '1f': f32
             8..11 '*1f': cannot use unary operator `*` on type `f32`
@@ -1726,7 +1733,7 @@ fn no_constructor() {
         var x = vec2f(1, 2, 3);
         ",
         expect![[r#"
-            4..5 'x': ref<handle, vec2<f32>, read>
+            0..23 'x': ref<handle, vec2<f32>, read>
             8..22 'vec2f(1, 2, 3)': vec2<f32>
             14..15 '1': integer
             17..18 '2': integer
@@ -1768,7 +1775,9 @@ fn add_refs_and_ptrs() {
         }
         ",
         expect![[r#"
-            90..96 'MyBuff': ref<storage, array<MyData>, read_write>
+            65..112 'MyBuff': ref<storage, array<MyData>, read_write>
+            50..51 '0': integer
+            62..63 '9': integer
             122..127 'index': u32
             151..155 'data': ptr<storage, MyData, read_write>
             158..172 '&MyBuff[index]': ptr<storage, MyData, read_write>
@@ -1873,15 +1882,15 @@ fn lowering_type_missing_template_arguments() {
         const m: mat4x4 = mat2x2(0, 1, 2, 3);
         ",
         expect![[r#"
-            4..5 'x': ref<handle, [error], read>
+            0..14 'x': ref<handle, [error], read>
             7..13 'mat4x4': expected 1 template arguments but got 0
-            21..22 'm': [error]
+            15..52 'm': [error]
+            24..30 'mat4x4': expected 1 template arguments but got 0
             33..51 'mat2x2... 2, 3)': mat2x2<float>
             40..41 '0': integer
             43..44 '1': integer
             46..47 '2': integer
             49..50 '3': integer
-            24..30 'mat4x4': expected 1 template arguments but got 0
         "#]],
     );
 }
@@ -1893,7 +1902,7 @@ fn lowering_type_missing_expected_type() {
         var x: modf;
         ",
         expect![[r#"
-            4..5 'x': ref<handle, [error], read>
+            0..12 'x': ref<handle, [error], read>
             7..11 'modf': expected type, but got function
         "#]],
     );
@@ -1996,7 +2005,7 @@ fn sampler_comparison_no_template() {
         var x: sampler_comparison<wrong>;
         ",
         expect![[r#"
-            4..5 'x': ref<handle, sampler_comparison, read>
+            0..33 'x': ref<handle, sampler_comparison, read>
             26..31 'wrong': `wrong` not found in scope
             26..31 'wrong': unexpected template argument `wrong`
         "#]],
@@ -2017,21 +2026,21 @@ fn ptr_template() {
         fn foo8(bar8: ptr<uniform, i32, 1u>) { }
         ",
         expect![[r#"
-            8..12 'bar1': [error]
             18..28 'rgba8unorm': expected address space but got rgba8unorm
-            60..64 'bar2': ptr<storage, [error], read_write>
+            8..12 'bar1': [error]
             79..83 '123i': expected a type but got 123i
-            110..114 'bar3': [error]
+            60..64 'bar2': ptr<storage, [error], read_write>
             134..144 'rgba8unorm': expected access mode but got rgba8unorm
+            110..114 'bar3': [error]
             159..163 'bar4': ptr<storage, i32, read>
-            196..200 'bar5': [error]
             206..209 'f32': expected address space but got f32
-            229..233 'bar6': ptr<storage, [error], read>
+            196..200 'bar5': [error]
             248..270 'accele...ucture': expected a type but got acceleration_structure
-            285..289 'bar7': ptr<uniform, i32, read>
+            229..233 'bar6': ptr<storage, [error], read>
             309..314 'write': expected read but got write
-            329..333 'bar8': [error]
+            285..289 'bar7': ptr<uniform, i32, read>
             353..355 '1u': expected access mode but got 1u
+            329..333 'bar8': [error]
         "#]],
     );
 }
@@ -2049,19 +2058,19 @@ fn storage_texture_template() {
         var tex_storage3: texture_storage_2d<rgba8unorm, rgba8unorm>;
         ",
         expect![[r#"
-            4..16 'tex_storage1': ref<handle, texture_storage_2d<rgba8unorm,read_write>, read>
-            66..78 'tex_storage2': ref<handle, [error], read>
+            0..61 'tex_storage1': ref<handle, texture_storage_2d<rgba8unorm,read_write>, read>
+            62..116 'tex_storage2': ref<handle, [error], read>
             99..102 'i32': expected texel format but got i32
-            121..133 'tex_storage3': ref<handle, [error], read>
+            117..171 'tex_storage3': ref<handle, [error], read>
             166..169 'i32': expected access mode but got i32
-            176..188 'tex_storage4': ref<handle, [error], read>
+            172..209 'tex_storage4': ref<handle, [error], read>
             190..208 'textur...age_2d': expected 2 template arguments but got 0
-            214..226 'tex_storage5': ref<handle, [error], read>
+            210..259 'tex_storage5': ref<handle, [error], read>
             228..258 'textur...unorm>': expected 2 template arguments but got 1
-            264..276 'tex_storage5': ref<handle, [error], read>
+            260..309 'tex_storage5': ref<handle, [error], read>
             278..308 'textur...write>': expected 2 template arguments but got 1
             297..307 'read_write': expected texel format but got read_write
-            314..326 'tex_storage3': ref<handle, [error], read>
+            310..371 'tex_storage3': ref<handle, [error], read>
             359..369 'rgba8unorm': expected access mode but got rgba8unorm
         "#]],
     );
@@ -2082,6 +2091,7 @@ fn main(@builtin(position) pos: vec4f) -> @location(0) vec4f {
 }
         ",
         expect![[r#"
+            62..63 '0': integer
             37..40 'pos': vec4<f32>
             81..82 'x': ref<function, f32, read_write>
             122..123 'x': ref<function, i32, read_write>
@@ -2103,7 +2113,7 @@ fn override_declaration() {
         fn foo() -> f32 { return LEVELS; }
         ",
         expect![[r#"
-            9..15 'LEVELS': f32
+            0..27 'LEVELS': f32
             23..26 '4.0': float
             53..59 'LEVELS': f32
         "#]],
@@ -2162,7 +2172,7 @@ fn foo() {
 }
         ",
         expect![[r#"
-            9..12 'bar': u32
+            0..18 'bar': u32
             38..39 'x': u32
             42..45 'bar': u32
         "#]],
@@ -2177,8 +2187,12 @@ var x = y;
 var y = x;
         ",
         expect![[r#"
+            0..10 'x': [error]
             0..10: cyclic definition for type `x`
+            8..9 'y': [error]
+            11..21 'y': [error]
             11..21: cyclic definition for type `y`
+            19..20 'x': [error]
         "#]],
     );
 }
@@ -2227,7 +2241,9 @@ alias Foo = Bar;
 alias Bar = Foo;
         ",
         expect![[r#"
+            0..16 'Foo': [error]
             0..16: cyclic definition for type `Foo`
+            17..33 'Bar': [error]
             17..33: cyclic definition for type `Bar`
         "#]],
     );
@@ -2463,7 +2479,7 @@ fn foo() {
 }
         ",
         expect![[r#"
-            60..61 'x': ref<storage, array<Foo>, read_write>
+            35..74 'x': ref<storage, array<Foo>, read_write>
             90..91 'x': ref<storage, array<Foo>, read_write>
             90..94 'x[0]': ref<storage, Foo, read_write>
             90..96 'x[0].y': ref<storage, atomic<u32>, read_write>
@@ -2494,6 +2510,7 @@ struct BufferContents {
 
         ",
         expect![[r#"
+            37..38 '0': integer
             58..62 '&buf': ptr<storage, BufferContents, read_write>
             59..62 'buf': ref<storage, BufferContents, read_write>
             78..90 '&buf.counter': ptr<storage, atomic<u32>, read_write>
@@ -2501,7 +2518,9 @@ struct BufferContents {
             79..90 'buf.counter': ref<storage, atomic<u32>, read_write>
             92..94 '1u': u32
             106..117 'vec4<f32>()': vec4<f32>
-            249..252 'buf': ref<storage, BufferContents, read_write>
+            224..269 'buf': ref<storage, BufferContents, read_write>
+            209..210 '0': integer
+            221..222 '0': integer
         "#]],
     );
 }
@@ -2588,8 +2607,8 @@ var x: acceleration_structure;
 var x: acceleration_structure<vertex_return>;
         ",
         expect![[r#"
-            43..44 'x': ref<handle, acceleration_structure, read>
-            74..75 'x': ref<handle, acceleration_structure<vertex_return>, read>
+            39..69 'x': ref<handle, acceleration_structure, read>
+            70..115 'x': ref<handle, acceleration_structure<vertex_return>, read>
         "#]],
     );
 }
@@ -2604,11 +2623,11 @@ var y: acceleration_structure<r64uint>;
 var y: acceleration_structure<0>;
         ",
         expect![[r#"
-            43..44 'x': ref<handle, acceleration_structure<>, read>
+            39..74 'x': ref<handle, acceleration_structure<>, read>
             69..72 'f32': expected acceleration structure tag but got f32
-            79..80 'y': ref<handle, acceleration_structure<>, read>
+            75..114 'y': ref<handle, acceleration_structure<>, read>
             105..112 'r64uint': expected acceleration structure tag but got r64uint
-            119..120 'y': ref<handle, acceleration_structure<>, read>
+            115..148 'y': ref<handle, acceleration_structure<>, read>
             145..146 '0': expected acceleration structure tag but got 0
         "#]],
     );
@@ -2713,7 +2732,7 @@ fn abstract_constant() {
 const NONE = 0x0;
         ",
         expect![[r#"
-            6..10 'NONE': integer
+            0..17 'NONE': integer
             13..16 '0x0': integer
         "#]],
     );
@@ -2730,7 +2749,9 @@ fn foo() {
 }
 ",
         expect![[r#"
-            35..36 'x': ref<storage, vec2<u32>, read>
+            22..44 'x': ref<storage, vec2<u32>, read>
+            7..8 '0': integer
+            19..20 '0': integer
             61..62 'x': ref<storage, vec2<u32>, read>
             65..72 'vec2u()': vec2<u32>
             61..62 'x': cannot assign to value with `read` access mode
@@ -2809,8 +2830,8 @@ fn foo1() {
 }
 ",
         expect![[r#"
-            13..16 'foo': ref<private, array<f32, 3>, read_write>
-            45..48 'bar': ref<private, vec3<f32>, read_write>
+            0..31 'foo': ref<private, array<f32, 3>, read_write>
+            32..56 'bar': ref<private, vec3<f32>, read_write>
             77..78 'a': ptr<private, f32, read_write>
             81..88 '&foo[2]': ptr<private, f32, read_write>
             82..85 'foo': ref<private, array<f32, 3>, read_write>
@@ -2836,7 +2857,7 @@ fn foo1() {
 }
 ",
         expect![[r#"
-            13..16 'bar': ref<private, vec3<f32>, read_write>
+            0..24 'bar': ref<private, vec3<f32>, read_write>
             45..46 'b': [error]
             49..56 '&bar.xy': [error]
             50..53 'bar': ref<private, vec3<f32>, read_write>
@@ -2857,7 +2878,7 @@ fn foo1() {
 }
 ",
         expect![[r#"
-            35..38 'bar': ref<private, Foo, read_write>
+            22..44 'bar': ref<private, Foo, read_write>
             65..66 'b': ptr<private, u32, read_write>
             69..75 '&bar.x': ptr<private, u32, read_write>
             70..73 'bar': ref<private, Foo, read_write>
@@ -2928,11 +2949,11 @@ const b: u64 = 4lu;
 const c: i64 = 4li;
 ",
         expect![[r#"
-            35..36 'a': f64
+            29..50 'a': f64
             44..49 '3.0lf': f64
-            57..58 'b': u64
+            51..70 'b': u64
             66..69 '4lu': u64
-            77..78 'c': i64
+            71..90 'c': i64
             86..89 '4li': i64
         "#]],
     );

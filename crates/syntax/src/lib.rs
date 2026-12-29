@@ -288,12 +288,9 @@ pub trait HasTemplateParameters: AstNode {
 }
 
 pub trait HasAttributes: AstNode {
-    fn attributes(&self) -> Option<AstChildren<ast::Attribute>> {
+    fn attributes(&self) -> Option<ast::AttributeList> {
         let prev_sibling = self.syntax().prev_sibling()?;
-        if let Some(node) = AttributeList::cast(prev_sibling) {
-            return Some(node.attributes());
-        }
-        None
+        AttributeList::cast(prev_sibling)
     }
 }
 

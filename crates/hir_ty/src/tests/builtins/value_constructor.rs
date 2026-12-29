@@ -2142,8 +2142,8 @@ fn f() {
 }
 ",
         expect![[r#"
-            4..17 'texture_array': ref<handle, array<texture_2d<f32>>, read>
-            47..70 'textur...ounded': ref<handle, binding_array<texture_2d<f32>, 1>, read>
+            0..42 'texture_array': ref<handle, array<texture_2d<f32>>, read>
+            43..106 'textur...ounded': ref<handle, binding_array<texture_2d<f32>, 1>, read>
             125..131 '_array': array<i32, 1>
             134..142 'array(1)': array<integer, 1>
             140..141 '1': integer

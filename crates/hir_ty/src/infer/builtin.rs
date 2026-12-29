@@ -15,7 +15,7 @@ use wgsl_types::{
 };
 
 use crate::{
-    diagnostics::InferenceDiagnosticKind,
+    diagnostics::InferenceDiagnostic,
     infer::{
         InferenceResult, TypeExpectation, TypeOrValueExpectation, ValueExpectation,
         expectation::EnumerantExpectation,
@@ -52,13 +52,10 @@ impl ExpressionInferenceContext<'_> {
             Ok(Some(r#type)) => Some(converter.from_wgsl_types(r#type)),
             Ok(None) => None, // just a function that doesn't have a return value
             Err(error) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::WgslError {
-                        expression,
-                        message: error.to_string(),
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::WgslError {
+                    expression,
+                    message: error.to_string(),
+                });
                 Some(self.error_type())
             },
         }
@@ -77,75 +74,63 @@ impl ExpressionInferenceContext<'_> {
     ) -> Lowered {
         let type_kind = match name.as_str() {
             "bool" => {
-                self.expect_no_template(template_parameters, result);
+                template_parameters.expect_no_template(result);
                 TypeKind::Scalar(ScalarType::Bool)
             },
             "i32" => {
-                self.expect_no_template(template_parameters, result);
+                template_parameters.expect_no_template(result);
                 TypeKind::Scalar(ScalarType::I32)
             },
             "u32" => {
-                self.expect_no_template(template_parameters, result);
+                template_parameters.expect_no_template(result);
                 TypeKind::Scalar(ScalarType::U32)
             },
             "i64" => {
                 if !self.extensions.wgpu_int64 {
-                    result.push_diagnostic(
-                        self.store.store_source,
-                        InferenceDiagnosticKind::MissingEnableExtension {
-                            expression,
-                            extension: EnableExtension::WgpuInt64,
-                        },
-                    );
+                    result.push_diagnostic(InferenceDiagnostic::MissingEnableExtension {
+                        expression,
+                        extension: EnableExtension::WgpuInt64,
+                    });
                 }
-                self.expect_no_template(template_parameters, result);
+                template_parameters.expect_no_template(result);
                 TypeKind::Scalar(ScalarType::I64)
             },
             "u64" => {
                 if !self.extensions.wgpu_int64 {
-                    result.push_diagnostic(
-                        self.store.store_source,
-                        InferenceDiagnosticKind::MissingEnableExtension {
-                            expression,
-                            extension: EnableExtension::WgpuInt64,
-                        },
-                    );
+                    result.push_diagnostic(InferenceDiagnostic::MissingEnableExtension {
+                        expression,
+                        extension: EnableExtension::WgpuInt64,
+                    });
                 }
-                self.expect_no_template(template_parameters, result);
+                template_parameters.expect_no_template(result);
                 TypeKind::Scalar(ScalarType::U64)
             },
             "f32" => {
-                self.expect_no_template(template_parameters, result);
+                template_parameters.expect_no_template(result);
                 TypeKind::Scalar(ScalarType::F32)
             },
             "f16" => {
                 if !self.extensions.f16 {
-                    result.push_diagnostic(
-                        self.store.store_source,
-                        InferenceDiagnosticKind::MissingEnableExtension {
-                            expression,
-                            extension: EnableExtension::F16,
-                        },
-                    );
+                    result.push_diagnostic(InferenceDiagnostic::MissingEnableExtension {
+                        expression,
+                        extension: EnableExtension::F16,
+                    });
                 }
-                self.expect_no_template(template_parameters, result);
+                template_parameters.expect_no_template(result);
                 TypeKind::Scalar(ScalarType::F16)
             },
             "f64" => {
                 if !self.extensions.wgpu_f64 {
-                    result.push_diagnostic(
-                        self.store.store_source,
-                        InferenceDiagnosticKind::MissingEnableExtension {
-                            expression,
-                            extension: EnableExtension::WgpuF64,
-                        },
-                    );
+                    result.push_diagnostic(InferenceDiagnostic::MissingEnableExtension {
+                        expression,
+                        extension: EnableExtension::WgpuF64,
+                    });
                 }
-                self.expect_no_template(template_parameters, result);
+                template_parameters.expect_no_template(result);
                 TypeKind::Scalar(ScalarType::F64)
             },
             "texture_depth_multisampled_2d" => {
-                self.expect_no_template(template_parameters, result);
+                template_parameters.expect_no_template(result);
                 TypeKind::Texture(TextureType {
                     kind: TextureKind::Depth,
                     dimension: TextureDimensionality::D2,
@@ -154,7 +139,7 @@ impl ExpressionInferenceContext<'_> {
                 })
             },
             "texture_external" => {
-                self.expect_no_template(template_parameters, result);
+                template_parameters.expect_no_template(result);
                 TypeKind::Texture(TextureType {
                     kind: TextureKind::External,
                     dimension: TextureDimensionality::D2,
@@ -163,7 +148,7 @@ impl ExpressionInferenceContext<'_> {
                 })
             },
             "texture_depth_2d" => {
-                self.expect_no_template(template_parameters, result);
+                template_parameters.expect_no_template(result);
                 TypeKind::Texture(TextureType {
                     kind: TextureKind::Depth,
                     dimension: TextureDimensionality::D2,
@@ -172,7 +157,7 @@ impl ExpressionInferenceContext<'_> {
                 })
             },
             "texture_depth_2d_array" => {
-                self.expect_no_template(template_parameters, result);
+                template_parameters.expect_no_template(result);
                 TypeKind::Texture(TextureType {
                     kind: TextureKind::Depth,
                     dimension: TextureDimensionality::D2,
@@ -181,7 +166,7 @@ impl ExpressionInferenceContext<'_> {
                 })
             },
             "texture_depth_cube" => {
-                self.expect_no_template(template_parameters, result);
+                template_parameters.expect_no_template(result);
                 TypeKind::Texture(TextureType {
                     kind: TextureKind::Depth,
                     dimension: TextureDimensionality::Cube,
@@ -190,7 +175,7 @@ impl ExpressionInferenceContext<'_> {
                 })
             },
             "texture_depth_cube_array" => {
-                self.expect_no_template(template_parameters, result);
+                template_parameters.expect_no_template(result);
                 TypeKind::Texture(TextureType {
                     kind: TextureKind::Depth,
                     dimension: TextureDimensionality::Cube,
@@ -199,11 +184,11 @@ impl ExpressionInferenceContext<'_> {
                 })
             },
             "sampler" => {
-                self.expect_no_template(template_parameters, result);
+                template_parameters.expect_no_template(result);
                 TypeKind::Sampler(wgsl_types::ty::SamplerType::Sampler)
             },
             "sampler_comparison" => {
-                self.expect_no_template(template_parameters, result);
+                template_parameters.expect_no_template(result);
                 TypeKind::Sampler(wgsl_types::ty::SamplerType::SamplerComparison)
             },
             "RayDesc" => TypeKind::BuiltinStruct(self.types.ray_desc.clone()),
@@ -211,13 +196,10 @@ impl ExpressionInferenceContext<'_> {
             _ => {
                 // if you reached here, then you found something known in wgsl-types that is unknown in wgsl-analyzer
                 // open a feature request!
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::ResolutionDiagnostic {
-                        expression,
-                        diagnostic: ResolutionDiagnostic::UnsupportedBuiltin { name },
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::ResolutionDiagnostic {
+                    expression,
+                    diagnostic: ResolutionDiagnostic::UnsupportedBuiltin { name },
+                });
                 TypeKind::Error
             },
         };
@@ -580,13 +562,10 @@ impl ExpressionInferenceContext<'_> {
             _ => {
                 // if you reached here, then you found something known in wgsl-types that is unknown in wgsl-analyzer
                 // open a feature request!
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::ResolutionDiagnostic {
-                        expression,
-                        diagnostic: ResolutionDiagnostic::UnsupportedBuiltin { name: name.clone() },
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::ResolutionDiagnostic {
+                    expression,
+                    diagnostic: ResolutionDiagnostic::UnsupportedBuiltin { name: name.clone() },
+                });
                 Either::Right(self.error_type())
             },
         }
@@ -598,24 +577,16 @@ impl ExpressionInferenceContext<'_> {
         template_parameters: &TemplateParameters,
         result: &mut InferenceResult,
     ) -> ArrayTemplate {
-        self.expect_n_templates(
-            expression,
-            template_parameters,
-            RangeInclusive::from(1..=2),
-            result,
-        );
+        template_parameters.expect_n_templates(expression, RangeInclusive::from(1..=2), result);
         let mut template_parameters = template_parameters.clone();
         let r#type = match template_parameters.take_next() {
             Some((TypeOrValue::Type(r#type), _)) => r#type,
             Some((template_parameter, expression)) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::TemplateMismatch {
-                        expression,
-                        expected: TypeOrValueExpectation::Type(TypeExpectation::Any),
-                        actual: pretty_type_or_value(self.db, &template_parameter),
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::TemplateMismatch {
+                    expression,
+                    expected: TypeOrValueExpectation::Type(TypeExpectation::Any),
+                    actual: pretty_type_or_value(self.db, &template_parameter),
+                });
                 TypeKind::Error.intern(self.db)
             },
             None => {
@@ -631,14 +602,11 @@ impl ExpressionInferenceContext<'_> {
                 array_size
             },
             Some((template_parameter, expression)) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::TemplateMismatch {
-                        expression,
-                        expected: TypeOrValueExpectation::Value(ValueExpectation::IntegerScalar),
-                        actual: pretty_type_or_value(self.db, &template_parameter),
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::TemplateMismatch {
+                    expression,
+                    expected: TypeOrValueExpectation::Value(ValueExpectation::IntegerScalar),
+                    actual: pretty_type_or_value(self.db, &template_parameter),
+                });
                 // Fallback size
                 ArraySize::Dynamic
             },
@@ -655,12 +623,7 @@ impl ExpressionInferenceContext<'_> {
         template_parameters: &TemplateParameters,
         result: &mut InferenceResult,
     ) -> Type {
-        self.expect_n_templates(
-            expression,
-            template_parameters,
-            RangeInclusive::from(1..=1),
-            result,
-        );
+        template_parameters.expect_n_templates(expression, RangeInclusive::from(1..=1), result);
         let mut template_parameters = template_parameters.clone();
         match template_parameters.take_next() {
             Some((TypeOrValue::Type(r#type), _))
@@ -670,14 +633,11 @@ impl ExpressionInferenceContext<'_> {
                 r#type
             },
             Some((template_parameter, expression)) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::TemplateMismatch {
-                        expression,
-                        expected: TypeOrValueExpectation::Type(TypeExpectation::IntegerScalar),
-                        actual: pretty_type_or_value(self.db, &template_parameter),
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::TemplateMismatch {
+                    expression,
+                    expected: TypeOrValueExpectation::Type(TypeExpectation::IntegerScalar),
+                    actual: pretty_type_or_value(self.db, &template_parameter),
+                });
                 TypeKind::Error.intern(self.db)
             },
             None => {
@@ -693,12 +653,7 @@ impl ExpressionInferenceContext<'_> {
         template_parameters: &TemplateParameters,
         result: &mut InferenceResult,
     ) -> Type {
-        self.expect_n_templates(
-            expression,
-            template_parameters,
-            RangeInclusive::from(1..=1),
-            result,
-        );
+        template_parameters.expect_n_templates(expression, RangeInclusive::from(1..=1), result);
         let mut template_parameters = template_parameters.clone();
         match template_parameters.take_next() {
             Some((TypeOrValue::Type(r#type), _))
@@ -708,14 +663,11 @@ impl ExpressionInferenceContext<'_> {
                 r#type
             },
             Some((template_parameter, expression)) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::TemplateMismatch {
-                        expression,
-                        expected: TypeOrValueExpectation::Type(TypeExpectation::IntegerScalar),
-                        actual: pretty_type_or_value(self.db, &template_parameter),
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::TemplateMismatch {
+                    expression,
+                    expected: TypeOrValueExpectation::Type(TypeExpectation::IntegerScalar),
+                    actual: pretty_type_or_value(self.db, &template_parameter),
+                });
                 TypeKind::Error.intern(self.db)
             },
             None => {
@@ -731,28 +683,20 @@ impl ExpressionInferenceContext<'_> {
         template_parameters: &TemplateParameters,
         result: &mut InferenceResult,
     ) -> Result<PointerTemplate, ()> {
-        self.expect_n_templates(
-            expression,
-            template_parameters,
-            RangeInclusive::from(2..=3),
-            result,
-        );
+        template_parameters.expect_n_templates(expression, RangeInclusive::from(2..=3), result);
         let mut template_parameters = template_parameters.clone();
         let address_space = match template_parameters.take_next() {
             Some((TypeOrValue::Enumerant(Enumerant::AddressSpace(address_space)), _)) => {
                 address_space
             },
             Some((template_parameter, expression)) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::TemplateMismatch {
-                        expression,
-                        expected: TypeOrValueExpectation::Enumerant(EnumerantExpectation::Kind(
-                            EnumerantKind::AddressSpace,
-                        )),
-                        actual: pretty_type_or_value(self.db, &template_parameter),
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::TemplateMismatch {
+                    expression,
+                    expected: TypeOrValueExpectation::Enumerant(EnumerantExpectation::Kind(
+                        EnumerantKind::AddressSpace,
+                    )),
+                    actual: pretty_type_or_value(self.db, &template_parameter),
+                });
                 return Err(());
             },
             None => {
@@ -769,16 +713,13 @@ impl ExpressionInferenceContext<'_> {
                 r#type
             },
             Some((template_parameter, expression)) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::TemplateMismatch {
-                        expression,
-                        // TODO: Suboptimal type expectation. It should say "a storable type"
-                        // See: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1721
-                        expected: TypeOrValueExpectation::Type(TypeExpectation::Any),
-                        actual: pretty_type_or_value(self.db, &template_parameter),
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::TemplateMismatch {
+                    expression,
+                    // TODO: Suboptimal type expectation. It should say "a storable type"
+                    // See: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1721
+                    expected: TypeOrValueExpectation::Type(TypeExpectation::Any),
+                    actual: pretty_type_or_value(self.db, &template_parameter),
+                });
                 self.error_type()
             },
             None => {
@@ -795,30 +736,24 @@ impl ExpressionInferenceContext<'_> {
                 expression,
             )) if address_space == AddressSpace::Uniform => {
                 // uniform address space requires the read access mode
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::TemplateMismatch {
-                        expression,
-                        expected: TypeOrValueExpectation::Enumerant(EnumerantExpectation::Exact(
-                            Enumerant::AccessMode(AccessMode::Read),
-                        )),
-                        actual: pretty_type_or_value(self.db, &template_parameter),
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::TemplateMismatch {
+                    expression,
+                    expected: TypeOrValueExpectation::Enumerant(EnumerantExpectation::Exact(
+                        Enumerant::AccessMode(AccessMode::Read),
+                    )),
+                    actual: pretty_type_or_value(self.db, &template_parameter),
+                });
                 AccessMode::Read
             },
             Some((TypeOrValue::Enumerant(Enumerant::AccessMode(access_mode)), _)) => access_mode,
             Some((template_parameter, expression)) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::TemplateMismatch {
-                        expression,
-                        expected: TypeOrValueExpectation::Enumerant(EnumerantExpectation::Kind(
-                            EnumerantKind::AccessMode,
-                        )),
-                        actual: pretty_type_or_value(self.db, &template_parameter),
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::TemplateMismatch {
+                    expression,
+                    expected: TypeOrValueExpectation::Enumerant(EnumerantExpectation::Kind(
+                        EnumerantKind::AccessMode,
+                    )),
+                    actual: pretty_type_or_value(self.db, &template_parameter),
+                });
                 return Err(());
             },
             None => address_space.default_access_mode(),
@@ -837,12 +772,7 @@ impl ExpressionInferenceContext<'_> {
         template_parameters: &TemplateParameters,
         result: &mut InferenceResult,
     ) -> Type {
-        self.expect_n_templates(
-            expression,
-            template_parameters,
-            RangeInclusive::from(1..=1),
-            result,
-        );
+        template_parameters.expect_n_templates(expression, RangeInclusive::from(1..=1), result);
         let mut template_parameters = template_parameters.clone();
 
         match template_parameters.take_next() {
@@ -854,14 +784,11 @@ impl ExpressionInferenceContext<'_> {
                 r#type
             },
             Some((template_parameter, expression)) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::TemplateMismatch {
-                        expression,
-                        expected: TypeOrValueExpectation::Type(TypeExpectation::IntegerScalar),
-                        actual: pretty_type_or_value(self.db, &template_parameter),
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::TemplateMismatch {
+                    expression,
+                    expected: TypeOrValueExpectation::Type(TypeExpectation::IntegerScalar),
+                    actual: pretty_type_or_value(self.db, &template_parameter),
+                });
                 TypeKind::Error.intern(self.db)
             },
             None => {
@@ -877,12 +804,7 @@ impl ExpressionInferenceContext<'_> {
         template_parameters: &TemplateParameters,
         result: &mut InferenceResult,
     ) -> Result<SampledType, ()> {
-        self.expect_n_templates(
-            expression,
-            template_parameters,
-            RangeInclusive::from(1..=1),
-            result,
-        );
+        template_parameters.expect_n_templates(expression, RangeInclusive::from(1..=1), result);
         let mut template_parameters = template_parameters.clone();
 
         match template_parameters.take_next() {
@@ -902,14 +824,11 @@ impl ExpressionInferenceContext<'_> {
                 Ok(SampledType::F32)
             },
             Some((template_parameter, expression)) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::TemplateMismatch {
-                        expression,
-                        expected: TypeOrValueExpectation::Type(TypeExpectation::IntegerScalar),
-                        actual: pretty_type_or_value(self.db, &template_parameter),
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::TemplateMismatch {
+                    expression,
+                    expected: TypeOrValueExpectation::Type(TypeExpectation::IntegerScalar),
+                    actual: pretty_type_or_value(self.db, &template_parameter),
+                });
                 Err(())
             },
             None => {
@@ -925,27 +844,19 @@ impl ExpressionInferenceContext<'_> {
         template_parameters: &TemplateParameters,
         result: &mut InferenceResult,
     ) -> Result<StorageTextureTemplate, ()> {
-        self.expect_n_templates(
-            expression,
-            template_parameters,
-            RangeInclusive::from(2..=2),
-            result,
-        );
+        template_parameters.expect_n_templates(expression, RangeInclusive::from(2..=2), result);
         let mut template_parameters = template_parameters.clone();
 
         let texel_format = match template_parameters.take_next() {
             Some((TypeOrValue::Enumerant(Enumerant::TexelFormat(texel_format)), _)) => texel_format,
             Some((template_parameter, expression)) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::TemplateMismatch {
-                        expression,
-                        expected: TypeOrValueExpectation::Enumerant(EnumerantExpectation::Kind(
-                            EnumerantKind::TexelFormat,
-                        )),
-                        actual: pretty_type_or_value(self.db, &template_parameter),
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::TemplateMismatch {
+                    expression,
+                    expected: TypeOrValueExpectation::Enumerant(EnumerantExpectation::Kind(
+                        EnumerantKind::TexelFormat,
+                    )),
+                    actual: pretty_type_or_value(self.db, &template_parameter),
+                });
                 return Err(());
             },
             None => {
@@ -957,16 +868,13 @@ impl ExpressionInferenceContext<'_> {
         let access_mode = match template_parameters.take_next() {
             Some((TypeOrValue::Enumerant(Enumerant::AccessMode(access_mode)), _)) => access_mode,
             Some((template_parameter, expression)) => {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::TemplateMismatch {
-                        expression,
-                        expected: TypeOrValueExpectation::Enumerant(EnumerantExpectation::Kind(
-                            EnumerantKind::AccessMode,
-                        )),
-                        actual: pretty_type_or_value(self.db, &template_parameter),
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::TemplateMismatch {
+                    expression,
+                    expected: TypeOrValueExpectation::Enumerant(EnumerantExpectation::Kind(
+                        EnumerantKind::AccessMode,
+                    )),
+                    actual: pretty_type_or_value(self.db, &template_parameter),
+                });
                 return Err(());
             },
             None => {
@@ -989,13 +897,10 @@ impl ExpressionInferenceContext<'_> {
         if let Ok(enumerant) = Enumerant::from_str(name.as_str()) {
             Lowered::Enumerant(enumerant)
         } else {
-            result.push_diagnostic(
-                self.store.store_source,
-                InferenceDiagnosticKind::ResolutionDiagnostic {
-                    expression,
-                    diagnostic: ResolutionDiagnostic::UnresolvedName { name: name.clone() },
-                },
-            );
+            result.push_diagnostic(InferenceDiagnostic::ResolutionDiagnostic {
+                expression,
+                diagnostic: ResolutionDiagnostic::UnresolvedName { name: name.clone() },
+            });
             Lowered::Type(self.error_type())
         }
     }
@@ -1029,13 +934,10 @@ impl ExpressionInferenceContext<'_> {
             _ => {
                 // If you get here, something has gone very wrong.
                 // Open a bug in wgsl-analyzer please.
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::ResolutionDiagnostic {
-                        expression,
-                        diagnostic: ResolutionDiagnostic::UnresolvedName { name: name.clone() },
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::ResolutionDiagnostic {
+                    expression,
+                    diagnostic: ResolutionDiagnostic::UnresolvedName { name: name.clone() },
+                });
                 return Lowered::Type(self.error_type());
             },
         };
@@ -1081,14 +983,11 @@ impl ExpressionInferenceContext<'_> {
             {
                 acceleration_structure_tags.push(tag);
             } else {
-                result.push_diagnostic(
-                    self.store.store_source,
-                    InferenceDiagnosticKind::TemplateMismatch {
-                        expression,
-                        expected,
-                        actual: pretty_type_or_value(self.db, &template_parameter),
-                    },
-                );
+                result.push_diagnostic(InferenceDiagnostic::TemplateMismatch {
+                    expression,
+                    expected,
+                    actual: pretty_type_or_value(self.db, &template_parameter),
+                });
 
                 return AccelerationStructureTags::new(Vec::new());
             }

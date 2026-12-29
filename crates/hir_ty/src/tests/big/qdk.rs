@@ -3592,336 +3592,336 @@ fn execute(
 
 "#,
         expect![[r#"
-            429..440 'QUBIT_COUNT': i32
+            423..450 'QUBIT_COUNT': i32
             448..449 '8': integer
-            468..480 'RESULT_COUNT': u32
+            462..490 'RESULT_COUNT': u32
             488..489 '8': integer
-            508..527 'WORKGR...R_SHOT': i32
+            502..537 'WORKGR...R_SHOT': i32
             535..536 '1': integer
-            555..573 'ENTRIE...THREAD': i32
+            549..583 'ENTRIE...THREAD': i32
             581..582 '5': integer
-            601..622 'THREAD...KGROUP': i32
+            595..633 'THREAD...KGROUP': i32
             630..632 '32': integer
-            651..666 'MAX_QUBIT_COUNT': i32
+            645..677 'MAX_QUBIT_COUNT': i32
             674..676 '27': integer
-            695..719 'MAX_QU...KGROUP': i32
+            689..729 'MAX_QU...KGROUP': i32
             727..728 '5': integer
-            747..764 'NOISE_..._COUNT': u32
+            741..774 'NOISE_..._COUNT': u32
             772..773 '1': integer
-            792..809 'NOISE_..._COUNT': u32
+            786..819 'NOISE_..._COUNT': u32
             817..818 '1': integer
-            837..850 'MAX_REGISTERS': u32
+            831..862 'MAX_REGISTERS': u32
             858..861 '256': integer
-            880..890 'MAX_MEMORY': u32
+            874..902 'MAX_MEMORY': u32
             898..901 '256': integer
-            920..937 'INSTRU...S_SIZE': u32
+            914..947 'INSTRU...S_SIZE': u32
             945..946 '0': integer
-            965..981 'BLOCK_...E_SIZE': u32
+            959..991 'BLOCK_...E_SIZE': u32
             989..990 '0': integer
-            1009..1028 'FUNCTI...E_SIZE': u32
+            1003..1038 'FUNCTI...E_SIZE': u32
             1036..1037 '0': integer
-            1056..1070 'PHI_TABLE_SIZE': u32
+            1050..1080 'PHI_TABLE_SIZE': u32
             1078..1079 '0': integer
-            1098..1115 'SWITCH...S_SIZE': u32
+            1092..1125 'SWITCH...S_SIZE': u32
             1123..1124 '0': integer
-            1143..1157 'CALL_ARGS_SIZE': u32
+            1137..1167 'CALL_ARGS_SIZE': u32
             1165..1166 '0': integer
-            1185..1203 'CONSTA...A_SIZE': u32
+            1179..1213 'CONSTA...A_SIZE': u32
             1211..1212 '0': integer
-            1544..1555 'IS_ADAPTIVE': bool
+            1538..1570 'IS_ADAPTIVE': bool
             1564..1569 'false': bool
-            1626..1643 'ERR_IN..._PROBS': u32
+            1620..1649 'ERR_IN..._PROBS': u32
             1646..1648 '1u': u32
-            1656..1680 'ERR_IN..._TOTAL': u32
+            1650..1686 'ERR_IN..._TOTAL': u32
             1683..1685 '2u': u32
-            1693..1716 'ERR_CA...ERFLOW': u32
+            1687..1722 'ERR_CA...ERFLOW': u32
             1719..1721 '3u': u32
-            1729..1753 'ERR_CA...ERFLOW': u32
+            1723..1759 'ERR_CA...ERFLOW': u32
             1756..1758 '4u': u32
-            1766..1789 'ERR_IN...UCTION': u32
+            1760..1795 'ERR_IN...UCTION': u32
             1792..1794 '5u': u32
-            1802..1826 'ERR_AL...BOUNDS': u32
+            1796..1832 'ERR_AL...BOUNDS': u32
             1829..1831 '6u': u32
-            1839..1863 'ERR_ME...BOUNDS': u32
+            1833..1869 'ERR_ME...BOUNDS': u32
             1866..1868 '7u': u32
-            1876..1903 'ERR_UN...POLICY': u32
+            1870..1910 'ERR_UN...POLICY': u32
             1906..1909 '32u': u32
-            1956..1963 'OPID_ID': u32
+            1950..1974 'OPID_ID': u32
             1971..1973 '0u': u32
-            1981..1992 'OPID_RESETZ': u32
+            1975..1999 'OPID_RESETZ': u32
             1996..1998 '1u': u32
-            2006..2012 'OPID_X': u32
+            2000..2024 'OPID_X': u32
             2021..2023 '2u': u32
-            2031..2037 'OPID_Y': u32
+            2025..2049 'OPID_Y': u32
             2046..2048 '3u': u32
-            2056..2062 'OPID_Z': u32
+            2050..2074 'OPID_Z': u32
             2071..2073 '4u': u32
-            2081..2087 'OPID_H': u32
+            2075..2099 'OPID_H': u32
             2096..2098 '5u': u32
-            2106..2112 'OPID_S': u32
+            2100..2124 'OPID_S': u32
             2121..2123 '6u': u32
-            2131..2140 'OPID_SAdj': u32
+            2125..2149 'OPID_SAdj': u32
             2146..2148 '7u': u32
-            2156..2162 'OPID_T': u32
+            2150..2174 'OPID_T': u32
             2171..2173 '8u': u32
-            2181..2190 'OPID_TAdj': u32
+            2175..2199 'OPID_TAdj': u32
             2196..2198 '9u': u32
-            2206..2213 'OPID_RX': u32
+            2200..2225 'OPID_RX': u32
             2221..2224 '12u': u32
-            2232..2239 'OPID_RY': u32
+            2226..2251 'OPID_RY': u32
             2247..2250 '13u': u32
-            2258..2265 'OPID_RZ': u32
+            2252..2277 'OPID_RZ': u32
             2273..2276 '14u': u32
-            2284..2291 'OPID_CX': u32
+            2278..2303 'OPID_CX': u32
             2299..2302 '15u': u32
-            2310..2317 'OPID_CZ': u32
+            2304..2329 'OPID_CZ': u32
             2325..2328 '16u': u32
-            2336..2344 'OPID_RXX': u32
+            2330..2355 'OPID_RXX': u32
             2351..2354 '17u': u32
-            2362..2370 'OPID_RYY': u32
+            2356..2381 'OPID_RYY': u32
             2377..2380 '18u': u32
-            2388..2396 'OPID_RZZ': u32
+            2382..2407 'OPID_RZZ': u32
             2403..2406 '19u': u32
-            2414..2421 'OPID_MZ': u32
+            2408..2433 'OPID_MZ': u32
             2429..2432 '21u': u32
-            2440..2452 'OPID_MRESETZ': u32
+            2434..2459 'OPID_MRESETZ': u32
             2455..2458 '22u': u32
-            2466..2475 'OPID_SWAP': u32
+            2460..2485 'OPID_SWAP': u32
             2481..2484 '24u': u32
-            2492..2502 'OPID_MAT1Q': u32
+            2486..2511 'OPID_MAT1Q': u32
             2507..2510 '25u': u32
-            2518..2528 'OPID_MAT2Q': u32
+            2512..2537 'OPID_MAT2Q': u32
             2533..2536 '26u': u32
-            2544..2551 'OPID_CY': u32
+            2538..2563 'OPID_CY': u32
             2559..2562 '29u': u32
-            2571..2590 'OPID_P...ISE_1Q': u32
+            2565..2598 'OPID_P...ISE_1Q': u32
             2593..2597 '128u': u32
-            2605..2624 'OPID_P...ISE_2Q': u32
+            2599..2632 'OPID_P...ISE_2Q': u32
             2627..2631 '129u': u32
-            2639..2654 'OPID_LOSS_NOISE': u32
+            2633..2662 'OPID_LOSS_NOISE': u32
             2657..2661 '130u': u32
-            2669..2690 'OPID_C..._NOISE': u32
+            2663..2698 'OPID_C..._NOISE': u32
             2693..2697 '131u': u32
-            2916..2933 'OPID_S...UFF_1Q': u32
+            2910..2941 'OPID_S...UFF_1Q': u32
             2936..2940 '256u': u32
-            2948..2965 'OPID_S...UFF_2Q': u32
+            2942..2973 'OPID_S...UFF_2Q': u32
             2968..2972 '257u': u32
-            3066..3080 'PROB_THRESHOLD': f32
+            3060..3095 'PROB_THRESHOLD': f32
             3088..3094 '0.0001': float
-            3191..3219 'MAX_WO...ITIONS': i32
+            3185..3281 'MAX_WO...ITIONS': i32
             3227..3229 '1i': i32
             3227..3280 '1i << ...GROUP)': i32
             3233..3280 'u32(MA...GROUP)': u32
             3237..3252 'MAX_QUBIT_COUNT': i32
             3237..3279 'MAX_QU...KGROUP': i32
             3255..3279 'MAX_QU...KGROUP': i32
-            3573..3589 'LOSS_P...Y_SKIP': u32
+            3567..3608 'LOSS_P...Y_SKIP': u32
             3605..3607 '0u': u32
-            3615..3636 'LOSS_P...PAGATE': u32
+            3609..3650 'LOSS_P...PAGATE': u32
             3647..3649 '1u': u32
-            3657..3676 'LOSS_P...EGRADE': u32
+            3651..3692 'LOSS_P...EGRADE': u32
             3689..3691 '2u': u32
-            3699..3728 'LOSS_P...DAGGER': u32
+            3693..3734 'LOSS_P...DAGGER': u32
             3731..3733 '3u': u32
-            3741..3765 'LOSS_P...ANYWAY': u32
+            3735..3776 'LOSS_P...ANYWAY': u32
             3773..3775 '4u': u32
-            3840..3859 'MAX_CL..._STEPS': u32
+            3834..3873 'MAX_CL..._STEPS': u32
             3867..3872 '4096u': u32
-            3897..3911 'STATUS_RUNNING': u32
+            3891..3931 'STATUS_RUNNING': u32
             3928..3930 '0u': u32
-            3938..3960 'STATUS...ENDING': u32
+            3932..3972 'STATUS...ENDING': u32
             3969..3971 '1u': u32
-            3979..3996 'STATUS...INATED': u32
+            3973..4013 'STATUS...INATED': u32
             4010..4012 '2u': u32
-            4020..4032 'STATUS_ERROR': u32
+            4014..4054 'STATUS_ERROR': u32
             4051..4053 '3u': u32
-            4061..4073 'STATUS_YIELD': u32
+            4055..4095 'STATUS_YIELD': u32
             4092..4094 '4u': u32
-            4415..4437 'PENDIN...COMMIT': u32
+            4409..4449 'PENDIN...COMMIT': u32
             4446..4448 '3u': u32
-            5255..5268 'FLAG_SRC0_IMM': u32
+            5249..5284 'FLAG_SRC0_IMM': u32
             5276..5277 '1': integer
             5276..5283 '1 << 16': integer
             5281..5283 '16': integer
-            5344..5357 'FLAG_SRC1_IMM': u32
+            5338..5373 'FLAG_SRC1_IMM': u32
             5365..5366 '1': integer
             5365..5372 '1 << 17': integer
             5370..5372 '17': integer
-            5433..5445 'FLAG_DST_IMM': u32
+            5427..5462 'FLAG_DST_IMM': u32
             5454..5455 '1': integer
             5454..5461 '1 << 18': integer
             5459..5461 '18': integer
-            5522..5535 'FLAG_AUX0_IMM': u32
+            5516..5551 'FLAG_AUX0_IMM': u32
             5543..5544 '1': integer
             5543..5550 '1 << 19': integer
             5548..5550 '19': integer
-            5611..5624 'FLAG_AUX1_IMM': u32
+            5605..5640 'FLAG_AUX1_IMM': u32
             5632..5633 '1': integer
             5632..5639 '1 << 20': integer
             5637..5639 '20': integer
-            5700..5713 'FLAG_AUX2_IMM': u32
+            5694..5729 'FLAG_AUX2_IMM': u32
             5721..5722 '1': integer
             5721..5728 '1 << 21': integer
             5726..5728 '21': integer
-            5789..5802 'FLAG_AUX3_IMM': u32
+            5783..5818 'FLAG_AUX3_IMM': u32
             5810..5811 '1': integer
             5810..5817 '1 << 22': integer
             5815..5817 '22': integer
-            5960..5966 'OP_NOP': u32
+            5954..5989 'OP_NOP': u32
             5984..5988 '0x00': integer
-            5996..6002 'OP_RET': u32
+            5990..6025 'OP_RET': u32
             6020..6024 '0x02': integer
-            6032..6039 'OP_JUMP': u32
+            6026..6061 'OP_JUMP': u32
             6056..6060 '0x04': integer
-            6068..6077 'OP_BRANCH': u32
+            6062..6097 'OP_BRANCH': u32
             6092..6096 '0x05': integer
-            6104..6113 'OP_SWITCH': u32
+            6098..6133 'OP_SWITCH': u32
             6128..6132 '0x06': integer
-            6140..6147 'OP_CALL': u32
+            6134..6169 'OP_CALL': u32
             6164..6168 '0x07': integer
-            6176..6190 'OP_CALL_RETURN': u32
+            6170..6205 'OP_CALL_RETURN': u32
             6200..6204 '0x08': integer
-            6294..6309 'OP_QUANTUM_GATE': u32
+            6288..6323 'OP_QUANTUM_GATE': u32
             6318..6322 '0x10': integer
-            6330..6340 'OP_MEASURE': u32
+            6324..6359 'OP_MEASURE': u32
             6354..6358 '0x11': integer
-            6366..6374 'OP_RESET': u32
+            6360..6395 'OP_RESET': u32
             6390..6394 '0x12': integer
-            6402..6416 'OP_READ_RESULT': u32
+            6396..6431 'OP_READ_RESULT': u32
             6426..6430 '0x13': integer
-            6438..6454 'OP_REC...OUTPUT': u32
+            6432..6467 'OP_REC...OUTPUT': u32
             6462..6466 '0x14': integer
-            6474..6486 'OP_READ_LOSS': u32
+            6468..6503 'OP_READ_LOSS': u32
             6498..6502 '0x15': integer
-            6592..6598 'OP_ADD': u32
+            6586..6621 'OP_ADD': u32
             6616..6620 '0x20': integer
-            6628..6634 'OP_SUB': u32
+            6622..6657 'OP_SUB': u32
             6652..6656 '0x21': integer
-            6664..6670 'OP_MUL': u32
+            6658..6693 'OP_MUL': u32
             6688..6692 '0x22': integer
-            6700..6707 'OP_UDIV': u32
+            6694..6729 'OP_UDIV': u32
             6724..6728 '0x23': integer
-            6736..6743 'OP_SDIV': u32
+            6730..6765 'OP_SDIV': u32
             6760..6764 '0x24': integer
-            6772..6779 'OP_UREM': u32
+            6766..6801 'OP_UREM': u32
             6796..6800 '0x25': integer
-            6808..6815 'OP_SREM': u32
+            6802..6837 'OP_SREM': u32
             6832..6836 '0x26': integer
-            6925..6931 'OP_AND': u32
+            6919..6954 'OP_AND': u32
             6949..6953 '0x28': integer
-            6961..6966 'OP_OR': u32
+            6955..6990 'OP_OR': u32
             6985..6989 '0x29': integer
-            6997..7003 'OP_XOR': u32
+            6991..7026 'OP_XOR': u32
             7021..7025 '0x2A': integer
-            7033..7039 'OP_SHL': u32
+            7027..7062 'OP_SHL': u32
             7057..7061 '0x2B': integer
-            7069..7076 'OP_LSHR': u32
+            7063..7098 'OP_LSHR': u32
             7093..7097 '0x2C': integer
-            7105..7112 'OP_ASHR': u32
+            7099..7134 'OP_ASHR': u32
             7129..7133 '0x2D': integer
-            7223..7230 'OP_ICMP': u32
+            7217..7252 'OP_ICMP': u32
             7247..7251 '0x30': integer
-            7259..7266 'OP_FCMP': u32
+            7253..7288 'OP_FCMP': u32
             7283..7287 '0x31': integer
-            7377..7384 'OP_FADD': u32
+            7371..7406 'OP_FADD': u32
             7401..7405 '0x38': integer
-            7413..7420 'OP_FSUB': u32
+            7407..7442 'OP_FSUB': u32
             7437..7441 '0x39': integer
-            7449..7456 'OP_FMUL': u32
+            7443..7478 'OP_FMUL': u32
             7473..7477 '0x3A': integer
-            7485..7492 'OP_FDIV': u32
+            7479..7514 'OP_FDIV': u32
             7509..7513 '0x3B': integer
-            7521..7528 'OP_FREM': u32
+            7515..7550 'OP_FREM': u32
             7545..7549 '0x3C': integer
-            7639..7646 'OP_ZEXT': u32
+            7633..7668 'OP_ZEXT': u32
             7663..7667 '0x40': integer
-            7675..7682 'OP_SEXT': u32
+            7669..7704 'OP_SEXT': u32
             7699..7703 '0x41': integer
-            7711..7719 'OP_TRUNC': u32
+            7705..7740 'OP_TRUNC': u32
             7735..7739 '0x42': integer
-            7747..7755 'OP_FPEXT': u32
+            7741..7776 'OP_FPEXT': u32
             7771..7775 '0x43': integer
-            7783..7793 'OP_FPTRUNC': u32
+            7777..7812 'OP_FPTRUNC': u32
             7807..7811 '0x44': integer
-            7819..7830 'OP_INTTOPTR': u32
+            7813..7848 'OP_INTTOPTR': u32
             7843..7847 '0x45': integer
-            7855..7864 'OP_FPTOSI': u32
+            7849..7884 'OP_FPTOSI': u32
             7879..7883 '0x46': integer
-            7891..7900 'OP_SITOFP': u32
+            7885..7920 'OP_SITOFP': u32
             7915..7919 '0x47': integer
-            7927..7936 'OP_FPTOUI': u32
+            7921..7956 'OP_FPTOUI': u32
             7951..7955 '0x48': integer
-            7963..7972 'OP_UITOFP': u32
+            7957..7992 'OP_UITOFP': u32
             7987..7991 '0x49': integer
-            8080..8086 'OP_PHI': u32
+            8074..8109 'OP_PHI': u32
             8104..8108 '0x50': integer
-            8116..8125 'OP_SELECT': u32
+            8110..8145 'OP_SELECT': u32
             8140..8144 '0x51': integer
-            8152..8158 'OP_MOV': u32
+            8146..8181 'OP_MOV': u32
             8176..8180 '0x52': integer
-            8188..8196 'OP_CONST': u32
+            8182..8217 'OP_CONST': u32
             8212..8216 '0x53': integer
-            8306..8315 'OP_ALLOCA': u32
+            8300..8335 'OP_ALLOCA': u32
             8330..8334 '0x60': integer
-            8342..8349 'OP_LOAD': u32
+            8336..8371 'OP_LOAD': u32
             8366..8370 '0x61': integer
-            8378..8386 'OP_STORE': u32
+            8372..8407 'OP_STORE': u32
             8402..8406 '0x62': integer
-            8414..8420 'OP_GEP': u32
+            8408..8443 'OP_GEP': u32
             8438..8442 '0x63': integer
-            8598..8605 'ICMP_EQ': u32
+            8592..8624 'ICMP_EQ': u32
             8622..8623 '0': integer
-            8631..8638 'ICMP_NE': u32
+            8625..8657 'ICMP_NE': u32
             8655..8656 '1': integer
-            8664..8672 'ICMP_SLT': u32
+            8658..8690 'ICMP_SLT': u32
             8688..8689 '2': integer
-            8697..8705 'ICMP_SLE': u32
+            8691..8723 'ICMP_SLE': u32
             8721..8722 '3': integer
-            8730..8738 'ICMP_SGT': u32
+            8724..8756 'ICMP_SGT': u32
             8754..8755 '4': integer
-            8763..8771 'ICMP_SGE': u32
+            8757..8789 'ICMP_SGE': u32
             8787..8788 '5': integer
-            8796..8804 'ICMP_ULT': u32
+            8790..8822 'ICMP_ULT': u32
             8820..8821 '6': integer
-            8829..8837 'ICMP_ULE': u32
+            8823..8855 'ICMP_ULE': u32
             8853..8854 '7': integer
-            8862..8870 'ICMP_UGT': u32
+            8856..8888 'ICMP_UGT': u32
             8886..8887 '8': integer
-            8895..8903 'ICMP_UGE': u32
+            8889..8921 'ICMP_UGE': u32
             8919..8920 '9': integer
-            9076..9086 'FCMP_FALSE': u32
+            9070..9102 'FCMP_FALSE': u32
             9100..9101 '0': integer
-            9109..9117 'FCMP_OEQ': u32
+            9103..9135 'FCMP_OEQ': u32
             9133..9134 '1': integer
-            9142..9150 'FCMP_OGT': u32
+            9136..9168 'FCMP_OGT': u32
             9166..9167 '2': integer
-            9175..9183 'FCMP_OGE': u32
+            9169..9201 'FCMP_OGE': u32
             9199..9200 '3': integer
-            9208..9216 'FCMP_OLT': u32
+            9202..9234 'FCMP_OLT': u32
             9232..9233 '4': integer
-            9241..9249 'FCMP_OLE': u32
+            9235..9267 'FCMP_OLE': u32
             9265..9266 '5': integer
-            9274..9282 'FCMP_ONE': u32
+            9268..9300 'FCMP_ONE': u32
             9298..9299 '6': integer
-            9307..9315 'FCMP_ORD': u32
+            9301..9333 'FCMP_ORD': u32
             9331..9332 '7': integer
-            9340..9348 'FCMP_UNO': u32
+            9334..9366 'FCMP_UNO': u32
             9364..9365 '8': integer
-            9373..9381 'FCMP_UEQ': u32
+            9367..9399 'FCMP_UEQ': u32
             9397..9398 '9': integer
-            9406..9414 'FCMP_UGT': u32
+            9400..9433 'FCMP_UGT': u32
             9430..9432 '10': integer
-            9440..9448 'FCMP_UGE': u32
+            9434..9467 'FCMP_UGE': u32
             9464..9466 '11': integer
-            9474..9482 'FCMP_ULT': u32
+            9468..9501 'FCMP_ULT': u32
             9498..9500 '12': integer
-            9508..9516 'FCMP_ULE': u32
+            9502..9535 'FCMP_ULE': u32
             9532..9534 '13': integer
-            9542..9550 'FCMP_UNE': u32
+            9536..9569 'FCMP_UNE': u32
             9566..9568 '14': integer
-            9576..9585 'FCMP_TRUE': u32
+            9570..9603 'FCMP_TRUE': u32
             9600..9602 '15': integer
-            9692..9703 'VOID_RETURN': u32
+            9686..9729 'VOID_RETURN': u32
             9718..9728 '0xFFFFFFFF': integer
             9863..9878 'MAX_QUBIT_COUNT': expected integer but got [error]
             10006..10034 'MAX_WO...ITIONS': expected integer but got [error]
@@ -3940,15 +3940,31 @@ fn execute(
             17937..17952 'MAX_QUBIT_COUNT': expected integer but got [error]
             17975..17990 'MAX_QUBIT_COUNT': expected integer but got [error]
             18509..18530 'THREAD...KGROUP': expected integer but got [error]
-            18878..18897 'workgr...lation': ref<storage, WorkgroupCollationBuffer, read_write>
-            19049..19054 'shots': ref<storage, array<ShotData>, read_write>
-            19115..19118 'ops': ref<storage, array<Op>, read>
-            19265..19276 'stateVector': ref<storage, array<vec2<f32>>, read_write>
-            19391..19398 'results': ref<storage, array<atomic<u32>>, read_write>
-            19468..19479 'diagnostics': ref<storage, DiagnosticData, read_write>
-            19533..19541 'uniforms': ref<uniform, Uniforms, read>
-            19595..19605 'batch_data': ref<storage, BatchData, read>
-            19634..19652 'qubitP...lities': ref<workgroup, array<QubitProbabilityPerThread>, read_write>
+            18853..18924 'workgr...lation': ref<storage, WorkgroupCollationBuffer, read_write>
+            18838..18839 '0': integer
+            18850..18851 '0': integer
+            19024..19072 'shots': ref<storage, array<ShotData>, read_write>
+            19009..19010 '0': integer
+            19021..19022 '1': integer
+            19096..19130 'ops': ref<storage, array<Op>, read>
+            19081..19082 '0': integer
+            19093..19094 '2': integer
+            19240..19291 'stateVector': ref<storage, array<vec2<f32>>, read_write>
+            19225..19226 '0': integer
+            19237..19238 '3': integer
+            19366..19419 'results': ref<storage, array<atomic<u32>>, read_write>
+            19351..19352 '0': integer
+            19363..19364 '4': integer
+            19443..19496 'diagnostics': ref<storage, DiagnosticData, read_write>
+            19428..19429 '0': integer
+            19440..19441 '5': integer
+            19520..19552 'uniforms': ref<uniform, Uniforms, read>
+            19505..19506 '0': integer
+            19517..19518 '6': integer
+            19576..19617 'batch_data': ref<storage, BatchData, read>
+            19561..19562 '0': integer
+            19573..19574 '7': integer
+            19619..19710 'qubitP...lities': ref<workgroup, array<QubitProbabilityPerThread>, read_write>
             19687..19708 'THREAD...KGROUP': expected integer but got [error]
             19895..19896 'a': vec2<f32>
             19926..19927 'a': vec2<f32>
@@ -8649,6 +8665,7 @@ fn execute(
             101642..101647 'op.q1': ref<storage, u32, read>
             101649..101651 'op': ptr<storage, Op, read>
             101649..101654 'op.q2': ref<storage, u32, read>
+            101728..101749 'THREAD...KGROUP': i32
             101797..101808 'workgroupId': vec3<u32>
             101862..101865 'tid': u32
             101904..101910 'params': ShotParams
@@ -8717,6 +8734,7 @@ fn execute(
             102892..102907 'params.shot_idx': i32
             102923..102924 'm': ref<function, u32, read_write>
             102928..102930 '0u': u32
+            105505..105506 '1': integer
             105562..105565 'gid': vec3<u32>
             105702..105710 'shot_idx': u32
             105713..105716 'gid': vec3<u32>
@@ -10886,12 +10904,14 @@ fn execute(
             154382..154411 'shots[...status': ref<storage, u32, read_write>
             154388..154396 'shot_idx': u32
             154414..154428 'STATUS_RUNNING': u32
+            154705..154706 '1': integer
             154753..154761 'globalId': vec3<u32>
             154784..154795 'IS_ADAPTIVE': bool
             154832..154840 'globalId': vec3<u32>
             154832..154842 'globalId.x': u32
             154887..154895 'globalId': vec3<u32>
             154887..154897 'globalId.x': u32
+            154934..154955 'THREAD...KGROUP': i32
             155000..155011 'workgroupId': vec3<u32>
             155065..155068 'tid': u32
             155085..155093 'shot_idx': i32

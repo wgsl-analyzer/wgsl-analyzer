@@ -44,25 +44,25 @@ fn textureTypes() {
         var _texture_storage_3d: texture_storage_3d<rgba8unorm, read_write>;
 ",
         expect![[r#"
-            4..34 '_textu...led_2d': ref<handle, texture_depth_multisampled_2d, read>
-            71..88 '_textu...ternal': ref<handle, texture_external, read>
-            112..129 '_textu...pth_2d': ref<handle, texture_depth_2d, read>
-            153..176 '_textu..._array': ref<handle, texture_depth_2d_array, read>
-            206..225 '_textu...h_cube': ref<handle, texture_depth_cube, read>
-            251..276 '_textu..._array': ref<handle, texture_depth_cube_array, read>
-            308..316 '_sampler': ref<handle, sampler, read>
-            331..350 '_sampl...arison': ref<handle, sampler_comparison, read>
-            391..402 '_texture_1d': ref<handle, texture_1d<f32>, read>
-            425..436 '_texture_2d': ref<handle, texture_2d<f32>, read>
-            459..476 '_textu..._array': ref<handle, texture_2d_array<f32>, read>
-            505..516 '_texture_3d': ref<handle, texture_3d<f32>, read>
-            539..552 '_texture_cube': ref<handle, texture_cube<f32>, read>
-            577..596 '_textu..._array': ref<handle, texture_cube_array<f32>, read>
-            628..652 '_textu...led_2d': ref<handle, texture_multisampled_2d<f32>, read>
-            689..708 '_textu...age_1d': ref<handle, texture_storage_1d<rgba8unorm,read_write>, read>
-            758..777 '_textu...age_2d': ref<handle, texture_storage_2d<rgba8unorm,read_write>, read>
-            827..852 '_textu..._array': ref<handle, texture_storage_2d_array<rgba8unorm,read_write>, read>
-            908..927 '_textu...age_3d': ref<handle, texture_storage_3d<rgba8unorm,read_write>, read>
+            0..66 '_textu...led_2d': ref<handle, texture_depth_multisampled_2d, read>
+            67..107 '_textu...ternal': ref<handle, texture_external, read>
+            108..148 '_textu...pth_2d': ref<handle, texture_depth_2d, read>
+            149..201 '_textu..._array': ref<handle, texture_depth_2d_array, read>
+            202..246 '_textu...h_cube': ref<handle, texture_depth_cube, read>
+            247..303 '_textu..._array': ref<handle, texture_depth_cube_array, read>
+            304..326 '_sampler': ref<handle, sampler, read>
+            327..371 '_sampl...arison': ref<handle, sampler_comparison, read>
+            387..420 '_texture_1d': ref<handle, texture_1d<f32>, read>
+            421..454 '_texture_2d': ref<handle, texture_2d<f32>, read>
+            455..500 '_textu..._array': ref<handle, texture_2d_array<f32>, read>
+            501..534 '_texture_3d': ref<handle, texture_3d<f32>, read>
+            535..572 '_texture_cube': ref<handle, texture_cube<f32>, read>
+            573..622 '_textu..._array': ref<handle, texture_cube_array<f32>, read>
+            624..683 '_textu...led_2d': ref<handle, texture_multisampled_2d<f32>, read>
+            685..753 '_textu...age_1d': ref<handle, texture_storage_1d<rgba8unorm,read_write>, read>
+            754..822 '_textu...age_2d': ref<handle, texture_storage_2d<rgba8unorm,read_write>, read>
+            823..903 '_textu..._array': ref<handle, texture_storage_2d_array<rgba8unorm,read_write>, read>
+            904..972 '_textu...age_3d': ref<handle, texture_storage_3d<rgba8unorm,read_write>, read>
         "#]],
     );
 }
@@ -81,9 +81,9 @@ fn foo() {
 }
 ",
         expect![[r#"
-            4..5 'x': ref<handle, texture_2d<f32>, read>
-            28..29 'y': ref<handle, texture_external, read>
-            53..54 's': ref<handle, sampler, read>
+            0..23 'x': ref<handle, texture_2d<f32>, read>
+            24..48 'y': ref<handle, texture_external, read>
+            49..64 's': ref<handle, sampler, read>
             85..86 'a': vec4<f32>
             100..150 'textur... 0.0))': vec4<f32>
             129..130 'x': ref<handle, texture_2d<f32>, read>

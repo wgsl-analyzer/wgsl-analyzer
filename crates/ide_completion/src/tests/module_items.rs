@@ -332,57 +332,57 @@ fn complete_variable() {
             builtin constructor mat2x2
             builtin type generator mat2x2
             builtin constructor mat2x2f
-            type alias mat2x2f            alias mat2x2f
+            type alias mat2x2f alias mat2x2f = mat2x2<f32>
             builtin constructor mat2x2h
-            type alias mat2x2h            alias mat2x2h
+            type alias mat2x2h alias mat2x2h = mat2x2<f16>
             builtin constructor mat2x3
             builtin type generator mat2x3
             builtin constructor mat2x3f
-            type alias mat2x3f            alias mat2x3f
+            type alias mat2x3f alias mat2x3f = mat2x3<f32>
             builtin constructor mat2x3h
-            type alias mat2x3h            alias mat2x3h
+            type alias mat2x3h alias mat2x3h = mat2x3<f16>
             builtin constructor mat2x4
             builtin type generator mat2x4
             builtin constructor mat2x4f
-            type alias mat2x4f            alias mat2x4f
+            type alias mat2x4f alias mat2x4f = mat2x4<f32>
             builtin constructor mat2x4h
-            type alias mat2x4h            alias mat2x4h
+            type alias mat2x4h alias mat2x4h = mat2x4<f16>
             builtin constructor mat3x2
             builtin type generator mat3x2
             builtin constructor mat3x2f
-            type alias mat3x2f            alias mat3x2f
+            type alias mat3x2f alias mat3x2f = mat3x2<f32>
             builtin constructor mat3x2h
-            type alias mat3x2h            alias mat3x2h
+            type alias mat3x2h alias mat3x2h = mat3x2<f16>
             builtin constructor mat3x3
             builtin type generator mat3x3
             builtin constructor mat3x3f
-            type alias mat3x3f            alias mat3x3f
+            type alias mat3x3f alias mat3x3f = mat3x3<f32>
             builtin constructor mat3x3h
-            type alias mat3x3h            alias mat3x3h
+            type alias mat3x3h alias mat3x3h = mat3x3<f16>
             builtin constructor mat3x4
             builtin type generator mat3x4
             builtin constructor mat3x4f
-            type alias mat3x4f            alias mat3x4f
+            type alias mat3x4f alias mat3x4f = mat3x4<f32>
             builtin constructor mat3x4h
-            type alias mat3x4h            alias mat3x4h
+            type alias mat3x4h alias mat3x4h = mat3x4<f16>
             builtin constructor mat4x2
             builtin type generator mat4x2
             builtin constructor mat4x2f
-            type alias mat4x2f            alias mat4x2f
+            type alias mat4x2f alias mat4x2f = mat4x2<f32>
             builtin constructor mat4x2h
-            type alias mat4x2h            alias mat4x2h
+            type alias mat4x2h alias mat4x2h = mat4x2<f16>
             builtin constructor mat4x3
             builtin type generator mat4x3
             builtin constructor mat4x3f
-            type alias mat4x3f            alias mat4x3f
+            type alias mat4x3f alias mat4x3f = mat4x3<f32>
             builtin constructor mat4x3h
-            type alias mat4x3h            alias mat4x3h
+            type alias mat4x3h alias mat4x3h = mat4x3<f16>
             builtin constructor mat4x4
             builtin type generator mat4x4
             builtin constructor mat4x4f
-            type alias mat4x4f            alias mat4x4f
+            type alias mat4x4f alias mat4x4f = mat4x4<f32>
             builtin constructor mat4x4h
-            type alias mat4x4h            alias mat4x4h
+            type alias mat4x4h alias mat4x4h = mat4x4<f16>
             builtin function max
             builtin function min
             builtin function mix
@@ -497,8 +497,8 @@ fn complete_variable() {
             builtin function tan
             builtin function tanh
             builtin enumerant task_payload
-            function test                   fn test()
-            variable test                         i32
+            function test                      fn test()
+            variable test                            i32
             builtin function textureBarrier
             builtin function textureDimensions
             builtin function textureGather
@@ -553,33 +553,33 @@ fn complete_variable() {
             builtin constructor vec2
             builtin type generator vec2
             builtin constructor vec2f
-            type alias vec2f                alias vec2f
+            type alias vec2f       alias vec2f = vec2<f32>
             builtin constructor vec2h
-            type alias vec2h                alias vec2h
+            type alias vec2h       alias vec2h = vec2<f16>
             builtin constructor vec2i
-            type alias vec2i                alias vec2i
+            type alias vec2i       alias vec2i = vec2<i32>
             builtin constructor vec2u
-            type alias vec2u                alias vec2u
+            type alias vec2u       alias vec2u = vec2<u32>
             builtin constructor vec3
             builtin type generator vec3
             builtin constructor vec3f
-            type alias vec3f                alias vec3f
+            type alias vec3f       alias vec3f = vec3<f32>
             builtin constructor vec3h
-            type alias vec3h                alias vec3h
+            type alias vec3h       alias vec3h = vec3<f16>
             builtin constructor vec3i
-            type alias vec3i                alias vec3i
+            type alias vec3i       alias vec3i = vec3<i32>
             builtin constructor vec3u
-            type alias vec3u                alias vec3u
+            type alias vec3u       alias vec3u = vec3<u32>
             builtin constructor vec4
             builtin type generator vec4
             builtin constructor vec4f
-            type alias vec4f                alias vec4f
+            type alias vec4f       alias vec4f = vec4<f32>
             builtin constructor vec4h
-            type alias vec4h                alias vec4h
+            type alias vec4h       alias vec4h = vec4<f16>
             builtin constructor vec4i
-            type alias vec4i                alias vec4i
+            type alias vec4i       alias vec4i = vec4<i32>
             builtin constructor vec4u
-            type alias vec4u                alias vec4u
+            type alias vec4u       alias vec4u = vec4<u32>
             builtin enumerant vertex_return
             builtin enumerant workgroup
             builtin function workgroupBarrier
@@ -704,57 +704,57 @@ fn complete_keyword() {
             builtin constructor mat2x2
             builtin type generator mat2x2
             builtin constructor mat2x2f
-            type alias mat2x2f            alias mat2x2f
+            type alias mat2x2f alias mat2x2f = mat2x2<f32>
             builtin constructor mat2x2h
-            type alias mat2x2h            alias mat2x2h
+            type alias mat2x2h alias mat2x2h = mat2x2<f16>
             builtin constructor mat2x3
             builtin type generator mat2x3
             builtin constructor mat2x3f
-            type alias mat2x3f            alias mat2x3f
+            type alias mat2x3f alias mat2x3f = mat2x3<f32>
             builtin constructor mat2x3h
-            type alias mat2x3h            alias mat2x3h
+            type alias mat2x3h alias mat2x3h = mat2x3<f16>
             builtin constructor mat2x4
             builtin type generator mat2x4
             builtin constructor mat2x4f
-            type alias mat2x4f            alias mat2x4f
+            type alias mat2x4f alias mat2x4f = mat2x4<f32>
             builtin constructor mat2x4h
-            type alias mat2x4h            alias mat2x4h
+            type alias mat2x4h alias mat2x4h = mat2x4<f16>
             builtin constructor mat3x2
             builtin type generator mat3x2
             builtin constructor mat3x2f
-            type alias mat3x2f            alias mat3x2f
+            type alias mat3x2f alias mat3x2f = mat3x2<f32>
             builtin constructor mat3x2h
-            type alias mat3x2h            alias mat3x2h
+            type alias mat3x2h alias mat3x2h = mat3x2<f16>
             builtin constructor mat3x3
             builtin type generator mat3x3
             builtin constructor mat3x3f
-            type alias mat3x3f            alias mat3x3f
+            type alias mat3x3f alias mat3x3f = mat3x3<f32>
             builtin constructor mat3x3h
-            type alias mat3x3h            alias mat3x3h
+            type alias mat3x3h alias mat3x3h = mat3x3<f16>
             builtin constructor mat3x4
             builtin type generator mat3x4
             builtin constructor mat3x4f
-            type alias mat3x4f            alias mat3x4f
+            type alias mat3x4f alias mat3x4f = mat3x4<f32>
             builtin constructor mat3x4h
-            type alias mat3x4h            alias mat3x4h
+            type alias mat3x4h alias mat3x4h = mat3x4<f16>
             builtin constructor mat4x2
             builtin type generator mat4x2
             builtin constructor mat4x2f
-            type alias mat4x2f            alias mat4x2f
+            type alias mat4x2f alias mat4x2f = mat4x2<f32>
             builtin constructor mat4x2h
-            type alias mat4x2h            alias mat4x2h
+            type alias mat4x2h alias mat4x2h = mat4x2<f16>
             builtin constructor mat4x3
             builtin type generator mat4x3
             builtin constructor mat4x3f
-            type alias mat4x3f            alias mat4x3f
+            type alias mat4x3f alias mat4x3f = mat4x3<f32>
             builtin constructor mat4x3h
-            type alias mat4x3h            alias mat4x3h
+            type alias mat4x3h alias mat4x3h = mat4x3<f16>
             builtin constructor mat4x4
             builtin type generator mat4x4
             builtin constructor mat4x4f
-            type alias mat4x4f            alias mat4x4f
+            type alias mat4x4f alias mat4x4f = mat4x4<f32>
             builtin constructor mat4x4h
-            type alias mat4x4h            alias mat4x4h
+            type alias mat4x4h alias mat4x4h = mat4x4<f16>
             builtin function max
             builtin function min
             builtin function mix
@@ -869,7 +869,7 @@ fn complete_keyword() {
             builtin function tan
             builtin function tanh
             builtin enumerant task_payload
-            function test                   fn test()
+            function test                      fn test()
             builtin function textureBarrier
             builtin function textureDimensions
             builtin function textureGather
@@ -924,33 +924,33 @@ fn complete_keyword() {
             builtin constructor vec2
             builtin type generator vec2
             builtin constructor vec2f
-            type alias vec2f                alias vec2f
+            type alias vec2f       alias vec2f = vec2<f32>
             builtin constructor vec2h
-            type alias vec2h                alias vec2h
+            type alias vec2h       alias vec2h = vec2<f16>
             builtin constructor vec2i
-            type alias vec2i                alias vec2i
+            type alias vec2i       alias vec2i = vec2<i32>
             builtin constructor vec2u
-            type alias vec2u                alias vec2u
+            type alias vec2u       alias vec2u = vec2<u32>
             builtin constructor vec3
             builtin type generator vec3
             builtin constructor vec3f
-            type alias vec3f                alias vec3f
+            type alias vec3f       alias vec3f = vec3<f32>
             builtin constructor vec3h
-            type alias vec3h                alias vec3h
+            type alias vec3h       alias vec3h = vec3<f16>
             builtin constructor vec3i
-            type alias vec3i                alias vec3i
+            type alias vec3i       alias vec3i = vec3<i32>
             builtin constructor vec3u
-            type alias vec3u                alias vec3u
+            type alias vec3u       alias vec3u = vec3<u32>
             builtin constructor vec4
             builtin type generator vec4
             builtin constructor vec4f
-            type alias vec4f                alias vec4f
+            type alias vec4f       alias vec4f = vec4<f32>
             builtin constructor vec4h
-            type alias vec4h                alias vec4h
+            type alias vec4h       alias vec4h = vec4<f16>
             builtin constructor vec4i
-            type alias vec4i                alias vec4i
+            type alias vec4i       alias vec4i = vec4<i32>
             builtin constructor vec4u
-            type alias vec4u                alias vec4u
+            type alias vec4u       alias vec4u = vec4<u32>
             builtin enumerant vertex_return
             builtin enumerant workgroup
             builtin function workgroupBarrier
@@ -1075,57 +1075,57 @@ fn complete_snippet() {
             builtin constructor mat2x2
             builtin type generator mat2x2
             builtin constructor mat2x2f
-            type alias mat2x2f            alias mat2x2f
+            type alias mat2x2f alias mat2x2f = mat2x2<f32>
             builtin constructor mat2x2h
-            type alias mat2x2h            alias mat2x2h
+            type alias mat2x2h alias mat2x2h = mat2x2<f16>
             builtin constructor mat2x3
             builtin type generator mat2x3
             builtin constructor mat2x3f
-            type alias mat2x3f            alias mat2x3f
+            type alias mat2x3f alias mat2x3f = mat2x3<f32>
             builtin constructor mat2x3h
-            type alias mat2x3h            alias mat2x3h
+            type alias mat2x3h alias mat2x3h = mat2x3<f16>
             builtin constructor mat2x4
             builtin type generator mat2x4
             builtin constructor mat2x4f
-            type alias mat2x4f            alias mat2x4f
+            type alias mat2x4f alias mat2x4f = mat2x4<f32>
             builtin constructor mat2x4h
-            type alias mat2x4h            alias mat2x4h
+            type alias mat2x4h alias mat2x4h = mat2x4<f16>
             builtin constructor mat3x2
             builtin type generator mat3x2
             builtin constructor mat3x2f
-            type alias mat3x2f            alias mat3x2f
+            type alias mat3x2f alias mat3x2f = mat3x2<f32>
             builtin constructor mat3x2h
-            type alias mat3x2h            alias mat3x2h
+            type alias mat3x2h alias mat3x2h = mat3x2<f16>
             builtin constructor mat3x3
             builtin type generator mat3x3
             builtin constructor mat3x3f
-            type alias mat3x3f            alias mat3x3f
+            type alias mat3x3f alias mat3x3f = mat3x3<f32>
             builtin constructor mat3x3h
-            type alias mat3x3h            alias mat3x3h
+            type alias mat3x3h alias mat3x3h = mat3x3<f16>
             builtin constructor mat3x4
             builtin type generator mat3x4
             builtin constructor mat3x4f
-            type alias mat3x4f            alias mat3x4f
+            type alias mat3x4f alias mat3x4f = mat3x4<f32>
             builtin constructor mat3x4h
-            type alias mat3x4h            alias mat3x4h
+            type alias mat3x4h alias mat3x4h = mat3x4<f16>
             builtin constructor mat4x2
             builtin type generator mat4x2
             builtin constructor mat4x2f
-            type alias mat4x2f            alias mat4x2f
+            type alias mat4x2f alias mat4x2f = mat4x2<f32>
             builtin constructor mat4x2h
-            type alias mat4x2h            alias mat4x2h
+            type alias mat4x2h alias mat4x2h = mat4x2<f16>
             builtin constructor mat4x3
             builtin type generator mat4x3
             builtin constructor mat4x3f
-            type alias mat4x3f            alias mat4x3f
+            type alias mat4x3f alias mat4x3f = mat4x3<f32>
             builtin constructor mat4x3h
-            type alias mat4x3h            alias mat4x3h
+            type alias mat4x3h alias mat4x3h = mat4x3<f16>
             builtin constructor mat4x4
             builtin type generator mat4x4
             builtin constructor mat4x4f
-            type alias mat4x4f            alias mat4x4f
+            type alias mat4x4f alias mat4x4f = mat4x4<f32>
             builtin constructor mat4x4h
-            type alias mat4x4h            alias mat4x4h
+            type alias mat4x4h alias mat4x4h = mat4x4<f16>
             builtin function max
             builtin function min
             builtin function mix
@@ -1240,7 +1240,7 @@ fn complete_snippet() {
             builtin function tan
             builtin function tanh
             builtin enumerant task_payload
-            function test                   fn test()
+            function test                      fn test()
             builtin function textureBarrier
             builtin function textureDimensions
             builtin function textureGather
@@ -1295,33 +1295,33 @@ fn complete_snippet() {
             builtin constructor vec2
             builtin type generator vec2
             builtin constructor vec2f
-            type alias vec2f                alias vec2f
+            type alias vec2f       alias vec2f = vec2<f32>
             builtin constructor vec2h
-            type alias vec2h                alias vec2h
+            type alias vec2h       alias vec2h = vec2<f16>
             builtin constructor vec2i
-            type alias vec2i                alias vec2i
+            type alias vec2i       alias vec2i = vec2<i32>
             builtin constructor vec2u
-            type alias vec2u                alias vec2u
+            type alias vec2u       alias vec2u = vec2<u32>
             builtin constructor vec3
             builtin type generator vec3
             builtin constructor vec3f
-            type alias vec3f                alias vec3f
+            type alias vec3f       alias vec3f = vec3<f32>
             builtin constructor vec3h
-            type alias vec3h                alias vec3h
+            type alias vec3h       alias vec3h = vec3<f16>
             builtin constructor vec3i
-            type alias vec3i                alias vec3i
+            type alias vec3i       alias vec3i = vec3<i32>
             builtin constructor vec3u
-            type alias vec3u                alias vec3u
+            type alias vec3u       alias vec3u = vec3<u32>
             builtin constructor vec4
             builtin type generator vec4
             builtin constructor vec4f
-            type alias vec4f                alias vec4f
+            type alias vec4f       alias vec4f = vec4<f32>
             builtin constructor vec4h
-            type alias vec4h                alias vec4h
+            type alias vec4h       alias vec4h = vec4<f16>
             builtin constructor vec4i
-            type alias vec4i                alias vec4i
+            type alias vec4i       alias vec4i = vec4<i32>
             builtin constructor vec4u
-            type alias vec4u                alias vec4u
+            type alias vec4u       alias vec4u = vec4<u32>
             builtin enumerant vertex_return
             builtin enumerant workgroup
             builtin function workgroupBarrier
@@ -1341,7 +1341,7 @@ fn complete_constant() {
             }
             ",
         expect![[r#"
-            constant Foo               const Foo: u32
+            constant Foo                  const Foo: u32
             builtin declaration RAY_FLAG_CULL_BACK_FACING
             builtin declaration RAY_FLAG_CULL_FRONT_FACING
             builtin declaration RAY_FLAG_CULL_NO_OPAQUE
@@ -1447,57 +1447,57 @@ fn complete_constant() {
             builtin constructor mat2x2
             builtin type generator mat2x2
             builtin constructor mat2x2f
-            type alias mat2x2f            alias mat2x2f
+            type alias mat2x2f alias mat2x2f = mat2x2<f32>
             builtin constructor mat2x2h
-            type alias mat2x2h            alias mat2x2h
+            type alias mat2x2h alias mat2x2h = mat2x2<f16>
             builtin constructor mat2x3
             builtin type generator mat2x3
             builtin constructor mat2x3f
-            type alias mat2x3f            alias mat2x3f
+            type alias mat2x3f alias mat2x3f = mat2x3<f32>
             builtin constructor mat2x3h
-            type alias mat2x3h            alias mat2x3h
+            type alias mat2x3h alias mat2x3h = mat2x3<f16>
             builtin constructor mat2x4
             builtin type generator mat2x4
             builtin constructor mat2x4f
-            type alias mat2x4f            alias mat2x4f
+            type alias mat2x4f alias mat2x4f = mat2x4<f32>
             builtin constructor mat2x4h
-            type alias mat2x4h            alias mat2x4h
+            type alias mat2x4h alias mat2x4h = mat2x4<f16>
             builtin constructor mat3x2
             builtin type generator mat3x2
             builtin constructor mat3x2f
-            type alias mat3x2f            alias mat3x2f
+            type alias mat3x2f alias mat3x2f = mat3x2<f32>
             builtin constructor mat3x2h
-            type alias mat3x2h            alias mat3x2h
+            type alias mat3x2h alias mat3x2h = mat3x2<f16>
             builtin constructor mat3x3
             builtin type generator mat3x3
             builtin constructor mat3x3f
-            type alias mat3x3f            alias mat3x3f
+            type alias mat3x3f alias mat3x3f = mat3x3<f32>
             builtin constructor mat3x3h
-            type alias mat3x3h            alias mat3x3h
+            type alias mat3x3h alias mat3x3h = mat3x3<f16>
             builtin constructor mat3x4
             builtin type generator mat3x4
             builtin constructor mat3x4f
-            type alias mat3x4f            alias mat3x4f
+            type alias mat3x4f alias mat3x4f = mat3x4<f32>
             builtin constructor mat3x4h
-            type alias mat3x4h            alias mat3x4h
+            type alias mat3x4h alias mat3x4h = mat3x4<f16>
             builtin constructor mat4x2
             builtin type generator mat4x2
             builtin constructor mat4x2f
-            type alias mat4x2f            alias mat4x2f
+            type alias mat4x2f alias mat4x2f = mat4x2<f32>
             builtin constructor mat4x2h
-            type alias mat4x2h            alias mat4x2h
+            type alias mat4x2h alias mat4x2h = mat4x2<f16>
             builtin constructor mat4x3
             builtin type generator mat4x3
             builtin constructor mat4x3f
-            type alias mat4x3f            alias mat4x3f
+            type alias mat4x3f alias mat4x3f = mat4x3<f32>
             builtin constructor mat4x3h
-            type alias mat4x3h            alias mat4x3h
+            type alias mat4x3h alias mat4x3h = mat4x3<f16>
             builtin constructor mat4x4
             builtin type generator mat4x4
             builtin constructor mat4x4f
-            type alias mat4x4f            alias mat4x4f
+            type alias mat4x4f alias mat4x4f = mat4x4<f32>
             builtin constructor mat4x4h
-            type alias mat4x4h            alias mat4x4h
+            type alias mat4x4h alias mat4x4h = mat4x4<f16>
             builtin function max
             builtin function min
             builtin function mix
@@ -1612,7 +1612,7 @@ fn complete_constant() {
             builtin function tan
             builtin function tanh
             builtin enumerant task_payload
-            function test                   fn test()
+            function test                      fn test()
             builtin function textureBarrier
             builtin function textureDimensions
             builtin function textureGather
@@ -1667,33 +1667,33 @@ fn complete_constant() {
             builtin constructor vec2
             builtin type generator vec2
             builtin constructor vec2f
-            type alias vec2f                alias vec2f
+            type alias vec2f       alias vec2f = vec2<f32>
             builtin constructor vec2h
-            type alias vec2h                alias vec2h
+            type alias vec2h       alias vec2h = vec2<f16>
             builtin constructor vec2i
-            type alias vec2i                alias vec2i
+            type alias vec2i       alias vec2i = vec2<i32>
             builtin constructor vec2u
-            type alias vec2u                alias vec2u
+            type alias vec2u       alias vec2u = vec2<u32>
             builtin constructor vec3
             builtin type generator vec3
             builtin constructor vec3f
-            type alias vec3f                alias vec3f
+            type alias vec3f       alias vec3f = vec3<f32>
             builtin constructor vec3h
-            type alias vec3h                alias vec3h
+            type alias vec3h       alias vec3h = vec3<f16>
             builtin constructor vec3i
-            type alias vec3i                alias vec3i
+            type alias vec3i       alias vec3i = vec3<i32>
             builtin constructor vec3u
-            type alias vec3u                alias vec3u
+            type alias vec3u       alias vec3u = vec3<u32>
             builtin constructor vec4
             builtin type generator vec4
             builtin constructor vec4f
-            type alias vec4f                alias vec4f
+            type alias vec4f       alias vec4f = vec4<f32>
             builtin constructor vec4h
-            type alias vec4h                alias vec4h
+            type alias vec4h       alias vec4h = vec4<f16>
             builtin constructor vec4i
-            type alias vec4i                alias vec4i
+            type alias vec4i       alias vec4i = vec4<i32>
             builtin constructor vec4u
-            type alias vec4u                alias vec4u
+            type alias vec4u       alias vec4u = vec4<u32>
             builtin enumerant vertex_return
             builtin enumerant workgroup
             builtin function workgroupBarrier
@@ -1713,7 +1713,7 @@ fn complete_struct() {
             }
             ",
         expect![[r#"
-            struct Foo                   struct Foo
+            struct Foo                      struct Foo
             builtin declaration RAY_FLAG_CULL_BACK_FACING
             builtin declaration RAY_FLAG_CULL_FRONT_FACING
             builtin declaration RAY_FLAG_CULL_NO_OPAQUE
@@ -1819,57 +1819,57 @@ fn complete_struct() {
             builtin constructor mat2x2
             builtin type generator mat2x2
             builtin constructor mat2x2f
-            type alias mat2x2f            alias mat2x2f
+            type alias mat2x2f alias mat2x2f = mat2x2<f32>
             builtin constructor mat2x2h
-            type alias mat2x2h            alias mat2x2h
+            type alias mat2x2h alias mat2x2h = mat2x2<f16>
             builtin constructor mat2x3
             builtin type generator mat2x3
             builtin constructor mat2x3f
-            type alias mat2x3f            alias mat2x3f
+            type alias mat2x3f alias mat2x3f = mat2x3<f32>
             builtin constructor mat2x3h
-            type alias mat2x3h            alias mat2x3h
+            type alias mat2x3h alias mat2x3h = mat2x3<f16>
             builtin constructor mat2x4
             builtin type generator mat2x4
             builtin constructor mat2x4f
-            type alias mat2x4f            alias mat2x4f
+            type alias mat2x4f alias mat2x4f = mat2x4<f32>
             builtin constructor mat2x4h
-            type alias mat2x4h            alias mat2x4h
+            type alias mat2x4h alias mat2x4h = mat2x4<f16>
             builtin constructor mat3x2
             builtin type generator mat3x2
             builtin constructor mat3x2f
-            type alias mat3x2f            alias mat3x2f
+            type alias mat3x2f alias mat3x2f = mat3x2<f32>
             builtin constructor mat3x2h
-            type alias mat3x2h            alias mat3x2h
+            type alias mat3x2h alias mat3x2h = mat3x2<f16>
             builtin constructor mat3x3
             builtin type generator mat3x3
             builtin constructor mat3x3f
-            type alias mat3x3f            alias mat3x3f
+            type alias mat3x3f alias mat3x3f = mat3x3<f32>
             builtin constructor mat3x3h
-            type alias mat3x3h            alias mat3x3h
+            type alias mat3x3h alias mat3x3h = mat3x3<f16>
             builtin constructor mat3x4
             builtin type generator mat3x4
             builtin constructor mat3x4f
-            type alias mat3x4f            alias mat3x4f
+            type alias mat3x4f alias mat3x4f = mat3x4<f32>
             builtin constructor mat3x4h
-            type alias mat3x4h            alias mat3x4h
+            type alias mat3x4h alias mat3x4h = mat3x4<f16>
             builtin constructor mat4x2
             builtin type generator mat4x2
             builtin constructor mat4x2f
-            type alias mat4x2f            alias mat4x2f
+            type alias mat4x2f alias mat4x2f = mat4x2<f32>
             builtin constructor mat4x2h
-            type alias mat4x2h            alias mat4x2h
+            type alias mat4x2h alias mat4x2h = mat4x2<f16>
             builtin constructor mat4x3
             builtin type generator mat4x3
             builtin constructor mat4x3f
-            type alias mat4x3f            alias mat4x3f
+            type alias mat4x3f alias mat4x3f = mat4x3<f32>
             builtin constructor mat4x3h
-            type alias mat4x3h            alias mat4x3h
+            type alias mat4x3h alias mat4x3h = mat4x3<f16>
             builtin constructor mat4x4
             builtin type generator mat4x4
             builtin constructor mat4x4f
-            type alias mat4x4f            alias mat4x4f
+            type alias mat4x4f alias mat4x4f = mat4x4<f32>
             builtin constructor mat4x4h
-            type alias mat4x4h            alias mat4x4h
+            type alias mat4x4h alias mat4x4h = mat4x4<f16>
             builtin function max
             builtin function min
             builtin function mix
@@ -1984,7 +1984,7 @@ fn complete_struct() {
             builtin function tan
             builtin function tanh
             builtin enumerant task_payload
-            function test                   fn test()
+            function test                      fn test()
             builtin function textureBarrier
             builtin function textureDimensions
             builtin function textureGather
@@ -2039,33 +2039,33 @@ fn complete_struct() {
             builtin constructor vec2
             builtin type generator vec2
             builtin constructor vec2f
-            type alias vec2f                alias vec2f
+            type alias vec2f       alias vec2f = vec2<f32>
             builtin constructor vec2h
-            type alias vec2h                alias vec2h
+            type alias vec2h       alias vec2h = vec2<f16>
             builtin constructor vec2i
-            type alias vec2i                alias vec2i
+            type alias vec2i       alias vec2i = vec2<i32>
             builtin constructor vec2u
-            type alias vec2u                alias vec2u
+            type alias vec2u       alias vec2u = vec2<u32>
             builtin constructor vec3
             builtin type generator vec3
             builtin constructor vec3f
-            type alias vec3f                alias vec3f
+            type alias vec3f       alias vec3f = vec3<f32>
             builtin constructor vec3h
-            type alias vec3h                alias vec3h
+            type alias vec3h       alias vec3h = vec3<f16>
             builtin constructor vec3i
-            type alias vec3i                alias vec3i
+            type alias vec3i       alias vec3i = vec3<i32>
             builtin constructor vec3u
-            type alias vec3u                alias vec3u
+            type alias vec3u       alias vec3u = vec3<u32>
             builtin constructor vec4
             builtin type generator vec4
             builtin constructor vec4f
-            type alias vec4f                alias vec4f
+            type alias vec4f       alias vec4f = vec4<f32>
             builtin constructor vec4h
-            type alias vec4h                alias vec4h
+            type alias vec4h       alias vec4h = vec4<f16>
             builtin constructor vec4i
-            type alias vec4i                alias vec4i
+            type alias vec4i       alias vec4i = vec4<i32>
             builtin constructor vec4u
-            type alias vec4u                alias vec4u
+            type alias vec4u       alias vec4u = vec4<u32>
             builtin enumerant vertex_return
             builtin enumerant workgroup
             builtin function workgroupBarrier
@@ -2087,7 +2087,7 @@ fn complete_type_alias() {
             }
             ",
         expect![[r#"
-            type alias Foo                    alias Foo
+            type alias Foo                 alias Foo = u32
             builtin declaration RAY_FLAG_CULL_BACK_FACING
             builtin declaration RAY_FLAG_CULL_FRONT_FACING
             builtin declaration RAY_FLAG_CULL_NO_OPAQUE
@@ -2193,57 +2193,57 @@ fn complete_type_alias() {
             builtin constructor mat2x2
             builtin type generator mat2x2
             builtin constructor mat2x2f
-            type alias mat2x2f            alias mat2x2f
+            type alias mat2x2f alias mat2x2f = mat2x2<f32>
             builtin constructor mat2x2h
-            type alias mat2x2h            alias mat2x2h
+            type alias mat2x2h alias mat2x2h = mat2x2<f16>
             builtin constructor mat2x3
             builtin type generator mat2x3
             builtin constructor mat2x3f
-            type alias mat2x3f            alias mat2x3f
+            type alias mat2x3f alias mat2x3f = mat2x3<f32>
             builtin constructor mat2x3h
-            type alias mat2x3h            alias mat2x3h
+            type alias mat2x3h alias mat2x3h = mat2x3<f16>
             builtin constructor mat2x4
             builtin type generator mat2x4
             builtin constructor mat2x4f
-            type alias mat2x4f            alias mat2x4f
+            type alias mat2x4f alias mat2x4f = mat2x4<f32>
             builtin constructor mat2x4h
-            type alias mat2x4h            alias mat2x4h
+            type alias mat2x4h alias mat2x4h = mat2x4<f16>
             builtin constructor mat3x2
             builtin type generator mat3x2
             builtin constructor mat3x2f
-            type alias mat3x2f            alias mat3x2f
+            type alias mat3x2f alias mat3x2f = mat3x2<f32>
             builtin constructor mat3x2h
-            type alias mat3x2h            alias mat3x2h
+            type alias mat3x2h alias mat3x2h = mat3x2<f16>
             builtin constructor mat3x3
             builtin type generator mat3x3
             builtin constructor mat3x3f
-            type alias mat3x3f            alias mat3x3f
+            type alias mat3x3f alias mat3x3f = mat3x3<f32>
             builtin constructor mat3x3h
-            type alias mat3x3h            alias mat3x3h
+            type alias mat3x3h alias mat3x3h = mat3x3<f16>
             builtin constructor mat3x4
             builtin type generator mat3x4
             builtin constructor mat3x4f
-            type alias mat3x4f            alias mat3x4f
+            type alias mat3x4f alias mat3x4f = mat3x4<f32>
             builtin constructor mat3x4h
-            type alias mat3x4h            alias mat3x4h
+            type alias mat3x4h alias mat3x4h = mat3x4<f16>
             builtin constructor mat4x2
             builtin type generator mat4x2
             builtin constructor mat4x2f
-            type alias mat4x2f            alias mat4x2f
+            type alias mat4x2f alias mat4x2f = mat4x2<f32>
             builtin constructor mat4x2h
-            type alias mat4x2h            alias mat4x2h
+            type alias mat4x2h alias mat4x2h = mat4x2<f16>
             builtin constructor mat4x3
             builtin type generator mat4x3
             builtin constructor mat4x3f
-            type alias mat4x3f            alias mat4x3f
+            type alias mat4x3f alias mat4x3f = mat4x3<f32>
             builtin constructor mat4x3h
-            type alias mat4x3h            alias mat4x3h
+            type alias mat4x3h alias mat4x3h = mat4x3<f16>
             builtin constructor mat4x4
             builtin type generator mat4x4
             builtin constructor mat4x4f
-            type alias mat4x4f            alias mat4x4f
+            type alias mat4x4f alias mat4x4f = mat4x4<f32>
             builtin constructor mat4x4h
-            type alias mat4x4h            alias mat4x4h
+            type alias mat4x4h alias mat4x4h = mat4x4<f16>
             builtin function max
             builtin function min
             builtin function mix
@@ -2358,7 +2358,7 @@ fn complete_type_alias() {
             builtin function tan
             builtin function tanh
             builtin enumerant task_payload
-            function test                   fn test()
+            function test                      fn test()
             builtin function textureBarrier
             builtin function textureDimensions
             builtin function textureGather
@@ -2413,33 +2413,33 @@ fn complete_type_alias() {
             builtin constructor vec2
             builtin type generator vec2
             builtin constructor vec2f
-            type alias vec2f                alias vec2f
+            type alias vec2f       alias vec2f = vec2<f32>
             builtin constructor vec2h
-            type alias vec2h                alias vec2h
+            type alias vec2h       alias vec2h = vec2<f16>
             builtin constructor vec2i
-            type alias vec2i                alias vec2i
+            type alias vec2i       alias vec2i = vec2<i32>
             builtin constructor vec2u
-            type alias vec2u                alias vec2u
+            type alias vec2u       alias vec2u = vec2<u32>
             builtin constructor vec3
             builtin type generator vec3
             builtin constructor vec3f
-            type alias vec3f                alias vec3f
+            type alias vec3f       alias vec3f = vec3<f32>
             builtin constructor vec3h
-            type alias vec3h                alias vec3h
+            type alias vec3h       alias vec3h = vec3<f16>
             builtin constructor vec3i
-            type alias vec3i                alias vec3i
+            type alias vec3i       alias vec3i = vec3<i32>
             builtin constructor vec3u
-            type alias vec3u                alias vec3u
+            type alias vec3u       alias vec3u = vec3<u32>
             builtin constructor vec4
             builtin type generator vec4
             builtin constructor vec4f
-            type alias vec4f                alias vec4f
+            type alias vec4f       alias vec4f = vec4<f32>
             builtin constructor vec4h
-            type alias vec4h                alias vec4h
+            type alias vec4h       alias vec4h = vec4<f16>
             builtin constructor vec4i
-            type alias vec4i                alias vec4i
+            type alias vec4i       alias vec4i = vec4<i32>
             builtin constructor vec4u
-            type alias vec4u                alias vec4u
+            type alias vec4u       alias vec4u = vec4<u32>
             builtin enumerant vertex_return
             builtin enumerant workgroup
             builtin function workgroupBarrier

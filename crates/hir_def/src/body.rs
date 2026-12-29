@@ -28,12 +28,9 @@ pub struct Binding {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Body {
     pub store: ExpressionStore,
-    pub attributes: Arena<Attribute>,
     pub statements: Arena<Statement>,
     pub bindings: Arena<Binding>,
 
-    // for global declarations
-    pub main_binding: Option<BindingId>,
     // for functions
     pub parameters: Vec<BindingId>,
 

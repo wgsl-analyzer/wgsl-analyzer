@@ -224,15 +224,20 @@ fn patch_path_prefix(path: PathBuf) -> PathBuf {
     }
 }
 
-#[test]
-#[cfg(windows)]
-fn patch_path_prefix_works() {
-    assert_eq!(
-        patch_path_prefix(r"c:\foo\bar".into()),
-        PathBuf::from(r"C:\foo\bar")
-    );
-    assert_eq!(
-        patch_path_prefix(r"\\?\c:\foo\bar".into()),
-        PathBuf::from(r"\\?\C:\foo\bar")
-    );
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[cfg(windows)]
+    fn patch_path_prefix_works() {
+        assert_eq!(
+            patch_path_prefix(r"c:\foo\bar".into()),
+            PathBuf::from(r"C:\foo\bar")
+        );
+        assert_eq!(
+            patch_path_prefix(r"\\?\c:\foo\bar".into()),
+            PathBuf::from(r"\\?\C:\foo\bar")
+        );
+    }
 }
