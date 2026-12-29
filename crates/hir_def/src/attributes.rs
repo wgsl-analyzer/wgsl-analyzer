@@ -49,6 +49,18 @@ impl AttributeList {
     pub fn iter(&self) -> impl Iterator<Item = AttributeId> {
         IdxRange::from(*self)
     }
+
+    #[must_use]
+    pub fn get_by_name<'store>(
+        self,
+        name: &str,
+        store: &'store ExpressionStore,
+    ) -> Option<(AttributeId, &'store Attribute)> {
+        self.iter().find_map(|id| {
+            let attribute = &store[id];
+            (attribute.name.as_str() == name).then_some((id, attribute))
+        })
+    }
 }
 
 impl From<IdxRange<Attribute>> for AttributeList {

@@ -1,7 +1,10 @@
 //! <https://www.w3.org/TR/WGSL/#memory-layouts>
 //! .
 
-use hir_def::signature::LocalFieldId;
+use hir_def::{
+    db::StructId,
+    signature::{LocalFieldId, StructSignature},
+};
 use la_arena::ArenaMap;
 use wgsl_types::syntax::AddressSpace;
 
@@ -131,14 +134,8 @@ impl TypeKind {
             })
             .align_of(address_space, db),
             Self::Struct(r#struct) => {
-                let fields = &StructInference::of(db, *r#struct).fields;
-                let (align, _) =
-                    struct_member_layout(fields, db, AddressSpace::Storage, |_, _, _| {})?;
-                Some(if address_space == AddressSpace::Uniform {
-                    round_up(16, align)
-                } else {
-                    align
-                })
+                let layout = StructLayout::of(db, *r#struct, address_space)?;
+                Some(layout.align)
             },
             Self::Array(array) => {
                 let inner_align = array.inner.align(address_space, db)?;
@@ -180,10 +177,10 @@ impl TypeKind {
         match self {
             Self::Scalar(ScalarType::Bool) => Some(4),
             Self::Scalar(ScalarType::I32 | ScalarType::U32 | ScalarType::F32) => Some(4),
+            Self::Scalar(ScalarType::F16) => Some(2),
             // SHADER_INT64
             Self::Scalar(ScalarType::I64 | ScalarType::U64) => Some(8),
             Self::Scalar(ScalarType::F64) => Some(8),
-            Self::Scalar(ScalarType::F16) => Some(2),
             Self::Atomic(_) => Some(4),
             Self::Vector(VectorType {
                 size: VecSize::Two,
@@ -237,12 +234,11 @@ impl TypeKind {
                 size: matrix_type.rows,
                 component_type: matrix_type.inner,
             })
-            .size_of(address_space, db),
+            .size_of(address_space, db)
+            .map(|size| size * u32::from(matrix_type.columns.as_u8())),
             Self::Struct(r#struct) => {
-                let fields = &StructInference::of(db, *r#struct).fields;
-                let (_, size) =
-                    struct_member_layout(fields, db, AddressSpace::Storage, |_, _, _| {})?;
-                Some(size)
+                let layout = StructLayout::of(db, *r#struct, address_space)?;
+                Some(layout.size)
             },
             Self::Array(array) => match array.size {
                 ArraySize::Constant(size) => {
@@ -266,6 +262,25 @@ impl TypeKind {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StructLayout {
+    pub size: Bytes,
+    pub align: Bytes,
+    pub fields: ArenaMap<LocalFieldId, FieldLayout>,
+}
+#[salsa::tracked]
+impl StructLayout {
+    #[salsa::tracked(returns(as_ref))]
+    pub fn of(
+        db: &dyn HirDatabase,
+        r#struct: StructId,
+        address_space: AddressSpace,
+    ) -> Option<Self> {
+        struct_layout(db, r#struct, address_space)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FieldLayout {
     pub offset: Bytes,
     pub align: Bytes,
@@ -273,34 +288,40 @@ pub struct FieldLayout {
 }
 
 /// Returns the (align, size) of the struct, and calls `on_field` for every field.
-pub fn struct_member_layout<Result, Function>(
-    fields: &ArenaMap<LocalFieldId, Type>,
+fn struct_layout(
     db: &dyn HirDatabase,
+    r#struct: StructId,
     address_space: AddressSpace,
-    mut on_field: Function,
-) -> Option<(Bytes, Bytes)>
-where
-    Function: FnMut(LocalFieldId, Type, FieldLayout) -> Result,
-{
-    let mut struct_align = Bytes::MIN;
+) -> Option<StructLayout> {
+    let mut layout = StructLayout {
+        size: 0,
+        align: 0,
+        fields: ArenaMap::new(),
+    };
+    let signature = StructSignature::of(db, r#struct);
+    let inference = StructInference::of(db, r#struct);
 
-    let mut offset = 0;
-    let mut last_member_size = None;
+    // Invariant: `layout.size` tells us where the field may begin.
+    // It corresponds to `OffsetOfMember(...)`
 
-    for (field_id, &field) in fields.iter() {
+    for (field_id, field) in inference.fields.iter() {
+        let align = field.align(address_space, db)?;
+        let size = field.size(address_space, db)?;
+
         // TODO: handle @align and @size
         // See: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/678
-        let custom_align = None;
-        let custom_size = None;
+        let attributes = signature.fields[field_id].attributes;
+        if let Some((_, _custom_align)) = attributes.get_by_name("align", &signature.store) {
+            // <https://www.w3.org/TR/WGSL/#attribute-align>
+        }
+        if let Some((_, _custom_size)) = attributes.get_by_name("size", &signature.store) {
+            // <https://www.w3.org/TR/WGSL/#size-attr>
+        }
 
-        let align = custom_align.or_else(|| field.align(address_space, db))?;
-        let size = custom_size.or_else(|| field.size(address_space, db))?;
+        let offset = round_up(align, layout.size);
 
-        struct_align = struct_align.max(align);
-
-        on_field(
+        layout.fields.insert(
             field_id,
-            field,
             FieldLayout {
                 offset,
                 align,
@@ -308,19 +329,18 @@ where
             },
         );
 
-        let new_offset = round_up(align, offset + size);
-        last_member_size = Some(size);
-        offset = new_offset;
+        layout.size = offset + size;
+        layout.align = layout.align.max(align);
     }
 
-    let just_past_last_member = offset + last_member_size?;
-    let struct_size = round_up(struct_align, just_past_last_member);
-    let struct_align = if address_space == AddressSpace::Uniform {
-        round_up(16, struct_align)
-    } else {
-        struct_align
-    };
-    Some((struct_align, struct_size))
+    // Corresponds to `roundUp(AlignOf(S), justPastLastMember)`
+    layout.size = round_up(layout.align, layout.size);
+
+    // <https://www.w3.org/TR/WGSL/#address-space-layout-constraints>
+    if address_space == AddressSpace::Uniform {
+        layout.align = round_up(16, layout.align);
+    }
+    Some(layout)
 }
 
 #[cfg(test)]
