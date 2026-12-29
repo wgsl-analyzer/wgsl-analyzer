@@ -44,8 +44,8 @@ fn any_hit_main(@builtin(instance_custom_data) data: u32, @builtin(geometry_inde
 fn closest_hit_main(@builtin(object_ray_origin) origin: vec3<f32>, @builtin(object_ray_direction) dir: vec3<f32>, @builtin(object_to_world) obj_to_world: mat4x3<f32>, @builtin(world_to_object) world_to_obj: mat4x3<f32>) {}
 ",
         expect![[r#"
-            120..127 'hit_num': ref<ray_payload, HitCounters, read_write>
-            169..179 'acc_struct': ref<handle, acceleration_structure, read>
+            103..141 'hit_num': ref<ray_payload, HitCounters, read_write>
+            165..204 'acc_struct': ref<handle, acceleration_structure, read>
             266..268 'id': vec3<u32>
             311..326 'num_invocations': vec3<u32>
             345..352 'hit_num': ref<ray_payload, HitCounters, read_write>
@@ -83,7 +83,7 @@ fn closest_hit_main(@builtin(object_ray_origin) origin: vec3<f32>, @builtin(obje
             593..602 'ray_shift': vec3<f32>
             605..613 '&hit_num': ptr<ray_payload, HitCounters, read_write>
             606..613 'hit_num': ref<ray_payload, HitCounters, read_write>
-            645..661 'incomi...it_num': ref<incoming_ray_payload, HitCounters, read_write>
+            619..675 'incomi...it_num': ref<incoming_ray_payload, HitCounters, read_write>
             754..760 'origin': vec3<f32>
             803..806 'dir': vec3<f32>
             839..844 't_min': f32

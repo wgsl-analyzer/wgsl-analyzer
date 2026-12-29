@@ -34,14 +34,14 @@ fn foo() {
                 }
             }
         },
-        &[("infer_query", 1)],
+        &[("infer_body_query", 1)],
         expect_test::expect![[r#"
             [
                 "ItemScope::of_",
                 "ItemTree::of_",
                 "EditionedFileId::parse_",
                 "AstIdMap::of_",
-                "infer_query",
+                "infer_body_query",
                 "builtin_package",
                 "file_package",
                 "ItemScope::of_",
@@ -51,6 +51,7 @@ fn foo() {
                 "Body::of_",
                 "Body::with_source_map_",
                 "EditionedFileId::extensions_",
+                "FunctionInference::of_",
                 "FunctionSignature::of_",
                 "FunctionSignature::with_source_map_",
                 "ExprScopes::of_",
@@ -80,7 +81,7 @@ fn foo() {
                 }
             }
         },
-        &[("infer_query", 0)],
+        &[("infer_body_query", 0)],
         expect_test::expect![[r#"
             [
                 "EditionedFileId::parse_",
@@ -124,14 +125,14 @@ fn baz() -> i32 {
                 }
             }
         },
-        &[("infer_query", 3)],
+        &[("infer_body_query", 3)],
         expect_test::expect![[r#"
             [
                 "ItemScope::of_",
                 "ItemTree::of_",
                 "EditionedFileId::parse_",
                 "AstIdMap::of_",
-                "infer_query",
+                "infer_body_query",
                 "builtin_package",
                 "file_package",
                 "ItemScope::of_",
@@ -141,18 +142,21 @@ fn baz() -> i32 {
                 "Body::of_",
                 "Body::with_source_map_",
                 "EditionedFileId::extensions_",
+                "FunctionInference::of_",
                 "FunctionSignature::of_",
                 "FunctionSignature::with_source_map_",
                 "ExprScopes::of_",
-                "infer_query",
+                "infer_body_query",
                 "Body::of_",
                 "Body::with_source_map_",
+                "FunctionInference::of_",
                 "FunctionSignature::of_",
                 "FunctionSignature::with_source_map_",
                 "ExprScopes::of_",
-                "infer_query",
+                "infer_body_query",
                 "Body::of_",
                 "Body::with_source_map_",
+                "FunctionInference::of_",
                 "FunctionSignature::of_",
                 "FunctionSignature::with_source_map_",
                 "ExprScopes::of_",
@@ -186,7 +190,7 @@ fn baz() -> i32 {
                 }
             }
         },
-        &[("infer_query", 0)],
+        &[("infer_body_query", 0)],
         expect_test::expect![[r#"
             [
                 "EditionedFileId::parse_",

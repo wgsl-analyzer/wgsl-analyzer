@@ -16,7 +16,7 @@ fn main() {
 }
         ",
         expect![[r#"
-            27..40 't_rgba16unorm': ref<handle, texture_storage_1d<rgba16unorm,write>, read>
+            23..84 't_rgba16unorm': ref<handle, texture_storage_1d<rgba16unorm,write>, read>
             143..156 't_rgba16unorm': ref<handle, texture_storage_1d<rgba16unorm,write>, read>
             160..168 'vec2i(0)': vec2<i32>
             166..167 '0': integer
@@ -89,28 +89,28 @@ fn main() {
 }
         ",
         expect![[r#"
-            27..40 't_rgba16unorm': ref<handle, texture_storage_2d<rgba16unorm,write>, read>
-            112..125 't_rgba16snorm': ref<handle, texture_storage_2d<rgba16snorm,write>, read>
-            198..208 't_rg8unorm': ref<handle, texture_storage_2d<rg8unorm,write>, read>
-            280..290 't_rg8snorm': ref<handle, texture_storage_2d<rg8snorm,write>, read>
-            362..371 't_rg8uint': ref<handle, texture_storage_2d<rg8uint,write>, read>
-            443..452 't_rg8sint': ref<handle, texture_storage_2d<rg8sint,write>, read>
-            525..536 't_rg16unorm': ref<handle, texture_storage_2d<rg16unorm,write>, read>
-            608..619 't_rg16snorm': ref<handle, texture_storage_2d<rg16snorm,write>, read>
-            691..701 't_rg16uint': ref<handle, texture_storage_2d<rg16uint,write>, read>
-            773..783 't_rg16sint': ref<handle, texture_storage_2d<rg16sint,write>, read>
-            855..866 't_rg16float': ref<handle, texture_storage_2d<rg16float,write>, read>
-            939..948 't_r8unorm': ref<handle, texture_storage_2d<r8unorm,write>, read>
-            1020..1029 't_r8snorm': ref<handle, texture_storage_2d<r8snorm,write>, read>
-            1101..1109 't_r8uint': ref<handle, texture_storage_2d<r8uint,write>, read>
-            1181..1189 't_r8sint': ref<handle, texture_storage_2d<r8sint,write>, read>
-            1262..1272 't_r16unorm': ref<handle, texture_storage_2d<r16unorm,write>, read>
-            1344..1354 't_r16snorm': ref<handle, texture_storage_2d<r16snorm,write>, read>
-            1426..1435 't_r16uint': ref<handle, texture_storage_2d<r16uint,write>, read>
-            1507..1516 't_r16sint': ref<handle, texture_storage_2d<r16sint,write>, read>
-            1588..1598 't_r16float': ref<handle, texture_storage_2d<r16float,write>, read>
-            1671..1685 't_rgb10a2unorm': ref<handle, texture_storage_2d<rgb10a2unorm,write>, read>
-            1757..1770 't_rgb10a2uint': ref<handle, texture_storage_2d<rgb10a2uint,write>, read>
+            23..84 't_rgba16unorm': ref<handle, texture_storage_2d<rgba16unorm,write>, read>
+            108..169 't_rgba16snorm': ref<handle, texture_storage_2d<rgba16snorm,write>, read>
+            194..252 't_rg8unorm': ref<handle, texture_storage_2d<rg8unorm,write>, read>
+            276..334 't_rg8snorm': ref<handle, texture_storage_2d<rg8snorm,write>, read>
+            358..415 't_rg8uint': ref<handle, texture_storage_2d<rg8uint,write>, read>
+            439..496 't_rg8sint': ref<handle, texture_storage_2d<rg8sint,write>, read>
+            521..580 't_rg16unorm': ref<handle, texture_storage_2d<rg16unorm,write>, read>
+            604..663 't_rg16snorm': ref<handle, texture_storage_2d<rg16snorm,write>, read>
+            687..745 't_rg16uint': ref<handle, texture_storage_2d<rg16uint,write>, read>
+            769..827 't_rg16sint': ref<handle, texture_storage_2d<rg16sint,write>, read>
+            851..910 't_rg16float': ref<handle, texture_storage_2d<rg16float,write>, read>
+            935..992 't_r8unorm': ref<handle, texture_storage_2d<r8unorm,write>, read>
+            1016..1073 't_r8snorm': ref<handle, texture_storage_2d<r8snorm,write>, read>
+            1097..1153 't_r8uint': ref<handle, texture_storage_2d<r8uint,write>, read>
+            1177..1233 't_r8sint': ref<handle, texture_storage_2d<r8sint,write>, read>
+            1258..1316 't_r16unorm': ref<handle, texture_storage_2d<r16unorm,write>, read>
+            1340..1398 't_r16snorm': ref<handle, texture_storage_2d<r16snorm,write>, read>
+            1422..1479 't_r16uint': ref<handle, texture_storage_2d<r16uint,write>, read>
+            1503..1560 't_r16sint': ref<handle, texture_storage_2d<r16sint,write>, read>
+            1584..1642 't_r16float': ref<handle, texture_storage_2d<r16float,write>, read>
+            1667..1729 't_rgb10a2unorm': ref<handle, texture_storage_2d<rgb10a2unorm,write>, read>
+            1753..1814 't_rgb10a2uint': ref<handle, texture_storage_2d<rgb10a2uint,write>, read>
             1963..1976 't_rgba16unorm': ref<handle, texture_storage_2d<rgba16unorm,write>, read>
             1980..1988 'vec2i(0)': vec2<i32>
             1986..1987 '0': integer
@@ -282,7 +282,7 @@ fn main() {
 }
         ",
         expect![[r#"
-            26..39 't_rgba16unorm': ref<handle, texture_storage_2d_array<rgba16unorm,read_write>, read>
+            22..91 't_rgba16unorm': ref<handle, texture_storage_2d_array<rgba16unorm,read_write>, read>
             141..147 'loaded': vec4<f32>
             150..186 'textur...2i(0))': vec4<f32>
             162..175 't_rgba16unorm': ref<handle, texture_storage_2d_array<rgba16unorm,read_write>, read>
@@ -305,7 +305,7 @@ var x: texture_storage_2d<r64uint, read>;
 fn foo() { let y = textureLoad(x, 0); }
 ",
         expect![[r#"
-            23..24 'x': ref<handle, texture_storage_2d<r64uint,read>, read>
+            19..60 'x': ref<handle, texture_storage_2d<r64uint,read>, read>
             76..77 'y': vec4<u64>
             80..97 'textur...(x, 0)': vec4<u64>
             92..93 'x': ref<handle, texture_storage_2d<r64uint,read>, read>

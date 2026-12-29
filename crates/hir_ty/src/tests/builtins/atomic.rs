@@ -14,7 +14,7 @@ fn foo() {
 }
 ",
         expect![[r#"
-            25..31 'buffer': ref<storage, atomic<u32>, read_write>
+            0..45 'buffer': ref<storage, atomic<u32>, read_write>
             65..71 'result': __atomic_compare_exchange_result
             74..114 'atomic... 1, 2)': __atomic_compare_exchange_result
             100..107 '&buffer': ptr<storage, atomic<u32>, read_write>

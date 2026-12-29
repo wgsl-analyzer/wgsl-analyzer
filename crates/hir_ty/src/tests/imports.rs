@@ -18,13 +18,13 @@ fn import_statement_simple() {
         const barValue = 3;
         ",
         expect![[r#"
-            32..38 'output': integer
+            26..45 'output': integer
             41..44 'bar': integer
             ---
-            44..47 'bar': integer
+            38..59 'bar': integer
             50..58 'barValue': integer
             ---
-            6..14 'barValue': integer
+            0..19 'barValue': integer
             17..18 '3': integer
         "#]],
     );
@@ -44,12 +44,12 @@ fn inline_import_simple() {
         const bar = 4;
         ",
         expect![[r#"
-            6..9 'bar': bool
+            0..17 'bar': bool
             12..16 'true': bool
             38..39 'a': i32
             42..59 'packag...o::bar': integer
             ---
-            6..9 'bar': integer
+            0..14 'bar': integer
             12..13 '4': integer
         "#]],
     );
@@ -74,10 +74,10 @@ fn import_super() {
         }
         ",
         expect![[r#"
-            6..9 'foo': integer
+            0..14 'foo': integer
             12..13 '4': integer
             ---
-            6..9 'bar': integer
+            0..14 'bar': integer
             12..13 '4': integer
             ---
             54..55 'a': i32
@@ -103,10 +103,10 @@ fn import_statement_cycle_allowed() {
         const bar = 3;
         ",
         expect![[r#"
-            32..38 'output': integer
+            26..45 'output': integer
             41..44 'bar': integer
             ---
-            30..33 'bar': integer
+            24..38 'bar': integer
             36..37 '3': integer
         "#]],
     );
@@ -125,9 +125,13 @@ fn import_statement_cycle_error() {
         const bar = output;
         ",
         expect![[r#"
+            26..45 'output': [error]
             26..45: cyclic definition for type `output`
+            41..44 'bar': [error]
             ---
+            24..43 'bar': [error]
             24..43: cyclic definition for type `bar`
+            36..42 'output': [error]
         "#]],
     );
 }
@@ -174,12 +178,12 @@ fn cannot_import_imported_item() {
         const A = 3;
         ",
         expect![[r#"
-            6..7 'b': [error]
+            0..26 'b': [error]
             10..25 'package::foo::A': [error]
             10..25 'package::foo::A': `A` is private
             ---
             ---
-            6..7 'A': integer
+            0..12 'A': integer
             10..11 '3': integer
         "#]],
     );
@@ -210,10 +214,10 @@ fn import_statement_multiple_items() {
             109..123 'foo::bar + bar': integer
             120..123 'bar': integer
             ---
-            6..9 'bar': integer
+            0..14 'bar': integer
             12..13 '3': integer
             ---
-            6..9 'bar': bool
+            0..17 'bar': bool
             12..16 'true': bool
         "#]],
     );
@@ -233,12 +237,12 @@ fn import_statement_self_shadowing() {
         const bar = 3;
         ",
         expect![[r#"
-            32..39 'shadows': integer
+            26..44 'shadows': integer
             42..43 '3': integer
-            51..54 'foo': integer
+            45..65 'foo': integer
             57..64 'shadows': integer
             ---
-            6..9 'bar': integer
+            0..14 'bar': integer
             12..13 '3': integer
         "#]],
     );
@@ -257,14 +261,14 @@ fn import_statement_package_and_local_same_name() {
         const a: u32 = 6;
         ",
         expect![[r#"
-            27..30 'foo': integer
+            21..35 'foo': integer
             33..34 '3': integer
-            42..45 'bar': u32
+            36..61 'bar': u32
             48..51 'foo': integer
             48..60 'foo + foo::a': u32
             54..60 'foo::a': u32
             ---
-            6..7 'a': u32
+            0..17 'a': u32
             15..16 '6': integer
         "#]],
     );
@@ -293,7 +297,7 @@ fn import_statement_local_shadows() {
             86..89 'foo': bool
             92..95 'bar': bool
             ---
-            6..9 'bar': integer
+            0..14 'bar': integer
             12..13 '3': integer
         "#]],
     );
@@ -321,7 +325,7 @@ fn import_statement_local_uses_and_shadows() {
             71..78 'bar + 3': i32
             77..78 '3': integer
             ---
-            6..9 'bar': integer
+            0..14 'bar': integer
             12..13 '3': integer
         "#]],
     );
@@ -342,13 +346,13 @@ fn import_statement_shadows_submodule() {
         const shadowed = 3;
         ",
         expect![[r#"
-            32..38 'output': integer
+            26..45 'output': integer
             41..44 'bar': integer
             ---
-            6..9 'bar': integer
+            0..14 'bar': integer
             12..13 '3': integer
             ---
-            6..14 'shadowed': integer
+            0..19 'shadowed': integer
             17..18 '3': integer
         "#]],
     );
@@ -367,11 +371,12 @@ fn import_statement_shadows_predeclared() {
         alias vec3f = u32;
         ",
         expect![[r#"
-            50..56 'output': u32
+            44..72 'output': u32
             66..71 'vec2f': integer
             ---
-            6..9 'bar': integer
+            0..14 'bar': integer
             12..13 '3': integer
+            15..33 'vec3f': u32
         "#]],
     );
 }
@@ -405,7 +410,7 @@ fn import_nonexistent_module() {
         ",
         expect![[r#"
             20..37 'not_a_...e::foo': package `not_a_module` not found
-            47..48 'a': Bar
+            41..58 'a': Bar
             51..57 'Bar(2)': Bar
             55..56 '2': integer
         "#]],
@@ -423,9 +428,9 @@ fn invalid_import_starting_with_item() {
         const fails = bar::nya;
         ",
         expect![[r#"
-            6..9 'bar': integer
+            0..14 'bar': integer
             12..13 '5': integer
-            81..86 'fails': [error]
+            75..98 'fails': [error]
             89..97 'bar::nya': [error]
             89..97 'bar::nya': package `bar` not found
         "#]],
@@ -443,12 +448,12 @@ fn mod_path_super_display() {
         const fails = super::super::Foo::nya;
         ",
         expect![[r#"
-            6..9 'Foo': f32
+            0..21 'Foo': f32
             12..20 'f32(1.0)': f32
             16..19 '1.0': float
             ---
             ---
-            6..11 'fails': [error]
+            0..37 'fails': [error]
             14..36 'super:...o::nya': [error]
             14..36 'super:...o::nya': could not find file for package::Foo
         "#]],
@@ -466,10 +471,10 @@ fn import_with_basic_dependency() {
         const a = bar::myValue;
         ",
         expect![[r#"
-            6..13 'myValue': integer
+            0..18 'myValue': integer
             16..17 '3': integer
             ---
-            6..7 'a': integer
+            0..23 'a': integer
             10..22 'bar::myValue': integer
         "#]],
     );
@@ -490,13 +495,13 @@ fn import_with_nested_dependency() {
         const myValue = 3;
         ",
         expect![[r#"
-            21..22 'a': integer
+            15..41 'a': integer
             25..40 'nested::myValue': integer
             ---
-            6..7 'a': integer
+            0..26 'a': integer
             10..25 'nested::myValue': integer
             ---
-            6..13 'myValue': integer
+            0..18 'myValue': integer
             16..17 '3': integer
         "#]],
     );

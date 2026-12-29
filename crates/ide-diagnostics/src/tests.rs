@@ -244,8 +244,8 @@ fn global_var_function_address_space_error() {
     check_diagnostics(
         "var<function> not_allowed_at_module_level: u32;",
         expect![[r#"
-            0..3 wgsl-analyzer Error 12: address space is only valid in function-scope
             4..12 wgsl-analyzer Error 21: unexpected template argument
+            0..3 wgsl-analyzer Error 12: address space is only valid in function-scope
         "#]],
     );
 }
@@ -315,9 +315,9 @@ var<storage
         expect![[r#"
             92..93 wgsl-analyzer Error 16: invalid syntax, expected one of: '@', '{', '}', ',', '=', <identifier>, ')', 'private', ';', <template start>
             101..101 wgsl-analyzer Error 16: invalid syntax, expected one of: ':', '=', ';'
-            22..25 wgsl-analyzer Error 12: address space is only valid for handle or texture types
             26..33 wgsl-analyzer Error 21: unexpected template argument
             35..39 wgsl-analyzer Error 21: unexpected template argument
+            22..25 wgsl-analyzer Error 12: address space is only valid for handle or texture types
         "#]],
     );
 }
@@ -547,8 +547,8 @@ fn task_payload_incompatible() {
 var<task_payload> foo: f16;
 ",
         expect![[r#"
-            0..3 wgsl-analyzer Error 12: type is not compatible with `task_payload` address space
             23..26 wgsl-analyzer Error 38: missing enable extension: f16
+            0..3 wgsl-analyzer Error 12: type is not compatible with `task_payload` address space
         "#]],
     );
 }
