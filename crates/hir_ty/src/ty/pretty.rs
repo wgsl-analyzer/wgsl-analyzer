@@ -47,6 +47,25 @@ pub fn pretty_type_expectation_with_verbosity(
         TypeExpectation::Exact(r#type) => {
             write_type(db, r#type, &mut str, verbosity).unwrap();
         },
+        TypeExpectation::Constructible => {
+            write!(&mut str, "a constructible type").unwrap();
+        },
+        TypeExpectation::Storable => {
+            write!(&mut str, "a storable type").unwrap();
+        },
+        TypeExpectation::HostShareable => {
+            write!(&mut str, "a host-shareable type").unwrap();
+        },
+        TypeExpectation::HandleType => {
+            write!(&mut str, "a handle type (texture, sampler, ...)").unwrap();
+        },
+        TypeExpectation::UniformBufferLayout => {
+            write!(
+                &mut str,
+                "a type with 16 byte alignments or `requires uniform_buffer_standard_layout;`"
+            )
+            .unwrap();
+        },
         TypeExpectation::IntegerScalar => {
             write!(&mut str, "i32 or u32").unwrap();
             // ideally this would list all types, such as i64 if the wgpu_int64 extension is enabled

@@ -18,7 +18,7 @@ use expect_test::Expect;
 use hir_def::{
     HasSource as _,
     body::{Body, BodySourceMap},
-    db::{DefinitionWithBodyId, ModuleDefinitionId},
+    db::{DefinitionWithBodyId, GlobalVariableId, ModuleDefinitionId},
     expression::ExpressionId,
     expression_store::{ExpressionSourceMap, SyntheticSyntax},
     item_scope::ItemScope,
@@ -317,6 +317,34 @@ impl<'db> InferPrinter<'db> {
                 );
                 self.print_type_mismatch(source_map, buffer, *expression, *expected, *actual);
             },
+            InferenceDiagnostic::TypeSpecifierMismatch {
+                expression,
+                expected,
+                actual,
+            } => {
+                debug_assert!(
+                    !actual.is_err(self.db),
+                    "don't give a diagnostic for downstream issues"
+                );
+                self.print_type_specifier_mismatch(
+                    source_map,
+                    buffer,
+                    *expression,
+                    *expected,
+                    *actual,
+                );
+            },
+            InferenceDiagnostic::GlobalVariableTypeMismatch {
+                variable,
+                expected,
+                actual,
+            } => {
+                debug_assert!(
+                    !actual.is_err(self.db),
+                    "don't give a diagnostic for downstream issues"
+                );
+                self.print_global_variable_type_mismatch(buffer, *variable, *expected, *actual);
+            },
             InferenceDiagnostic::TemplateMismatch {
                 expression,
                 expected,
@@ -390,13 +418,6 @@ impl<'db> InferPrinter<'db> {
                 );
                 self.print_no_such_field(source_map, buffer, *expression, name, *r#type);
             },
-            InferenceDiagnostic::StoreTypeMustBeStorable { actual, expression } => {
-                debug_assert!(
-                    !actual.is_err(self.db),
-                    "don't give a diagnostic for downstream issues"
-                );
-                self.print_store_type_must_be_storable(source_map, buffer, *actual, *expression);
-            },
             InferenceDiagnostic::ArrayAccessInvalidType { expression, r#type } => {
                 debug_assert!(
                     !r#type.is_err(self.db),
@@ -406,13 +427,6 @@ impl<'db> InferPrinter<'db> {
             },
             InferenceDiagnostic::UnexpectedReturnValue { actual, expression } => {
                 self.print_unexpected_return_value(source_map, buffer, *actual, *expression);
-            },
-            InferenceDiagnostic::NotConstructible { expression, r#type } => {
-                debug_assert!(
-                    !r#type.is_err(self.db),
-                    "don't give a diagnostic for downstream issues"
-                );
-                self.print_not_constructible(source_map, buffer, *expression, *r#type);
             },
             InferenceDiagnostic::FunctionCallArgCountMismatch {
                 expression,
@@ -533,6 +547,46 @@ impl<'db> InferPrinter<'db> {
         let Some((range, text)) = self.get_expression_range_text(source_map, expression) else {
             return;
         };
+        writeln!(
+            buffer,
+            "{range:?} '{}': expected {} but got {}",
+            ellipsize(text, 15),
+            pretty_type_expectation_with_verbosity(self.db, expected, self.verbosity),
+            pretty_type_with_verbosity(self.db, actual, self.verbosity)
+        )
+        .unwrap();
+    }
+
+    fn print_type_specifier_mismatch(
+        &self,
+        source_map: &ExpressionSourceMap,
+        buffer: &mut String,
+        expression: TypeSpecifierId,
+        expected: TypeExpectation,
+        actual: Type,
+    ) {
+        let Some((range, text)) = self.get_type_range_text(source_map, expression) else {
+            return;
+        };
+        writeln!(
+            buffer,
+            "{range:?} '{}': expected {} but got {}",
+            ellipsize(text, 15),
+            pretty_type_expectation_with_verbosity(self.db, expected, self.verbosity),
+            pretty_type_with_verbosity(self.db, actual, self.verbosity)
+        )
+        .unwrap();
+    }
+
+    fn print_global_variable_type_mismatch(
+        &self,
+        buffer: &mut String,
+        id: GlobalVariableId,
+        expected: TypeExpectation,
+        actual: Type,
+    ) {
+        let (name, range) = get_name_and_range(self.db, ModuleDefinitionId::GlobalVariable(id));
+        let text = name.as_str().to_owned();
         writeln!(
             buffer,
             "{range:?} '{}': expected {} but got {}",
@@ -739,25 +793,6 @@ impl<'db> InferPrinter<'db> {
         .unwrap();
     }
 
-    fn print_store_type_must_be_storable(
-        &self,
-        source_map: &ExpressionSourceMap,
-        buffer: &mut String,
-        actual: Type,
-        expression: ExpressionId,
-    ) {
-        let Some((range, text)) = self.get_expression_range_text(source_map, expression) else {
-            return;
-        };
-        writeln!(
-            buffer,
-            "{range:?} '{}': expected storable type but got `{}`",
-            ellipsize(text, 15),
-            pretty_type_with_verbosity(self.db, actual, self.verbosity),
-        )
-        .unwrap();
-    }
-
     fn print_array_access_invalid(
         &self,
         source_map: &ExpressionSourceMap,
@@ -792,25 +827,6 @@ impl<'db> InferPrinter<'db> {
             "{range:?} '{}': unexpected return value of type `{}` in function with no return type",
             ellipsize(text, 15),
             pretty_type_with_verbosity(self.db, actual, self.verbosity),
-        )
-        .unwrap();
-    }
-
-    fn print_not_constructible(
-        &self,
-        source_map: &ExpressionSourceMap,
-        buffer: &mut String,
-        expression: IdentExpressionId,
-        r#type: Type,
-    ) {
-        let Some((range, text)) = self.get_ident_range_text(source_map, expression) else {
-            return;
-        };
-        writeln!(
-            buffer,
-            "{range:?} '{}': type `{}` is not constructible",
-            ellipsize(text, 15),
-            pretty_type_with_verbosity(self.db, r#type, self.verbosity),
         )
         .unwrap();
     }

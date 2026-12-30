@@ -715,9 +715,7 @@ impl ExpressionInferenceContext<'_> {
             Some((template_parameter, expression)) => {
                 result.push_diagnostic(InferenceDiagnostic::TemplateMismatch {
                     expression,
-                    // TODO: Suboptimal type expectation. It should say "a storable type"
-                    // See: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1721
-                    expected: TypeOrValueExpectation::Type(TypeExpectation::Any),
+                    expected: TypeOrValueExpectation::Type(TypeExpectation::Storable),
                     actual: pretty_type_or_value(self.db, &template_parameter),
                 });
                 self.error_type()

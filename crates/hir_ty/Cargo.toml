@@ -19,7 +19,6 @@ la-arena.workspace = true
 rustc-hash.workspace = true
 salsa.workspace = true
 salsa-macros.workspace = true
-smallvec.workspace = true
 syntax.workspace = true
 tracing.workspace = true
 triomphe.workspace = true

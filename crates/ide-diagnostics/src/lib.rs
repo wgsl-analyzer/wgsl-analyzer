@@ -19,7 +19,7 @@ use hir_ty::ty::{self, pretty::pretty_type};
 use ide_db::RootDatabase;
 use itertools::Itertools as _;
 use paths::Utf8PathBuf;
-use rowan::{NodeOrToken, TextSize};
+use rowan::TextSize;
 use syntax::{AstNode as _, Edition};
 use vfs::FileId;
 
@@ -239,6 +239,36 @@ pub fn semantic_diagnostics(
                         frange.range,
                     )
                 },
+                AnyDiagnostic::TypeSpecifierMismatch {
+                    expression,
+                    expected,
+                    actual,
+                } => {
+                    let source = expression.value.to_node(&root);
+                    let expected_pretty = ty::pretty::pretty_type_expectation(db, expected);
+                    let actual_pretty = ty::pretty::pretty_type(db, actual);
+                    let frange = original_file_range(db, expression.file_id, source.syntax());
+                    Diagnostic::new(
+                        DiagnosticCode("2"),
+                        format!("expected {expected_pretty}, found {actual_pretty}"),
+                        frange.range,
+                    )
+                },
+                AnyDiagnostic::GlobalVariableTypeMismatch {
+                    id,
+                    expected,
+                    actual,
+                } => {
+                    let source = id.value.to_node(&root);
+                    let expected_pretty = ty::pretty::pretty_type_expectation(db, expected);
+                    let actual_pretty = ty::pretty::pretty_type(db, actual);
+                    let frange = original_file_range(db, id.file_id, source.syntax());
+                    Diagnostic::new(
+                        DiagnosticCode("2"),
+                        format!("expected {expected_pretty}, found {actual_pretty}"),
+                        frange.range,
+                    )
+                },
                 AnyDiagnostic::NoSuchField {
                     expression,
                     name,
@@ -274,17 +304,6 @@ pub fn semantic_diagnostics(
                         frange.range,
                     )
                 },
-                AnyDiagnostic::NotConstructible { expression, r#type } => {
-                    debug_assert!(!r#type.is_err(db));
-                    let source = expression.value.to_node(&root);
-                    let r#type = ty::pretty::pretty_type(db, r#type);
-                    let frange = original_file_range(db, expression.file_id, source.syntax());
-                    Diagnostic::new(
-                        DiagnosticCode("6"),
-                        format!("type `{type}` is not constructible"),
-                        frange.range,
-                    )
-                },
                 AnyDiagnostic::FunctionCallArgCountMismatch {
                     expression,
                     n_expected,
@@ -297,29 +316,6 @@ pub fn semantic_diagnostics(
                         format!("expected {n_expected} parameters, found {n_actual}"),
                         frange.range,
                     )
-                },
-                AnyDiagnostic::MissingAddressSpace { variable } => {
-                    let variable_declaration = variable.value.to_node(&root);
-                    let source = variable_declaration.var_token().map_or_else(
-                        || NodeOrToken::Node(variable_declaration.syntax()),
-                        NodeOrToken::Token,
-                    );
-
-                    let frange = original_file_range(db, variable.file_id, &source);
-                    Diagnostic::new(
-                        DiagnosticCode("11"),
-                        "missing address space on global variable".to_owned(),
-                        frange.range,
-                    )
-                },
-                AnyDiagnostic::InvalidAddressSpace { variable, error } => {
-                    let variable_declaration = variable.value.to_node(&root);
-                    let source = variable_declaration.var_token().map_or_else(
-                        || NodeOrToken::Node(variable_declaration.syntax()),
-                        NodeOrToken::Token,
-                    );
-                    let frange = original_file_range(db, variable.file_id, &source);
-                    Diagnostic::new(DiagnosticCode("12"), format!("{error}"), frange.range)
                 },
                 AnyDiagnostic::NagaValidationError {
                     message,
@@ -549,17 +545,6 @@ pub fn semantic_diagnostics(
                     Diagnostic::new(
                         DiagnosticCode("31"),
                         format!("Duplicate identifier `{}`", previous.as_str()),
-                        frange.range,
-                    )
-                },
-                AnyDiagnostic::StoreTypeMustBeStorable { expression, actual } => {
-                    debug_assert!(!actual.is_err(db));
-                    let source = expression.value.to_node(&root);
-                    let r#type = ty::pretty::pretty_type(db, actual);
-                    let frange = original_file_range(db, expression.file_id, source.syntax());
-                    Diagnostic::new(
-                        DiagnosticCode("32"),
-                        format!("store type must be storable, found {type}"),
                         frange.range,
                     )
                 },

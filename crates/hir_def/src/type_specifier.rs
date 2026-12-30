@@ -23,3 +23,9 @@ pub enum IdentOrTypeId {
     Ident(IdentExpressionId),
     Type(TypeSpecifierId),
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExpressionOrTypeId {
+    Expression(ExpressionId),
+    Type(TypeSpecifierId),
+}

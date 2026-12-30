@@ -1,10 +1,11 @@
 use std::range::RangeInclusive;
 
 use hir_def::{
+    db::GlobalVariableId,
     expression::ExpressionId,
     item_tree::Name,
     resolver::ResolutionDiagnostic,
-    type_specifier::{IdentExpressionId, IdentOrTypeId},
+    type_specifier::{IdentExpressionId, IdentOrTypeId, TypeSpecifierId},
 };
 use syntax::EnableExtension;
 
@@ -25,6 +26,16 @@ pub enum InferenceDiagnostic {
     },
     TypeMismatch {
         expression: ExpressionId,
+        expected: TypeExpectation,
+        actual: Type,
+    },
+    TypeSpecifierMismatch {
+        expression: TypeSpecifierId,
+        expected: TypeExpectation,
+        actual: Type,
+    },
+    GlobalVariableTypeMismatch {
+        variable: GlobalVariableId,
         expected: TypeExpectation,
         actual: Type,
     },
@@ -51,10 +62,6 @@ pub enum InferenceDiagnostic {
         expression: ExpressionId,
         r#type: Type,
     },
-    NotConstructible {
-        expression: IdentExpressionId,
-        r#type: Type,
-    },
     NoConstructor {
         expression: IdentExpressionId,
         r#type: Type,
@@ -79,10 +86,6 @@ pub enum InferenceDiagnostic {
     CyclicType {
         name: Name,
         range: base_db::TextRange,
-    },
-    StoreTypeMustBeStorable {
-        expression: ExpressionId,
-        actual: Type,
     },
     WgslError {
         expression: ExpressionId,

@@ -1,8 +1,6 @@
-pub mod global_variable;
-
 use std::range::RangeInclusive;
 
-use base_db::{EditionedFileId, FileRange, TextRange};
+use base_db::{EditionedFileId, FileRange, Lookup as _, TextRange};
 use either::Either;
 use hir_def::{
     HasSource as _, InFile,
@@ -13,11 +11,9 @@ use hir_def::{
 };
 use hir_ty::{
     db::HirDatabase, diagnostics::InferenceDiagnostic, infer::TypeExpectation, lower::LoweredKind,
-    ty::Type, validate::AddressSpaceError,
+    ty::Type,
 };
 use syntax::{EnableExtension, ast, pointer::AstPointer};
-
-use self::global_variable::GlobalVariableDiagnostic;
 
 pub enum AnyDiagnostic {
     ParseError {
@@ -68,6 +64,16 @@ pub enum AnyDiagnostic {
         expected: TypeExpectation,
         actual: Type,
     },
+    TypeSpecifierMismatch {
+        expression: InFile<AstPointer<ast::TypeSpecifier>>,
+        expected: TypeExpectation,
+        actual: Type,
+    },
+    GlobalVariableTypeMismatch {
+        id: InFile<AstPointer<ast::VariableDeclaration>>,
+        expected: TypeExpectation,
+        actual: Type,
+    },
     NoSuchField {
         expression: InFile<AstPointer<ast::Expression>>,
         name: Name,
@@ -75,10 +81,6 @@ pub enum AnyDiagnostic {
     },
     ArrayAccessInvalidType {
         expression: InFile<AstPointer<ast::Expression>>,
-        r#type: Type,
-    },
-    NotConstructible {
-        expression: InFile<AstPointer<ast::IdentExpression>>,
         r#type: Type,
     },
     FunctionCallArgCountMismatch {
@@ -91,17 +93,6 @@ pub enum AnyDiagnostic {
     },
     FunctionHasNoReturnValue {
         expression: InFile<AstPointer<ast::Expression>>,
-    },
-    StoreTypeMustBeStorable {
-        expression: InFile<AstPointer<ast::Expression>>,
-        actual: Type,
-    },
-    MissingAddressSpace {
-        variable: InFile<AstPointer<ast::VariableDeclaration>>,
-    },
-    InvalidAddressSpace {
-        variable: InFile<AstPointer<ast::VariableDeclaration>>,
-        error: AddressSpaceError,
     },
     PrecedenceParensRequired {
         expression: InFile<AstPointer<ast::Expression>>,
@@ -217,7 +208,6 @@ impl AnyDiagnostic {
             | Self::ArrayAccessInvalidType { expression, r#type: _  }
             | Self::FunctionCallMissing { expression }
             | Self::FunctionHasNoReturnValue { expression }
-            | Self::StoreTypeMustBeStorable { expression, actual: _  }
             | Self::PrecedenceParensRequired { expression, operation_a: _, operation_b: _ }
             | Self::UnexpectedTemplateArgument { expression }
             | Self::TemplateMismatch { expression, expected:_, actual:_ }
@@ -228,12 +218,20 @@ impl AnyDiagnostic {
             | Self::UnexpectedRuntimeInitializer { expression } => {
                 expression.file_id
             },
-            Self::NotConstructible { expression, r#type: _ }
-            | Self::FunctionCallArgCountMismatch { expression, n_expected: _, n_actual: _  }
+
+             Self::FunctionCallArgCountMismatch { expression, n_expected: _, n_actual: _  }
             | Self::NoConstructor { expression, r#type: _, parameters: _  }
             | Self::NoOverload { expression, name: _, parameters: _ }
             | Self::WgslErrorForFunction { expression, message: _ } => {
                 expression.file_id
+            },
+
+            Self::TypeSpecifierMismatch { expression, expected: _, actual: _  } => {
+                expression.file_id
+            },
+
+            Self::GlobalVariableTypeMismatch { id, expected: _, actual: _  } => {
+                id.file_id
             },
 
             Self::TemplateCountMismatch { expression, expected: _, actual: _  }
@@ -242,14 +240,10 @@ impl AnyDiagnostic {
             | Self::MissingEnableExtension { expression, enable_extension: _ } => {
                 expression.file_id
             },
+
             Self::InvalidLiteralOverflow { literal }
             | Self::InvalidInexactLiteral { literal } => {
                 literal.file_id
-            },
-
-            Self::MissingAddressSpace { variable }
-            | Self::InvalidAddressSpace { variable, error: _ } => {
-                variable.file_id
             },
 
             Self::NagaValidationError { file_id, range: _, message: _, related: _  }
@@ -277,6 +271,7 @@ impl AnyDiagnostic {
 
 #[expect(clippy::too_many_lines, reason = "long but simple match")]
 pub(crate) fn to_any_diagnostic(
+    db: &dyn HirDatabase,
     infer_diagnostic: &InferenceDiagnostic,
     source_map: &ExpressionSourceMap,
     file_id: EditionedFileId,
@@ -304,6 +299,37 @@ pub(crate) fn to_any_diagnostic(
             let source = InFile::new(file_id, pointer);
             AnyDiagnostic::TypeMismatch {
                 expression: source,
+                expected: *expected,
+                actual: *actual,
+            }
+        },
+        InferenceDiagnostic::TypeSpecifierMismatch {
+            expression,
+            expected,
+            actual,
+        } => {
+            let pointer = source_map
+                .type_specifier_to_source(*expression)
+                .ok()?
+                .clone();
+            let source = InFile::new(file_id, pointer);
+            AnyDiagnostic::TypeSpecifierMismatch {
+                expression: source,
+                expected: *expected,
+                actual: *actual,
+            }
+        },
+        InferenceDiagnostic::GlobalVariableTypeMismatch {
+            variable,
+            expected,
+            actual,
+        } => {
+            let source = variable
+                .lookup(db)
+                .source(db)
+                .map(|declaration| AstPointer::new(&declaration));
+            AnyDiagnostic::GlobalVariableTypeMismatch {
+                id: source,
                 expected: *expected,
                 actual: *actual,
             }
@@ -356,17 +382,6 @@ pub(crate) fn to_any_diagnostic(
             let pointer = source_map.expression_to_source(*expression).ok()?.clone();
             let source = InFile::new(file_id, pointer);
             AnyDiagnostic::ArrayAccessInvalidType {
-                expression: source,
-                r#type: *r#type,
-            }
-        },
-        InferenceDiagnostic::NotConstructible { expression, r#type } => {
-            let pointer = source_map
-                .ident_expression_to_source(*expression)
-                .ok()?
-                .clone();
-            let source = InFile::new(file_id, pointer);
-            AnyDiagnostic::NotConstructible {
                 expression: source,
                 r#type: *r#type,
             }
@@ -433,14 +448,6 @@ pub(crate) fn to_any_diagnostic(
             file_id,
             name: name.clone(),
             range: *range,
-        },
-        InferenceDiagnostic::StoreTypeMustBeStorable { actual, expression } => {
-            let pointer = source_map.expression_to_source(*expression).ok()?.clone();
-            let source = InFile::new(file_id, pointer);
-            AnyDiagnostic::StoreTypeMustBeStorable {
-                expression: source,
-                actual: *actual,
-            }
         },
         InferenceDiagnostic::WgslError {
             expression,
@@ -592,20 +599,6 @@ pub(crate) fn any_diag_from_def_diagnostic(
         DefDiagnosticKind::NameConflict { item, previous } => AnyDiagnostic::NameConflict {
             item: item.ast_ptr(db),
             name: previous.clone(),
-        },
-    }
-}
-
-pub(crate) fn any_diag_from_global_var(
-    variable_diagnostic: GlobalVariableDiagnostic,
-    variable: InFile<AstPointer<ast::VariableDeclaration>>,
-) -> AnyDiagnostic {
-    match variable_diagnostic {
-        GlobalVariableDiagnostic::MissingAddressSpace => {
-            AnyDiagnostic::MissingAddressSpace { variable }
-        },
-        GlobalVariableDiagnostic::AddressSpaceError(error) => {
-            AnyDiagnostic::InvalidAddressSpace { variable, error }
         },
     }
 }

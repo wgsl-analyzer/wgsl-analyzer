@@ -814,23 +814,7 @@ fn semantic_diagnostics_for(
 ) {
     check_expression_errors(db, accumulator, item);
     check_type_errors(db, accumulator, item);
-    // And custom validations
-    match item {
-        ModuleDef::GlobalVariable(variable) => {
-            diagnostics::global_variable::collect(db, variable.id, |error| {
-                if let Some(source) = variable.source(db) {
-                    let source = source.map(|declaration| AstPointer::new(&declaration));
-                    accumulator.push(diagnostics::any_diag_from_global_var(error, source));
-                }
-            });
-        },
-        ModuleDef::Function(_)
-        | ModuleDef::GlobalConstant(_)
-        | ModuleDef::Override(_)
-        | ModuleDef::GlobalAssertStatement(_)
-        | ModuleDef::Struct(_)
-        | ModuleDef::TypeAlias(_) => {},
-    }
+    // And custom validations will go here
 }
 
 #[expect(clippy::doc_paragraphs_missing_punctuation, reason = "clippy bug")]
@@ -925,7 +909,7 @@ fn check_type_errors(
         ExpressionStore::with_source_map(db, ExpressionStoreOwnerId::Signature(item.as_def_id()));
     let signature_inference = InferenceResult::of_signature(db, item.as_def_id());
     for diagnostic in signature_inference.diagnostics() {
-        match diagnostics::to_any_diagnostic(diagnostic, signature_map, file_id) {
+        match diagnostics::to_any_diagnostic(db, diagnostic, signature_map, file_id) {
             Some(diagnostic) => accumulator.push(diagnostic),
             None => {
                 tracing::warn!("could not create diagnostic from {:?}", diagnostic);
@@ -938,6 +922,7 @@ fn check_type_errors(
         let (body_inference, _) = InferenceResult::of_body(db, definition);
         for diagnostic in body_inference.diagnostics() {
             match diagnostics::to_any_diagnostic(
+                db,
                 diagnostic,
                 body_source_map.expression_source_map(),
                 file_id,
