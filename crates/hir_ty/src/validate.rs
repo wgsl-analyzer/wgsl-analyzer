@@ -224,7 +224,7 @@ pub fn validate_address_space<DiagnosticBuilder>(
             //         diagnostic_builder(AddressSpaceError::AccessMode(smallvec![AccessMode::Read]));
             //     }
             // }
-            if !r#type.is_error() && r#type.size_of(address_space, db) < Some(4) {
+            if !r#type.is_error() && r#type.size_of(db) < Some(4) {
                 diagnostic_builder(AddressSpaceError::TaskPayloadCompatible);
             }
         },

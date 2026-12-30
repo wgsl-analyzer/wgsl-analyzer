@@ -11,7 +11,7 @@ use wgsl_types::{
     ty::SamplerType,
 };
 
-use crate::{db::HirDatabase, infer::StructInference};
+use crate::{db::HirDatabase, infer::StructInference, layout::StructFieldAlignments};
 
 impl_intern_key!(Type, TypeKind);
 impl_intern_lookup!(Type, TypeKind);
@@ -420,6 +420,54 @@ impl TypeKind {
                 .iter()
                 .all(|(_, r#type)| r#type.kind(db).is_host_shareable(db)),
             Self::BuiltinStruct(_)
+            | Self::Texture(_)
+            | Self::Sampler(_)
+            | Self::Reference(_)
+            | Self::Pointer(_)
+            | Self::SwizzleView(_)
+            | Self::RayQuery(_)
+            | Self::AccelerationStructure(_) => false,
+        }
+    }
+
+    /// Checks if arrays and struct members are 16 byte aligned
+    pub fn requires_uniform_buffer_standard_layout(
+        &self,
+        db: &dyn HirDatabase,
+    ) -> bool {
+        match self {
+            Self::Array(array) => {
+                let inner = array.inner.kind(db);
+                let Some(inner_alignment) = inner.align_of(db) else {
+                    return false;
+                };
+                let is_misaligned = inner_alignment % 16 != 0;
+                is_misaligned || inner.requires_uniform_buffer_standard_layout(db)
+            },
+            Self::Struct(r#struct) => {
+                let Some(inner_alignments) = StructFieldAlignments::of(db, *r#struct) else {
+                    return false;
+                };
+                let is_misaligned = inner_alignments
+                    .fields
+                    .iter()
+                    .any(|(_, alignment)| alignment % 16 != 0);
+                if is_misaligned {
+                    return true;
+                }
+
+                let inner = StructInference::of(db, *r#struct);
+                inner
+                    .fields
+                    .iter()
+                    .any(|(_, r#type)| r#type.kind(db).requires_uniform_buffer_standard_layout(db))
+            },
+            Self::Scalar(_)
+            | Self::Vector(_)
+            | Self::Matrix(_)
+            | Self::Atomic(_)
+            | Self::Error
+            | Self::BuiltinStruct(_)
             | Self::Texture(_)
             | Self::Sampler(_)
             | Self::Reference(_)

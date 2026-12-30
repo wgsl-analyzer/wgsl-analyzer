@@ -374,17 +374,7 @@ fn get_struct_layout_hints(
     for r#struct in module_info.structs() {
         let r#struct = Location::new(file_id, r#struct).intern(semantics.db);
 
-        // TODO check uniform_buffer_standard_layout extension here
-        // https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1358
-        let address_space = if semantics.db.struct_is_used_in_uniform(r#struct, file_id) {
-            AddressSpace::Uniform
-        } else {
-            AddressSpace::Storage
-        };
-
-        if let Some(layout) =
-            hir_ty::layout::StructLayout::of(semantics.db, r#struct, address_space)
-        {
+        if let Some(layout) = hir_ty::layout::StructLayout::of(semantics.db, r#struct) {
             for (field, field_layout) in layout.fields.iter() {
                 let FieldLayout {
                     offset,

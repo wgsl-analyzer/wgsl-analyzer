@@ -6,7 +6,6 @@ use hir_def::{
     signature::{LocalFieldId, StructSignature},
 };
 use la_arena::ArenaMap;
-use wgsl_types::syntax::AddressSpace;
 
 use crate::{
     db::HirDatabase,
@@ -26,36 +25,25 @@ const fn round_up(
 impl ArrayType {
     pub fn stride(
         &self,
-        address_space: AddressSpace,
         db: &dyn HirDatabase,
     ) -> Option<Bytes> {
-        let stride = round_up(
-            self.inner.align(address_space, db)?,
-            self.inner.size(address_space, db)?,
-        );
-        if address_space == AddressSpace::Uniform {
-            Some(round_up(16, stride))
-        } else {
-            Some(stride)
-        }
+        Some(round_up(self.inner.align(db)?, self.inner.size(db)?))
     }
 }
 
 impl Type {
     pub fn align(
         self,
-        address_space: AddressSpace,
         db: &dyn HirDatabase,
     ) -> Option<Bytes> {
-        self.kind(db).align_of(address_space, db)
+        self.kind(db).align_of(db)
     }
 
     pub fn size(
         self,
-        address_space: AddressSpace,
         db: &dyn HirDatabase,
     ) -> Option<Bytes> {
-        self.kind(db).size_of(address_space, db)
+        self.kind(db).size_of(db)
     }
 }
 
@@ -64,7 +52,6 @@ impl TypeKind {
     /// <https://www.w3.org/TR/WGSL/#alignof>
     pub fn align_of(
         &self,
-        address_space: AddressSpace,
         db: &dyn HirDatabase,
     ) -> Option<Bytes> {
         #[expect(
@@ -132,19 +119,12 @@ impl TypeKind {
                 size: matrix_type.rows,
                 component_type: matrix_type.inner,
             })
-            .align_of(address_space, db),
+            .align_of(db),
             Self::Struct(r#struct) => {
-                let layout = StructLayout::of(db, *r#struct, address_space)?;
+                let layout = StructLayout::of(db, *r#struct)?;
                 Some(layout.align)
             },
-            Self::Array(array) => {
-                let inner_align = array.inner.align(address_space, db)?;
-                Some(if address_space == AddressSpace::Uniform {
-                    round_up(16, inner_align)
-                } else {
-                    inner_align
-                })
-            },
+            Self::Array(array) => array.inner.align(db),
             Self::Error
             | Self::Scalar(ScalarType::AbstractFloat | ScalarType::AbstractInt)
             | Self::Vector(_)
@@ -167,7 +147,6 @@ impl TypeKind {
     /// Panics if the size of the array exceeds u32.
     pub fn size_of(
         &self,
-        address_space: AddressSpace,
         db: &dyn HirDatabase,
     ) -> Option<Bytes> {
         #[expect(
@@ -234,15 +213,15 @@ impl TypeKind {
                 size: matrix_type.rows,
                 component_type: matrix_type.inner,
             })
-            .size_of(address_space, db)
+            .size_of(db)
             .map(|size| size * u32::from(matrix_type.columns.as_u8())),
             Self::Struct(r#struct) => {
-                let layout = StructLayout::of(db, *r#struct, address_space)?;
+                let layout = StructLayout::of(db, *r#struct)?;
                 Some(layout.size)
             },
             Self::Array(array) => match array.size {
                 ArraySize::Constant(size) => {
-                    let stride = array.stride(address_space, db)?;
+                    let stride = array.stride(db)?;
                     Some(size.get().checked_mul(stride).unwrap())
                 },
                 ArraySize::Dynamic => None,
@@ -274,9 +253,8 @@ impl StructLayout {
     pub fn of(
         db: &dyn HirDatabase,
         r#struct: StructId,
-        address_space: AddressSpace,
     ) -> Option<Self> {
-        struct_layout(db, r#struct, address_space)
+        struct_layout(db, r#struct)
     }
 }
 
@@ -291,7 +269,6 @@ pub struct FieldLayout {
 fn struct_layout(
     db: &dyn HirDatabase,
     r#struct: StructId,
-    address_space: AddressSpace,
 ) -> Option<StructLayout> {
     let mut layout = StructLayout {
         size: 0,
@@ -305,8 +282,8 @@ fn struct_layout(
     // It corresponds to `OffsetOfMember(...)`
 
     for (field_id, field) in inference.fields.iter() {
-        let align = field.align(address_space, db)?;
-        let size = field.size(address_space, db)?;
+        let align = field.align(db)?;
+        let size = field.size(db)?;
 
         // TODO: handle @align and @size
         // See: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/678
@@ -336,10 +313,51 @@ fn struct_layout(
     // Corresponds to `roundUp(AlignOf(S), justPastLastMember)`
     layout.size = round_up(layout.align, layout.size);
 
-    // <https://www.w3.org/TR/WGSL/#address-space-layout-constraints>
-    if address_space == AddressSpace::Uniform {
-        layout.align = round_up(16, layout.align);
+    Some(layout)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StructFieldAlignments {
+    pub align: Bytes,
+    pub fields: ArenaMap<LocalFieldId, Bytes>,
+}
+#[salsa::tracked]
+impl StructFieldAlignments {
+    #[salsa::tracked(returns(as_ref))]
+    pub fn of(
+        db: &dyn HirDatabase,
+        r#struct: StructId,
+    ) -> Option<Self> {
+        struct_field_alignments(db, r#struct)
     }
+}
+
+fn struct_field_alignments(
+    db: &dyn HirDatabase,
+    r#struct: StructId,
+) -> Option<StructFieldAlignments> {
+    let mut layout = StructFieldAlignments {
+        align: 0,
+        fields: ArenaMap::new(),
+    };
+    let signature = StructSignature::of(db, r#struct);
+    let inference = StructInference::of(db, r#struct);
+
+    for (field_id, field) in inference.fields.iter() {
+        let align = field.align(db)?;
+
+        // TODO: handle @align and @size
+        // See: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/678
+        let attributes = signature.fields[field_id].attributes;
+        if let Some((_, _custom_align)) = attributes.get_by_name("align", &signature.store) {
+            // <https://www.w3.org/TR/WGSL/#attribute-align>
+        }
+
+        layout.fields.insert(field_id, align);
+
+        layout.align = layout.align.max(align);
+    }
+
     Some(layout)
 }
 
