@@ -4515,7 +4515,7 @@ fn execute(
             26126..26156 'shot.q..._since': ref<storage, f32, read_write>
             26143..26144 'i': ref<function, i32, read_write>
             26159..26162 '0.0': float
-            25064..25072 'ShotData': type `ShotData` is not constructible
+            25064..25074 'ShotData()': expected a constructible type but got ShotData
             26289..26297 'shot_idx': u32
             26314..26318 'shot': ptr<storage, ShotData, read_write>
             26321..26337 '&shots...t_idx]': ptr<storage, ShotData, read_write>

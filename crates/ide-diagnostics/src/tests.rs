@@ -22,7 +22,7 @@ fn immediate_not_host_shareable() {
     check_diagnostics(
         "requires immediate_address_space; struct Params { enabled: bool } var<immediate> params: Params;",
         expect![[r#"
-            66..69 wgsl-analyzer Error 12: type is not host-shareable
+            66..96 wgsl-analyzer Error 2: expected a host-shareable type, found Params
         "#]],
     );
 }
@@ -137,7 +137,7 @@ fn store_type_must_be_storable() {
     check_diagnostics(
         "fn foo() { var x = 1; var y = &x; }",
         expect![[r#"
-            30..32 wgsl-analyzer Error 32: store type must be storable, found ptr<i32>
+            30..32 wgsl-analyzer Error 2: expected a storable type, found ptr<i32>
         "#]],
     );
 }
@@ -317,7 +317,7 @@ var<storage
             101..101 wgsl-analyzer Error 16: invalid syntax, expected one of: ':', '=', ';'
             26..33 wgsl-analyzer Error 21: unexpected template argument
             35..39 wgsl-analyzer Error 21: unexpected template argument
-            22..25 wgsl-analyzer Error 12: address space is only valid for handle or texture types
+            22..55 wgsl-analyzer Error 2: expected a handle type (texture, sampler, ...), found array<f32>
         "#]],
     );
 }
@@ -638,16 +638,16 @@ fn foo() {
 }
 ",
         expect![[r#"
-            79..90 wgsl-analyzer Error 6: type `array<bool>` is not constructible
-            128..138 wgsl-analyzer Error 6: type `array<i32>` is not constructible
-            178..188 wgsl-analyzer Error 6: type `array<u32>` is not constructible
-            217..227 wgsl-analyzer Error 6: type `array<f32>` is not constructible
-            256..266 wgsl-analyzer Error 6: type `array<f16>` is not constructible
-            306..317 wgsl-analyzer Error 6: type `atomic<i32>` is not constructible
-            358..369 wgsl-analyzer Error 6: type `atomic<u32>` is not constructible
-            394..397 wgsl-analyzer Error 6: type `Foo` is not constructible
-            420..444 wgsl-analyzer Error 6: type `ptr<u32>` is not constructible
-            513..551 wgsl-analyzer Error 6: type `texture_storage_2d<rgba16float,write>` is not constructible
+            79..92 wgsl-analyzer Error 2: expected a constructible type, found array<bool>
+            128..140 wgsl-analyzer Error 2: expected a constructible type, found array<i32>
+            178..190 wgsl-analyzer Error 2: expected a constructible type, found array<u32>
+            217..229 wgsl-analyzer Error 2: expected a constructible type, found array<f32>
+            256..268 wgsl-analyzer Error 2: expected a constructible type, found array<f16>
+            306..319 wgsl-analyzer Error 2: expected a constructible type, found atomic<i32>
+            358..371 wgsl-analyzer Error 2: expected a constructible type, found atomic<u32>
+            394..399 wgsl-analyzer Error 2: expected a constructible type, found Foo
+            420..446 wgsl-analyzer Error 2: expected a constructible type, found ptr<u32>
+            513..553 wgsl-analyzer Error 2: expected a constructible type, found texture_storage_2d<rgba16float,write>
         "#]],
     );
 }
@@ -739,8 +739,8 @@ var<storage> b: vec2<bool>;
 var<storage> c: vec2<Foo>; // error = optimistic
         ",
         expect![[r#"
-            22..25 wgsl-analyzer Error 12: type is not host-shareable
-            72..75 wgsl-analyzer Error 12: type is not host-shareable
+            22..48 wgsl-analyzer Error 2: expected a host-shareable type, found ray_query
+            72..99 wgsl-analyzer Error 2: expected a host-shareable type, found vec2<bool>
             144..147 wgsl-analyzer Error 42: `Foo` not found in scope
             144..147 wgsl-analyzer Error 41: expected `i32 or u32`, found `[error]`
         "#]],
