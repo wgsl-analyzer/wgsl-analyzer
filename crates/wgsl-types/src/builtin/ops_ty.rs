@@ -129,7 +129,7 @@ impl Type {
             },
             (Self::Mat(c1, r1, lhs), Self::Mat(c2, r2, rhs)) if c1 == c2 && r1 == r2 => {
                 let inner_ty = convert_ty(lhs, rhs).ok_or_else(error)?;
-                Ok(Self::Mat(*c1, *c2, Box::new(inner_ty.clone())))
+                Ok(Self::Mat(*c1, *r1, Box::new(inner_ty.clone())))
             },
             _ => Err(error()),
         }
@@ -157,7 +157,7 @@ impl Type {
             },
             (Self::Mat(c1, r1, lhs), Self::Mat(c2, r2, rhs)) if c1 == c2 && r1 == r2 => {
                 let inner_ty = convert_ty(lhs, rhs).ok_or_else(error)?;
-                Ok(Self::Mat(*c1, *c2, Box::new(inner_ty.clone())))
+                Ok(Self::Mat(*c1, *r1, Box::new(inner_ty.clone())))
             },
             _ => Err(error()),
         }
