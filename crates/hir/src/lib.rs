@@ -814,7 +814,6 @@ fn semantic_diagnostics_for(
 ) {
     check_expression_errors(db, accumulator, item);
     check_type_errors(db, accumulator, item);
-    // And custom validations will go here
 }
 
 #[expect(clippy::doc_paragraphs_missing_punctuation, reason = "clippy bug")]

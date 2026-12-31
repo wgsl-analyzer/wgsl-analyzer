@@ -255,14 +255,14 @@ pub fn semantic_diagnostics(
                     )
                 },
                 AnyDiagnostic::GlobalVariableTypeMismatch {
-                    id,
+                    variable,
                     expected,
                     actual,
                 } => {
-                    let source = id.value.to_node(&root);
+                    let source = variable.value.to_node(&root);
                     let expected_pretty = ty::pretty::pretty_type_expectation(db, expected);
                     let actual_pretty = ty::pretty::pretty_type(db, actual);
-                    let frange = original_file_range(db, id.file_id, source.syntax());
+                    let frange = original_file_range(db, variable.file_id, source.syntax());
                     Diagnostic::new(
                         DiagnosticCode("2"),
                         format!("expected {expected_pretty}, found {actual_pretty}"),
@@ -491,16 +491,16 @@ pub fn semantic_diagnostics(
                     format!("`{}` is not a valid name for an identifier", name.as_str()),
                     range,
                 ),
-                AnyDiagnostic::UnnamedImport { id } => {
-                    let source = id.value.to_node(&root);
-                    let frange = original_file_range(db, id.file_id, source.syntax());
+                AnyDiagnostic::UnnamedImport { import } => {
+                    let source = import.value.to_node(&root);
+                    let frange = original_file_range(db, import.file_id, source.syntax());
                     Diagnostic::new(
                         DiagnosticCode("25"),
                         "import without a name".to_owned(),
                         frange.range,
                     )
                 },
-                AnyDiagnostic::UnresolvedPackage { id, name } => {
+                AnyDiagnostic::UnresolvedPackage { import: id, name } => {
                     let source = id.value.to_node(&root);
                     let frange = original_file_range(db, id.file_id, source.syntax());
                     Diagnostic::new(
@@ -509,7 +509,7 @@ pub fn semantic_diagnostics(
                         frange.range,
                     )
                 },
-                AnyDiagnostic::UnresolvedImport { id, name } => {
+                AnyDiagnostic::UnresolvedImport { import: id, name } => {
                     let source = id.value.to_node(&root);
                     let frange = original_file_range(db, id.file_id, source.syntax());
                     Diagnostic::new(
@@ -518,7 +518,7 @@ pub fn semantic_diagnostics(
                         frange.range,
                     )
                 },
-                AnyDiagnostic::TooManySupers { id } => {
+                AnyDiagnostic::TooManySupers { import: id } => {
                     let source = id.value.to_node(&root);
                     let frange = original_file_range(db, id.file_id, source.syntax());
                     Diagnostic::new(
@@ -527,7 +527,7 @@ pub fn semantic_diagnostics(
                         frange.range,
                     )
                 },
-                AnyDiagnostic::DetachedFile { id } => {
+                AnyDiagnostic::DetachedFile { import: id } => {
                     let source = id.value.to_node(&root);
                     let frange = original_file_range(db, id.file_id, source.syntax());
                     Diagnostic::new(

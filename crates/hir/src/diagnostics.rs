@@ -24,21 +24,21 @@ pub enum AnyDiagnostic {
 
     // Module system errors
     UnnamedImport {
-        id: InFile<AstPointer<ast::ImportStatement>>,
+        import: InFile<AstPointer<ast::ImportStatement>>,
     },
     UnresolvedPackage {
-        id: InFile<AstPointer<ast::ImportStatement>>,
+        import: InFile<AstPointer<ast::ImportStatement>>,
         name: Name,
     },
     UnresolvedImport {
-        id: InFile<AstPointer<ast::ImportStatement>>,
+        import: InFile<AstPointer<ast::ImportStatement>>,
         name: Name,
     },
     TooManySupers {
-        id: InFile<AstPointer<ast::ImportStatement>>,
+        import: InFile<AstPointer<ast::ImportStatement>>,
     },
     DetachedFile {
-        id: InFile<AstPointer<ast::ImportStatement>>,
+        import: InFile<AstPointer<ast::ImportStatement>>,
     },
     NameConflict {
         item: InFile<AstPointer<ast::Item>>,
@@ -70,7 +70,7 @@ pub enum AnyDiagnostic {
         actual: Type,
     },
     GlobalVariableTypeMismatch {
-        id: InFile<AstPointer<ast::VariableDeclaration>>,
+        variable: InFile<AstPointer<ast::VariableDeclaration>>,
         expected: TypeExpectation,
         actual: Type,
     },
@@ -230,8 +230,8 @@ impl AnyDiagnostic {
                 expression.file_id
             },
 
-            Self::GlobalVariableTypeMismatch { id, expected: _, actual: _  } => {
-                id.file_id
+            Self::GlobalVariableTypeMismatch { variable, expected: _, actual: _  } => {
+                variable.file_id
             },
 
             Self::TemplateCountMismatch { expression, expected: _, actual: _  }
@@ -254,12 +254,12 @@ impl AnyDiagnostic {
                 *file_id
             },
 
-            Self::UnnamedImport { id }
-            | Self::UnresolvedPackage { id, name: _ }
-            | Self::UnresolvedImport { id, name:_ }
-            | Self::TooManySupers { id }
-            | Self::DetachedFile { id } => {
-                id.file_id
+            Self::UnnamedImport { import }
+            | Self::UnresolvedPackage { import, name: _ }
+            | Self::UnresolvedImport { import, name:_ }
+            | Self::TooManySupers { import }
+            | Self::DetachedFile { import } => {
+                import.file_id
             },
 
             Self::NameConflict { item, name: _ } => {
@@ -329,7 +329,7 @@ pub(crate) fn to_any_diagnostic(
                 .source(db)
                 .map(|declaration| AstPointer::new(&declaration));
             AnyDiagnostic::GlobalVariableTypeMismatch {
-                id: source,
+                variable: source,
                 expected: *expected,
                 actual: *actual,
             }
@@ -579,22 +579,22 @@ pub(crate) fn any_diag_from_def_diagnostic(
     def_diagnostic: &DefDiagnostic,
 ) -> AnyDiagnostic {
     match &def_diagnostic.kind {
-        DefDiagnosticKind::UnnamedImport { id } => {
-            AnyDiagnostic::UnnamedImport { id: id.ast_ptr(db) }
+        DefDiagnosticKind::UnnamedImport { id } => AnyDiagnostic::UnnamedImport {
+            import: id.ast_ptr(db),
         },
         DefDiagnosticKind::UnresolvedPackage { id, name } => AnyDiagnostic::UnresolvedPackage {
-            id: id.ast_ptr(db),
+            import: id.ast_ptr(db),
             name: name.clone(),
         },
         DefDiagnosticKind::UnresolvedImport { id, name } => AnyDiagnostic::UnresolvedImport {
-            id: id.ast_ptr(db),
+            import: id.ast_ptr(db),
             name: name.clone(),
         },
-        DefDiagnosticKind::TooManySupers { id } => {
-            AnyDiagnostic::TooManySupers { id: id.ast_ptr(db) }
+        DefDiagnosticKind::TooManySupers { id } => AnyDiagnostic::TooManySupers {
+            import: id.ast_ptr(db),
         },
-        DefDiagnosticKind::DetachedFile { id } => {
-            AnyDiagnostic::DetachedFile { id: id.ast_ptr(db) }
+        DefDiagnosticKind::DetachedFile { id } => AnyDiagnostic::DetachedFile {
+            import: id.ast_ptr(db),
         },
         DefDiagnosticKind::NameConflict { item, previous } => AnyDiagnostic::NameConflict {
             item: item.ast_ptr(db),

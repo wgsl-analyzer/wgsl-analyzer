@@ -16,7 +16,6 @@ pub enum TypeExpectation {
     HostShareable,
     HandleType,
     UniformBufferLayout,
-    /// For the `var<immediate>` address space.
     NoArrays,
     IntegerScalar,
     IntegerIndex,
