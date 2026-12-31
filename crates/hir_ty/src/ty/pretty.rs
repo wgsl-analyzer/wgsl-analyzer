@@ -66,6 +66,9 @@ pub fn pretty_type_expectation_with_verbosity(
             )
             .unwrap();
         },
+        TypeExpectation::NoArrays => {
+            write!(&mut str, "no arrays in type").unwrap();
+        },
         TypeExpectation::IntegerScalar => {
             write!(&mut str, "i32 or u32").unwrap();
             // ideally this would list all types, such as i64 if the wgpu_int64 extension is enabled

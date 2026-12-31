@@ -16,6 +16,8 @@ pub enum TypeExpectation {
     HostShareable,
     HandleType,
     UniformBufferLayout,
+    /// For the `var<immediate>` address space.
+    NoArrays,
     IntegerScalar,
     IntegerIndex,
     Any,
@@ -54,6 +56,7 @@ impl TypeExpectation {
                 )
             },
             Self::UniformBufferLayout => r#type.kind(db).is_uniform_buffer_aligned(db),
+            Self::NoArrays => !r#type.kind(db).is_or_contains_array(db),
             Self::IntegerScalar => {
                 matches!(
                     r#type.kind(db).unref(db).as_ref(),

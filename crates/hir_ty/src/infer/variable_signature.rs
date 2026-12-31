@@ -122,7 +122,10 @@ fn variable_infer(
             TypeExpectation::HostShareable
                 .try_match(db, return_type)
                 .push_global_var_diagnostic(id, &mut result);
-            // TODO: Check: no arrays and structures containing array members
+
+            TypeExpectation::NoArrays
+                .try_match(db, return_type)
+                .push_global_var_diagnostic(id, &mut result);
         },
         AddressSpace::TaskPayload => {
             // TODO: validate https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1360
