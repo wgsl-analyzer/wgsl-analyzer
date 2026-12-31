@@ -819,6 +819,63 @@ var<workgroup> c: Foo;
 }
 
 #[test]
+fn uniform_misaligned_struct() {
+    check_diagnostics(
+        "
+struct S {
+  x: f32
+}
+struct Invalid {
+  a: S,
+  b: f32 // invalid: offset between a and b is 4 bytes, but must be at least 16
+}
+@group(0) @binding(0) var<uniform> invalid: Invalid;
+        ",
+        expect![[r#"
+            151..181 wgsl-analyzer Error 2: expected a type with 16 byte alignments or `requires uniform_buffer_standard_layout;`, found Invalid
+        "#]],
+    );
+}
+
+#[test]
+fn uniform_invalid_stride() {
+    check_diagnostics(
+        "
+struct small_stride {
+  a: array<f32,8> // stride 4
+}
+// Invalid, stride must be a multiple of 16
+@group(0) @binding(0) var<uniform> invalid: small_stride;
+        ",
+        expect![[r#"
+            120..155 wgsl-analyzer Error 2: expected a type with 16 byte alignments or `requires uniform_buffer_standard_layout;`, found small_stride
+        "#]],
+    );
+}
+
+#[test]
+fn uniform_standard_layout() {
+    check_diagnostics(
+        "
+requires uniform_buffer_standard_layout;
+struct S {
+  x: f32
+}
+struct Foo {
+  a: S,
+  b: f32
+}
+struct small_stride {
+  a: array<f32,8> // stride 4
+}
+@group(0) @binding(0) var<uniform> valid_1: small_stride;
+@group(0) @binding(1) var<uniform> valid_2: Foo;
+        ",
+        expect![""],
+    );
+}
+
+#[test]
 fn assignment_not_writable() {
     check_diagnostics(
         "

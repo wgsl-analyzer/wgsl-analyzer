@@ -427,7 +427,7 @@ impl TypeKind {
     }
 
     /// Checks if arrays and struct members are 16 byte aligned.
-    pub fn requires_uniform_buffer_standard_layout(
+    pub fn is_uniform_buffer_aligned(
         &self,
         db: &dyn HirDatabase,
     ) -> bool {
@@ -437,26 +437,26 @@ impl TypeKind {
                 let Some(inner_alignment) = inner.align_of(db) else {
                     return false;
                 };
-                let is_misaligned = inner_alignment % 16 != 0;
-                is_misaligned || inner.requires_uniform_buffer_standard_layout(db)
+                let is_aligned = inner_alignment % 16 == 0;
+                !is_aligned && inner.is_uniform_buffer_aligned(db)
             },
             Self::Struct(r#struct) => {
                 let Some(inner_alignments) = StructFieldAlignments::of(db, *r#struct) else {
                     return false;
                 };
-                let is_misaligned = inner_alignments
+                let is_aligned = inner_alignments
                     .fields
                     .iter()
-                    .any(|(_, alignment)| alignment % 16 != 0);
-                if is_misaligned {
-                    return true;
+                    .any(|(_, alignment)| alignment % 16 == 0);
+                if !is_aligned {
+                    return false;
                 }
 
                 let inner = StructInference::of(db, *r#struct);
                 inner
                     .fields
                     .iter()
-                    .any(|(_, r#type)| r#type.kind(db).requires_uniform_buffer_standard_layout(db))
+                    .all(|(_, r#type)| r#type.kind(db).is_uniform_buffer_aligned(db))
             },
             Self::Scalar(_)
             | Self::Vector(_)
@@ -470,7 +470,7 @@ impl TypeKind {
             | Self::Pointer(_)
             | Self::SwizzleView(_)
             | Self::RayQuery(_)
-            | Self::AccelerationStructure(_) => false,
+            | Self::AccelerationStructure(_) => true,
         }
     }
 

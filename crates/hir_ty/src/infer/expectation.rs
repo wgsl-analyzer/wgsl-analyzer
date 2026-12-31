@@ -53,9 +53,7 @@ impl TypeExpectation {
                         | TypeKind::AccelerationStructure(_)
                 )
             },
-            Self::UniformBufferLayout => {
-                r#type.kind(db).requires_uniform_buffer_standard_layout(db)
-            },
+            Self::UniformBufferLayout => r#type.kind(db).is_uniform_buffer_aligned(db),
             Self::IntegerScalar => {
                 matches!(
                     r#type.kind(db).unref(db).as_ref(),
