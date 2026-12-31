@@ -427,6 +427,7 @@ impl TypeKind {
     }
 
     /// Checks if arrays and struct members are 16 byte aligned.
+    /// Used when `uniform_buffer_standard_layout` is not supported <https://www.w3.org/TR/WGSL/#language_extension-uniform_buffer_standard_layout>.
     pub fn is_uniform_buffer_aligned(
         &self,
         db: &dyn HirDatabase,
@@ -446,21 +447,9 @@ impl TypeKind {
                 };
 
                 let inner = StructInference::of(db, *r#struct);
-                let mut previous_was_struct = false;
                 inner.fields.iter().all(|(field_id, r#type)| {
-                    let has_struct_offset_requirement = if previous_was_struct {
-                        previous_was_struct = false;
-                        layout.fields[field_id].offset % 16 == 0
-                    } else {
-                        true
-                    };
-
                     let has_required_align_of = match r#type.kind(db) {
-                        Self::Array(_) => layout.fields[field_id].align % 16 == 0,
-                        Self::Struct(_) => {
-                            previous_was_struct = true;
-                            layout.fields[field_id].align % 16 == 0
-                        },
+                        Self::Array(_) | Self::Struct(_) => layout.fields[field_id].align % 16 == 0,
                         Self::Scalar(_)
                         | Self::Vector(_)
                         | Self::Matrix(_)
@@ -476,9 +465,11 @@ impl TypeKind {
                         | Self::AccelerationStructure(_) => true,
                     };
 
-                    has_struct_offset_requirement
-                        && has_required_align_of
-                        && r#type.kind(db).is_uniform_buffer_aligned(db)
+                    // When all structs are 16 byte aligned, then their size is also a multiple of 16
+                    // Struct size is defined as `roundUp(AlignOf(S), justPastLastMember)`
+                    // Therefore, the element after a struct will have an offset that is a multiple of 16
+
+                    has_required_align_of && r#type.kind(db).is_uniform_buffer_aligned(db)
                 })
             },
             Self::Scalar(_)

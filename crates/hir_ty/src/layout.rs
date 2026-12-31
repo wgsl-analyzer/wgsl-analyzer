@@ -272,7 +272,7 @@ fn struct_layout(
 ) -> Option<StructLayout> {
     let mut layout = StructLayout {
         size: 0,
-        align: 0,
+        align: 1,
         fields: ArenaMap::new(),
     };
     let signature = StructSignature::of(db, r#struct);
