@@ -175,16 +175,16 @@ fn foo() {
             658..663 'ptr()': [error]
             733..736 'tex': [error]
             739..759 'textur...e_2d()': [error]
-            79..90 'array<bool>': type `array<bool>` is not constructible
-            128..138 'array<i32>': type `array<i32>` is not constructible
-            178..188 'array<u32>': type `array<u32>` is not constructible
-            217..227 'array<f32>': type `array<f32>` is not constructible
-            256..266 'array<f16>': type `array<f16>` is not constructible
-            306..317 'atomic<i32>': type `atomic<i32>` is not constructible
-            358..369 'atomic<u32>': type `atomic<u32>` is not constructible
-            394..397 'Foo': type `Foo` is not constructible
-            420..444 'ptr<fu... read>': type `ptr<function, u32, read>` is not constructible
-            543..581 'textur...write>': type `texture_storage_2d<rgba16float,write>` is not constructible
+            79..92 'array<bool>()': expected a constructible type but got array<bool>
+            128..140 'array<i32>()': expected a constructible type but got array<i32>
+            178..190 'array<u32>()': expected a constructible type but got array<u32>
+            217..229 'array<f32>()': expected a constructible type but got array<f32>
+            256..268 'array<f16>()': expected a constructible type but got array<f16>
+            306..319 'atomic<i32>()': expected a constructible type but got atomic<i32>
+            358..371 'atomic<u32>()': expected a constructible type but got atomic<u32>
+            394..399 'Foo()': expected a constructible type but got Foo
+            420..446 'ptr<fu...ead>()': expected a constructible type but got ptr<function, u32, read>
+            543..583 'textur...ite>()': expected a constructible type but got texture_storage_2d<rgba16float,write>
             603..608 'array': no overload of function `array` found that takes no arguments
             630..636 'atomic': expected 1 template arguments but got 0
             658..661 'ptr': expected 2 to 3 template arguments but got 0

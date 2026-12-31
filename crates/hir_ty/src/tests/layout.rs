@@ -4,7 +4,6 @@ use base_db::EditionedFileId;
 use expect_test::{Expect, expect};
 use hir_def::{db::ModuleDefinitionId, item_scope::ItemScope, signature::StructSignature};
 use test_fixture::WithFixture as _;
-use wgsl_types::syntax::AddressSpace;
 
 use crate::{
     infer::StructInference,
@@ -60,7 +59,7 @@ impl<'db> LayoutPrinter<'db> {
                     let signature = StructSignature::of(self.db, id);
                     let inference = StructInference::of(self.db, id);
                     assert_eq!(inference.inference.diagnostics(), []);
-                    let Some(layout) = StructLayout::of(self.db, id, AddressSpace::Storage) else {
+                    let Some(layout) = StructLayout::of(self.db, id) else {
                         panic!("unable to calculate layout for struct {id:?}");
                     };
                     let name = signature.name.as_str();

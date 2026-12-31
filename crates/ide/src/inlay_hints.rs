@@ -374,17 +374,7 @@ fn get_struct_layout_hints(
     for r#struct in module_info.structs() {
         let r#struct = Location::new(file_id, r#struct).intern(semantics.db);
 
-        // TODO check uniform_buffer_standard_layout extension here
-        // https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1358
-        let address_space = if semantics.db.struct_is_used_in_uniform(r#struct, file_id) {
-            AddressSpace::Uniform
-        } else {
-            AddressSpace::Storage
-        };
-
-        if let Some(layout) =
-            hir_ty::layout::StructLayout::of(semantics.db, r#struct, address_space)
-        {
+        if let Some(layout) = hir_ty::layout::StructLayout::of(semantics.db, r#struct) {
             for (field, field_layout) in layout.fields.iter() {
                 let FieldLayout {
                     offset,
@@ -792,9 +782,9 @@ var<storage> x: Bar;
             ",
             expect![[r#"
                 InlayHint { range: 13..23, position: After, pad_left: false, pad_right: false, kind: StructLayout, label: ["0"], text_edit: None, resolve_parent: Some(13..23) }
-                InlayHint { range: 25..44, position: After, pad_left: false, pad_right: false, kind: StructLayout, label: ["16"], text_edit: None, resolve_parent: Some(25..44) }
-                InlayHint { range: 46..56, position: After, pad_left: false, pad_right: false, kind: StructLayout, label: ["64"], text_edit: None, resolve_parent: Some(46..56) }
-                InlayHint { range: 58..68, position: After, pad_left: false, pad_right: false, kind: StructLayout, label: ["68"], text_edit: None, resolve_parent: Some(58..68) }
+                InlayHint { range: 25..44, position: After, pad_left: false, pad_right: false, kind: StructLayout, label: ["4"], text_edit: None, resolve_parent: Some(25..44) }
+                InlayHint { range: 46..56, position: After, pad_left: false, pad_right: false, kind: StructLayout, label: ["16"], text_edit: None, resolve_parent: Some(46..56) }
+                InlayHint { range: 58..68, position: After, pad_left: false, pad_right: false, kind: StructLayout, label: ["20"], text_edit: None, resolve_parent: Some(58..68) }
                 InlayHint { range: 106..116, position: After, pad_left: false, pad_right: false, kind: StructLayout, label: ["0"], text_edit: None, resolve_parent: Some(106..116) }
                 InlayHint { range: 118..137, position: After, pad_left: false, pad_right: false, kind: StructLayout, label: ["4"], text_edit: None, resolve_parent: Some(118..137) }
                 InlayHint { range: 139..149, position: After, pad_left: false, pad_right: false, kind: StructLayout, label: ["16"], text_edit: None, resolve_parent: Some(139..149) }

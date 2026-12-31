@@ -27,7 +27,7 @@ use hir_def::{
         ConstantSignature, FieldId, FunctionSignature, OverrideSignature, StructSignature,
         TypeAliasSignature, VariableSignature,
     },
-    type_specifier::{IdentExpressionId, TypeSpecifierId},
+    type_specifier::{ExpressionOrTypeId, IdentExpressionId, TypeSpecifierId},
 };
 use la_arena::ArenaMap;
 use rustc_hash::FxHashMap;
@@ -418,7 +418,6 @@ impl<'db> InferenceContext<'db> {
     }
 
     #[expect(clippy::too_many_lines, reason = "match with many small cases")]
-    #[expect(clippy::cognitive_complexity, reason = "match with many small cases")]
     fn infer_statement(
         &mut self,
         statement: StatementId,
@@ -449,34 +448,13 @@ impl<'db> InferenceContext<'db> {
                 initializer,
                 template_parameters,
             } => {
-                // The store type is the effective-value-type of the variable’s declaration.
-                let mut r#type =
-                    self.get_effective_value_type(&inference, &resolver, *type_ref, *initializer);
-                if let Some(initializer_expression) = initializer
-                    && !r#type.kind(self.db).is_storable()
-                    && !r#type.is_err(self.db)
-                {
-                    self.push_diagnostic(InferenceDiagnostic::StoreTypeMustBeStorable {
-                        actual: r#type,
-                        expression: *initializer_expression,
-                    });
-                    // this ensures that make_ref has a valid input and analysis can continue
-                    r#type = TypeKind::Error.intern(self.db);
-                }
-
-                let (address_space, access_mode) = infer_variable_template(
-                    template_parameters,
-                    &inference,
+                let reference_type = self.infer_var_statement(
                     &resolver,
-                    &mut self.result,
+                    &inference,
+                    *type_ref,
+                    *initializer,
+                    template_parameters,
                 );
-                if address_space != AddressSpace::Function {
-                    // Only function address space is allowed
-                    self.push_diagnostic(InferenceDiagnostic::UnexpectedTemplateArgument {
-                        expression: template_parameters[0],
-                    });
-                }
-                let reference_type = make_ref(self.db, r#type, address_space, access_mode);
                 self.set_binding_type(*binding_id, reference_type);
             },
             Statement::Const {
@@ -806,33 +784,54 @@ impl<'db> InferenceContext<'db> {
         }
     }
 
-    /// Each such declaration must have an explicitly specified type or an initializer.
-    /// Both a type and an initializer may be specified.
-    /// Each such declaration determines the type for the associated data value, known as the effective-value-type for the declaration.
-    /// The effective-value-type of the declaration is:
-    /// - The declared type, if explicitly specified.
-    /// - Otherwise, if the initializer expression has type T:
-    ///   - For a const declaration, the effective-value-type is T itself.
-    ///   - For a override, let, or var declaration, the effective-value-type is the concretization of T.
-    ///
-    /// Each kind of value or variable declaration may place additional constraints on the form of the initializer expression, if present, and on the effective-value-type.
-    fn get_effective_value_type(
+    fn infer_var_statement(
         &mut self,
-        inference: &ExpressionInferenceContext<'_>,
         resolver: &Resolver<'_>,
+        inference: &ExpressionInferenceContext<'_>,
         type_ref: Option<TypeSpecifierId>,
         initializer: Option<ExpressionId>,
+        template_parameters: &[ExpressionId],
     ) -> Type {
-        let r#type =
-            type_ref.map(|r#type| inference.lower_type(r#type, resolver, &mut self.result));
-        let r#type = self.infer_initializer(
+        let (address_space, access_mode) =
+            infer_variable_template(template_parameters, inference, resolver, &mut self.result);
+        // Only function address space is allowed
+        if address_space != AddressSpace::Function {
+            self.push_diagnostic(InferenceDiagnostic::UnexpectedTemplateArgument {
+                expression: template_parameters[0],
+            });
+        }
+
+        let specified_type =
+            type_ref.map(|specifier| inference.lower_type(specifier, resolver, &mut self.result));
+
+        // The store type is the effective-value-type of the variable's declaration.
+        let mut r#type = self.infer_initializer(
             inference,
             resolver,
             initializer,
-            r#type,
+            specified_type,
             AbstractHandling::Concretize,
         );
-        r#type.loaded(self.db).concretize(self.db)
+
+        // <https://www.w3.org/TR/WGSL/#effective-value-type> requires constructible types for var<function>
+        if let Some(error_source) = type_ref
+            .map(ExpressionOrTypeId::Type)
+            .or_else(|| initializer.map(ExpressionOrTypeId::Expression))
+        {
+            let is_error = TypeExpectation::Storable
+                .try_match(self.db, r#type)
+                .push_diagnostic(error_source, &mut self.result)
+                .is_error()
+                || TypeExpectation::Constructible
+                    .try_match(self.db, r#type)
+                    .push_diagnostic(error_source, &mut self.result)
+                    .is_error();
+            if is_error {
+                r#type = TypeKind::Error.intern(self.db);
+            }
+        }
+
+        make_ref(self.db, r#type, address_space, access_mode)
     }
 
     fn infer_initializer(
@@ -892,11 +891,13 @@ fn infer_variable_template(
     };
     let access_mode = match template_args.take_next() {
         // Only the storage address space allows for an access mode
-        Some((TypeOrValue::Enumerant(Enumerant::AccessMode(access_mode)), _))
-            if address_space == AddressSpace::Storage =>
-        {
-            access_mode
-        },
+        Some((
+            TypeOrValue::Enumerant(Enumerant::AccessMode(
+                access_mode @ (AccessMode::Read | AccessMode::ReadWrite),
+            )),
+            _,
+        )) if address_space == AddressSpace::Storage => access_mode,
+        // TODO: The error message could be better, see: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1732
         Some((_, expression)) => {
             result.push_diagnostic(InferenceDiagnostic::UnexpectedTemplateArgument { expression });
             address_space.default_access_mode()

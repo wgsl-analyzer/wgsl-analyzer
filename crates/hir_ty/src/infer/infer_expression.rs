@@ -688,7 +688,7 @@ impl<'db> ExpressionInferenceContext<'db> {
 
         match lowered {
             Lowered::Type(r#type) => {
-                Some(self.infer_type_constructor(callee, r#type, &arguments, result))
+                Some(self.infer_type_constructor(expression, callee, r#type, &arguments, result))
             },
             Lowered::ConstructibleTypeGenerator(generator) => {
                 Some(self.infer_type_generator(callee, generator, &arguments, result))
@@ -748,33 +748,38 @@ impl<'db> ExpressionInferenceContext<'db> {
     /// Constructor for a type with a fully specified template.
     fn infer_type_constructor(
         &self,
-        expression: IdentExpressionId,
+        expression: ExpressionId,
+        callee: IdentExpressionId,
         r#type: Type,
         arguments: &[(ExpressionId, Type)],
         result: &mut InferenceResult,
     ) -> Type {
         if !r#type.is_constructible(self.db) && !r#type.is_err(self.db) {
-            result.push_diagnostic(InferenceDiagnostic::NotConstructible { expression, r#type });
+            result.push_diagnostic(InferenceDiagnostic::TypeMismatch {
+                expression,
+                expected: TypeExpectation::Constructible,
+                actual: r#type,
+            });
             // continue with inference just to give me helpful diagnostics and types
         }
         match r#type.kind(self.db) {
             TypeKind::Scalar(scalar_type) => {
-                self.infer_scalar_constructor(expression, r#type, arguments, scalar_type, result)
+                self.infer_scalar_constructor(callee, r#type, arguments, scalar_type, result)
             },
             TypeKind::Array(array_type) => {
-                self.infer_array_constructor(expression, r#type, arguments, &array_type, result)
+                self.infer_array_constructor(callee, r#type, arguments, &array_type, result)
             },
             TypeKind::Vector(vector_type) => {
-                self.infer_vector_constructor(expression, r#type, arguments, &vector_type, result)
+                self.infer_vector_constructor(callee, r#type, arguments, &vector_type, result)
             },
             TypeKind::Matrix(matrix_type) => {
-                self.infer_matrix_constructor(expression, r#type, arguments, &matrix_type, result)
+                self.infer_matrix_constructor(callee, r#type, arguments, &matrix_type, result)
             },
             TypeKind::Struct(struct_id) => {
-                self.infer_struct_constructor(expression, r#type, arguments, struct_id, result)
+                self.infer_struct_constructor(callee, r#type, arguments, struct_id, result)
             },
             TypeKind::BuiltinStruct(builtin_struct) => self.infer_builtin_struct_constructor(
-                expression,
+                callee,
                 r#type,
                 arguments,
                 &builtin_struct,

@@ -2130,10 +2130,10 @@ fn f() {
 }
 
 #[test]
-fn arrays() {
+fn binding_arrays() {
+    // TODO: support https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1283
     check_infer(
         "
-var texture_array: array<texture_2d<f32>>;
 var texture_array_unbounded: binding_array<texture_2d<f32>, 1>;
 
 fn f() {
@@ -2142,14 +2142,14 @@ fn f() {
 }
 ",
         expect![[r#"
-            0..42 'texture_array': ref<handle, array<texture_2d<f32>>, read>
-            43..106 'textur...ounded': ref<handle, binding_array<texture_2d<f32>, 1>, read>
-            125..131 '_array': array<i32, 1>
-            134..142 'array(1)': array<integer, 1>
+            0..63 'textur...ounded': ref<handle, binding_array<texture_2d<f32>, 1>, read>
+            0..63 'textur...ounded': expected a handle type (texture, sampler, ...) but got binding_array<texture_2d<f32>, 1>
+            82..88 '_array': array<i32, 1>
+            91..99 'array(1)': array<integer, 1>
+            97..98 '1': integer
+            109..123 '_binding_array': array<i32, 1>
+            126..142 'bindin...ray(1)': array<integer, 1>
             140..141 '1': integer
-            152..166 '_binding_array': array<i32, 1>
-            169..185 'bindin...ray(1)': array<integer, 1>
-            183..184 '1': integer
         "#]],
     );
 }

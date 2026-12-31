@@ -11,7 +11,7 @@ use wgsl_types::{
     ty::SamplerType,
 };
 
-use crate::{db::HirDatabase, infer::StructInference};
+use crate::{db::HirDatabase, infer::StructInference, layout::StructLayout};
 
 impl_intern_key!(Type, TypeKind);
 impl_intern_lookup!(Type, TypeKind);
@@ -113,38 +113,12 @@ impl Type {
     /// Apply the load rule.
     ///
     /// Reference: <https://www.w3.org/TR/WGSL/#load-rule>
-    #[salsa::tracked(cycle_result = |_, _, _| false)]
+    #[salsa::tracked(returns(copy),cycle_result = |_, _, _| false)]
     pub fn is_constructible(
         self,
         db: &dyn HirDatabase,
     ) -> bool {
-        match self.kind(db) {
-            TypeKind::Error | TypeKind::Scalar(_) | TypeKind::Vector(_) | TypeKind::Matrix(_) => {
-                true
-            },
-            TypeKind::Struct(struct_id) => StructInference::of(db, struct_id)
-                .fields
-                .iter()
-                .all(|(_, field_type)| *field_type.is_constructible(db)),
-            TypeKind::BuiltinStruct(builtin_struct) => {
-                // This implementation matches naga.
-                // Builtin structs like __atomic_compare_exchange_result are "not constructible" because they are impossible to write in source code.
-                // The reason is that two underscores "__" may not begin an identifier.
-                builtin_struct
-                    .fields
-                    .iter()
-                    .all(|(_, field_type)| *field_type.is_constructible(db))
-            },
-            TypeKind::Array(array_type) => array_type.is_constructible(db),
-            TypeKind::Atomic(_)
-            | TypeKind::Texture(_)
-            | TypeKind::Sampler(_)
-            | TypeKind::Reference(_)
-            | TypeKind::Pointer(_)
-            | TypeKind::RayQuery(_)
-            | TypeKind::SwizzleView(_)
-            | TypeKind::AccelerationStructure(_) => false,
-        }
+        self.kind(db).is_constructible(db)
     }
 }
 
@@ -373,19 +347,39 @@ impl TypeKind {
     }
 
     #[must_use]
-    pub const fn is_constructable(&self) -> bool {
-        matches!(
-            self,
-            Self::Scalar(_)
-                | Self::Vector(_)
-                | Self::Matrix(_)
-                | Self::Array(ArrayType {
-                    size: ArraySize::Constant(_),
-                    inner: _,
-                    binding_array: _
-                })
-                | Self::Struct(_)
-        )
+    pub fn is_constructible(
+        &self,
+        db: &dyn HirDatabase,
+    ) -> bool {
+        #[expect(clippy::match_same_arms, reason = "document naga behavior")]
+        match self {
+            Self::Error | Self::Scalar(_) | Self::Vector(_) | Self::Matrix(_) => true,
+            Self::Struct(struct_id) => StructInference::of(db, *struct_id)
+                .fields
+                .iter()
+                .all(|(_, field_type)| field_type.is_constructible(db)),
+            Self::BuiltinStruct(builtin_struct) => {
+                // This implementation matches naga.
+                // Builtin structs like __atomic_compare_exchange_result are "not constructible" because they are impossible to write in source code.
+                // The reason is that two underscores "__" may not begin an identifier.
+                builtin_struct
+                    .fields
+                    .iter()
+                    .all(|(_, field_type)| field_type.is_constructible(db))
+            },
+            Self::Array(array_type) => array_type.is_constructible(db),
+
+            // Apparently naga says this is a constructible type. Which is cursed.
+            // https://github.com/gfx-rs/wgpu/blob/96878e1bcb9f409bd60ef4bebe52e9018a1861aa/naga/src/valid/type.rs#L979-L991
+            Self::RayQuery(_) => true,
+            Self::Atomic(_)
+            | Self::Texture(_)
+            | Self::Sampler(_)
+            | Self::Reference(_)
+            | Self::Pointer(_)
+            | Self::SwizzleView(_)
+            | Self::AccelerationStructure(_) => false,
+        }
     }
 
     #[must_use]
@@ -401,6 +395,8 @@ impl TypeKind {
                 | Self::BuiltinStruct(_)
                 | Self::Texture(_)
                 | Self::Sampler(_)
+                | Self::RayQuery(_)
+                | Self::AccelerationStructure(_)
         )
     }
 
@@ -427,6 +423,68 @@ impl TypeKind {
             | Self::SwizzleView(_)
             | Self::RayQuery(_)
             | Self::AccelerationStructure(_) => false,
+        }
+    }
+
+    /// Checks if arrays and struct members are 16 byte aligned.
+    /// Used when `uniform_buffer_standard_layout` is not supported <https://www.w3.org/TR/WGSL/#language_extension-uniform_buffer_standard_layout>.
+    pub fn is_uniform_buffer_aligned(
+        &self,
+        db: &dyn HirDatabase,
+    ) -> bool {
+        match self {
+            Self::Array(array) => {
+                let inner = array.inner.kind(db);
+                let Some(inner_alignment) = inner.align_of(db) else {
+                    return false;
+                };
+                let is_aligned = inner_alignment % 16 == 0;
+                is_aligned && inner.is_uniform_buffer_aligned(db)
+            },
+            Self::Struct(r#struct) => {
+                let Some(layout) = StructLayout::of(db, *r#struct) else {
+                    return false;
+                };
+
+                let inner = StructInference::of(db, *r#struct);
+                inner.fields.iter().all(|(field_id, r#type)| {
+                    let has_required_align_of = match r#type.kind(db) {
+                        Self::Array(_) | Self::Struct(_) => layout.fields[field_id].align % 16 == 0,
+                        Self::Scalar(_)
+                        | Self::Vector(_)
+                        | Self::Matrix(_)
+                        | Self::Atomic(_)
+                        | Self::Error
+                        | Self::BuiltinStruct(_)
+                        | Self::Texture(_)
+                        | Self::Sampler(_)
+                        | Self::Reference(_)
+                        | Self::Pointer(_)
+                        | Self::SwizzleView(_)
+                        | Self::RayQuery(_)
+                        | Self::AccelerationStructure(_) => true,
+                    };
+
+                    // When all structs are 16 byte aligned, then their size is also a multiple of 16
+                    // Struct size is defined as `roundUp(AlignOf(S), justPastLastMember)`
+                    // Therefore, the element after a struct will have an offset that is a multiple of 16
+
+                    has_required_align_of && r#type.kind(db).is_uniform_buffer_aligned(db)
+                })
+            },
+            Self::Scalar(_)
+            | Self::Vector(_)
+            | Self::Matrix(_)
+            | Self::Atomic(_)
+            | Self::Error
+            | Self::BuiltinStruct(_)
+            | Self::Texture(_)
+            | Self::Sampler(_)
+            | Self::Reference(_)
+            | Self::Pointer(_)
+            | Self::SwizzleView(_)
+            | Self::RayQuery(_)
+            | Self::AccelerationStructure(_) => true,
         }
     }
 
@@ -874,7 +932,7 @@ impl ArrayType {
         &self,
         db: &dyn HirDatabase,
     ) -> bool {
-        self.size != ArraySize::Dynamic && *self.inner.is_constructible(db)
+        self.size != ArraySize::Dynamic && self.inner.is_constructible(db)
     }
 }
 

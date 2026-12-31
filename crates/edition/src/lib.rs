@@ -199,7 +199,6 @@ pub struct ExtensionsConfig {
     /// Supports composite-value decomposition expressions where the root expression is a pointer, yielding a reference.
     pub pointer_composite_access: bool,
 
-    // TODO: actually implement https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1358
     /// Allow buffers in the uniform address space to use the same memory layout constraints as other address spaces.
     pub uniform_buffer_standard_layout: bool,
 

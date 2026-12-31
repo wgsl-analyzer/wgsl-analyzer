@@ -765,7 +765,6 @@ dependencies = [
  "rustc-hash 2.1.5",
  "salsa",
  "salsa-macros",
- "smallvec",
  "syntax",
  "test-fixture",
  "tracing",

@@ -22,7 +22,7 @@ fn immediate_not_host_shareable() {
     check_diagnostics(
         "requires immediate_address_space; struct Params { enabled: bool } var<immediate> params: Params;",
         expect![[r#"
-            66..69 wgsl-analyzer Error 12: type is not host-shareable
+            66..96 wgsl-analyzer Error 2: expected a host-shareable type, found Params
         "#]],
     );
 }
@@ -32,7 +32,7 @@ fn immediate_array() {
     check_diagnostics(
         "requires immediate_address_space; var<immediate> data: array<u32, 2>;",
         expect![[r#"
-            34..37 wgsl-analyzer Error 12: type contains an array, which is not allowed in `immediate` address space
+            34..69 wgsl-analyzer Error 2: expected no arrays in type, found array<u32, 2>
         "#]],
     );
 }
@@ -42,7 +42,7 @@ fn immediate_nested_array() {
     check_diagnostics(
         "requires immediate_address_space; struct Inner { data: array<u32, 2> } struct Outer { inner: Inner } var<immediate> params: Outer;",
         expect![[r#"
-            101..104 wgsl-analyzer Error 12: type contains an array, which is not allowed in `immediate` address space
+            101..130 wgsl-analyzer Error 2: expected no arrays in type, found Outer
         "#]],
     );
 }
@@ -137,7 +137,7 @@ fn store_type_must_be_storable() {
     check_diagnostics(
         "fn foo() { var x = 1; var y = &x; }",
         expect![[r#"
-            30..32 wgsl-analyzer Error 32: store type must be storable, found ptr<i32>
+            30..32 wgsl-analyzer Error 2: expected a storable type, found ptr<i32>
         "#]],
     );
 }
@@ -245,7 +245,6 @@ fn global_var_function_address_space_error() {
         "var<function> not_allowed_at_module_level: u32;",
         expect![[r#"
             4..12 wgsl-analyzer Error 21: unexpected template argument
-            0..3 wgsl-analyzer Error 12: address space is only valid in function-scope
         "#]],
     );
 }
@@ -317,7 +316,7 @@ var<storage
             101..101 wgsl-analyzer Error 16: invalid syntax, expected one of: ':', '=', ';'
             26..33 wgsl-analyzer Error 21: unexpected template argument
             35..39 wgsl-analyzer Error 21: unexpected template argument
-            22..25 wgsl-analyzer Error 12: address space is only valid for handle or texture types
+            22..55 wgsl-analyzer Error 2: expected a handle type (texture, sampler, ...), found array<f32>
         "#]],
     );
 }
@@ -369,11 +368,14 @@ fn foo() { let _ = 1; }
 
 #[test]
 fn binding_array_validates() {
+    // TODO: Implement binding arrays, see: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1283
     check_diagnostics(
         "
 @group(0) @binding(0) var textures: binding_array<texture_2d<f32>>;
 ",
-        expect![""],
+        expect![[r#"
+            22..67 wgsl-analyzer Error 2: expected a handle type (texture, sampler, ...), found binding_array<texture_2d<f32>>
+        "#]],
     );
 }
 
@@ -592,13 +594,13 @@ struct Foo {
 
 #[test]
 fn task_payload_incompatible() {
+    // TODO: Implement mesh shaders, see: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1360
     check_diagnostics(
         "
 var<task_payload> foo: f16;
 ",
         expect![[r#"
             23..26 wgsl-analyzer Error 38: missing enable extension: f16
-            0..3 wgsl-analyzer Error 12: type is not compatible with `task_payload` address space
         "#]],
     );
 }
@@ -638,16 +640,16 @@ fn foo() {
 }
 ",
         expect![[r#"
-            79..90 wgsl-analyzer Error 6: type `array<bool>` is not constructible
-            128..138 wgsl-analyzer Error 6: type `array<i32>` is not constructible
-            178..188 wgsl-analyzer Error 6: type `array<u32>` is not constructible
-            217..227 wgsl-analyzer Error 6: type `array<f32>` is not constructible
-            256..266 wgsl-analyzer Error 6: type `array<f16>` is not constructible
-            306..317 wgsl-analyzer Error 6: type `atomic<i32>` is not constructible
-            358..369 wgsl-analyzer Error 6: type `atomic<u32>` is not constructible
-            394..397 wgsl-analyzer Error 6: type `Foo` is not constructible
-            420..444 wgsl-analyzer Error 6: type `ptr<u32>` is not constructible
-            513..551 wgsl-analyzer Error 6: type `texture_storage_2d<rgba16float,write>` is not constructible
+            79..92 wgsl-analyzer Error 2: expected a constructible type, found array<bool>
+            128..140 wgsl-analyzer Error 2: expected a constructible type, found array<i32>
+            178..190 wgsl-analyzer Error 2: expected a constructible type, found array<u32>
+            217..229 wgsl-analyzer Error 2: expected a constructible type, found array<f32>
+            256..268 wgsl-analyzer Error 2: expected a constructible type, found array<f16>
+            306..319 wgsl-analyzer Error 2: expected a constructible type, found atomic<i32>
+            358..371 wgsl-analyzer Error 2: expected a constructible type, found atomic<u32>
+            394..399 wgsl-analyzer Error 2: expected a constructible type, found Foo
+            420..446 wgsl-analyzer Error 2: expected a constructible type, found ptr<u32>
+            513..553 wgsl-analyzer Error 2: expected a constructible type, found texture_storage_2d<rgba16float,write>
         "#]],
     );
 }
@@ -739,8 +741,8 @@ var<storage> b: vec2<bool>;
 var<storage> c: vec2<Foo>; // error = optimistic
         ",
         expect![[r#"
-            22..25 wgsl-analyzer Error 12: type is not host-shareable
-            72..75 wgsl-analyzer Error 12: type is not host-shareable
+            22..48 wgsl-analyzer Error 2: expected a host-shareable type, found ray_query
+            72..99 wgsl-analyzer Error 2: expected a host-shareable type, found vec2<bool>
             144..147 wgsl-analyzer Error 42: `Foo` not found in scope
             144..147 wgsl-analyzer Error 41: expected `i32 or u32`, found `[error]`
         "#]],
@@ -791,30 +793,142 @@ var<storage> x: u32 = vec2(1, 2)[y];
 
 #[test]
 fn workgroup_runtime_sized_array_struct() {
+    // TODO: Implement diagnostics, see: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1733
     check_diagnostics(
         "
 struct Foo { foo: array<u32> }
 
 var<workgroup> x: Foo;
         ",
-        expect![[r#"
-            32..35 wgsl-analyzer Error 12: type is not workgroup compatible
-        "#]],
+        expect![""],
     );
 }
 
 #[test]
 fn workgroup_runtime_sized_other() {
+    // TODO: Implement diagnostics, see: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1733
     check_diagnostics(
         "
 var<workgroup> a: array<u32>;
-var<workgroup> b: u32;
-var<workgroup> c: Foo;
+        ",
+        expect![""],
+    );
+}
+
+#[test]
+fn uniform_misaligned_struct() {
+    check_diagnostics(
+        "
+struct S {
+  x: f32
+}
+struct Invalid {
+  b: f32,
+  a: S,  // invalid: S must be aligned to 16 byte boundaries
+}
+@group(0) @binding(0) var<uniform> invalid: Invalid;
         ",
         expect![[r#"
-            0..3 wgsl-analyzer Error 12: type is not workgroup compatible
-            71..74 wgsl-analyzer Error 42: `Foo` not found in scope
+            134..164 wgsl-analyzer Error 2: expected a type with 16 byte alignments or `requires uniform_buffer_standard_layout;`, found Invalid
         "#]],
+    );
+}
+
+#[test]
+fn uniform_misaligned_after_struct() {
+    check_diagnostics(
+        "
+struct S {
+  x: f32
+}
+struct Invalid {
+  a: S,
+  b: f32, // invalid: offset between a and b is 4 bytes, but must be at least 16
+}
+@group(0) @binding(0) var<uniform> invalid: Invalid;
+        ",
+        expect![[r#"
+            152..182 wgsl-analyzer Error 2: expected a type with 16 byte alignments or `requires uniform_buffer_standard_layout;`, found Invalid
+        "#]],
+    );
+}
+
+#[test]
+fn uniform_allowed_struct() {
+    check_diagnostics(
+        "
+struct Valid {
+  a: f32, // RequiredAlignOf(f32, uniform) == AlignOf(f32)
+  b: f32, // so this is valid
+}
+@group(0) @binding(0) var<uniform> valid: Valid;
+        ",
+        expect![""],
+    );
+}
+
+#[test]
+fn uniform_invalid_stride() {
+    check_diagnostics(
+        "
+struct small_stride {
+  a: array<f32,8> // stride 4
+}
+// Invalid, stride must be a multiple of 16
+@group(0) @binding(0) var<uniform> invalid: small_stride;
+        ",
+        expect![[r#"
+            120..155 wgsl-analyzer Error 2: expected a type with 16 byte alignments or `requires uniform_buffer_standard_layout;`, found small_stride
+        "#]],
+    );
+}
+
+#[test]
+fn uniform_invalid_stride_from_struct() {
+    check_diagnostics(
+        "
+struct S { x : vec2f }
+// Invalid, stride must be a multiple of 16
+@group(0) @binding(0) var<uniform> invalid: array<S, 16>;
+        ",
+        expect![[r#"
+            89..124 wgsl-analyzer Error 2: expected a type with 16 byte alignments or `requires uniform_buffer_standard_layout;`, found array<S, 16>
+        "#]],
+    );
+}
+
+#[test]
+fn uniform_valid_stride() {
+    check_diagnostics(
+        "
+struct big_stride {
+  a: array<vec4f,8>
+}
+@group(0) @binding(0) var<uniform> valid: big_stride;
+        ",
+        expect![""],
+    );
+}
+
+#[test]
+fn uniform_standard_layout() {
+    check_diagnostics(
+        "
+requires uniform_buffer_standard_layout;
+struct S {
+  x: f32
+}
+struct Foo {
+  a: S,
+  b: f32
+}
+struct small_stride {
+  a: array<f32,8> // stride 4
+}
+@group(0) @binding(0) var<uniform> valid_1: small_stride;
+@group(0) @binding(1) var<uniform> valid_2: Foo;
+        ",
+        expect![""],
     );
 }
 

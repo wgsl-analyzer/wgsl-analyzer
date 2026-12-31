@@ -279,7 +279,7 @@ fn store_type_must_be_storable() {
             36..43 'bar_ptr': ref<function, [error], read_write>
             46..50 '&bar': ptr<function, i32, read_write>
             47..50 'bar': ref<function, i32, read_write>
-            46..50 '&bar': expected storable type but got `ptr<function, i32, read_write>`
+            46..50 '&bar': expected a storable type but got ptr<function, i32, read_write>
         "#]],
     );
 }
@@ -983,13 +983,14 @@ fn const_u32_as_array_size() {
     check_infer(
         "
         const maxLayers = 12u;
-        var layers: array<f32, maxLayers>;
+        var<private> layers: array<f32, maxLayers>;
         ",
         expect![[r#"
             0..22 'maxLayers': u32
             18..21 '12u': u32
-            23..57 'layers': ref<handle, array<f32>, read>
-            46..55 'maxLayers': expected integer but got [error]
+            23..66 'layers': ref<private, array<f32>, read_write>
+            55..64 'maxLayers': expected integer but got [error]
+            23..66 'layers': expected a constructible type but got array<f32>
         "#]],
     );
 }
@@ -1066,7 +1067,7 @@ const some_i32: i32 = 1;
 fn assign_abstract_number() {
     check_infer(
         "
-var i32_from_type : i32 = 3;
+var<private> i32_from_type : i32 = 3;
 
 fn main() {
 let some_i32 = 2;
@@ -1076,16 +1077,16 @@ var f32_promotion : f32 = 5;
 }
         ",
         expect![[r#"
-            0..28 'i32_from_type': ref<handle, i32, read>
-            26..27 '3': integer
-            46..54 'some_i32': i32
-            57..58 '2': integer
-            64..72 'some_u32': u32
-            80..81 '2': integer
-            87..100 'i32_from_type': ref<function, i32, read_write>
-            109..110 '3': integer
-            116..129 'f32_promotion': ref<function, f32, read_write>
-            138..139 '5': integer
+            0..37 'i32_from_type': ref<private, i32, read_write>
+            35..36 '3': integer
+            55..63 'some_i32': i32
+            66..67 '2': integer
+            73..81 'some_u32': u32
+            89..90 '2': integer
+            96..109 'i32_from_type': ref<function, i32, read_write>
+            118..119 '3': integer
+            125..138 'f32_promotion': ref<function, f32, read_write>
+            147..148 '5': integer
         "#]],
     );
 }
@@ -1699,14 +1700,14 @@ fn foo(bar: i64, baz: u64) {}
 fn no_builtin_overload() {
     check_infer(
         "
-        var x = 1f + mat2x2f();
+        const x = 1f + mat2x2f();
         ",
         expect![[r#"
-            0..23 'x': ref<handle, [error], read>
-            8..10 '1f': f32
-            8..22 '1f + mat2x2f()': [error]
-            13..22 'mat2x2f()': mat2x2<f32>
-            8..22 '1f + mat2x2f()': cannot use binary operator `+` with operands `f32` and `mat2x2<f32>`
+            0..25 'x': [error]
+            10..12 '1f': f32
+            10..24 '1f + mat2x2f()': [error]
+            15..24 'mat2x2f()': mat2x2<f32>
+            10..24 '1f + mat2x2f()': cannot use binary operator `+` with operands `f32` and `mat2x2<f32>`
         "#]],
     );
 }
@@ -1715,13 +1716,13 @@ fn no_builtin_overload() {
 fn deref_not_a_pointer() {
     check_infer(
         "
-        var x = *1f;
+        var<private> x = *1f;
         ",
         expect![[r#"
-            0..12 'x': ref<handle, [error], read>
-            8..11 '*1f': [error]
-            9..11 '1f': f32
-            8..11 '*1f': cannot use unary operator `*` on type `f32`
+            0..21 'x': ref<private, [error], read_write>
+            17..20 '*1f': [error]
+            18..20 '1f': f32
+            17..20 '*1f': cannot use unary operator `*` on type `f32`
         "#]],
     );
 }
@@ -1730,15 +1731,15 @@ fn deref_not_a_pointer() {
 fn no_constructor() {
     check_infer(
         "
-        var x = vec2f(1, 2, 3);
+        const x = vec2f(1, 2, 3);
         ",
         expect![[r#"
-            0..23 'x': ref<handle, vec2<f32>, read>
-            8..22 'vec2f(1, 2, 3)': vec2<f32>
-            14..15 '1': integer
-            17..18 '2': integer
-            20..21 '3': integer
-            8..13 'vec2f': no overload of constructor `vec2<f32>` found for arguments of type (integer, integer, integer)
+            0..25 'x': vec2<f32>
+            10..24 'vec2f(1, 2, 3)': vec2<f32>
+            16..17 '1': integer
+            19..20 '2': integer
+            22..23 '3': integer
+            10..15 'vec2f': no overload of constructor `vec2<f32>` found for arguments of type (integer, integer, integer)
         "#]],
     );
 }
@@ -2028,15 +2029,14 @@ fn ptr_template() {
         expect![[r#"
             18..28 'rgba8unorm': expected address space but got rgba8unorm
             8..12 'bar1': [error]
-            79..83 '123i': expected a type but got 123i
+            79..83 '123i': expected a storable type but got 123i
             60..64 'bar2': ptr<storage, [error], read_write>
             134..144 'rgba8unorm': expected access mode but got rgba8unorm
             110..114 'bar3': [error]
             159..163 'bar4': ptr<storage, i32, read>
             206..209 'f32': expected address space but got f32
             196..200 'bar5': [error]
-            248..270 'accele...ucture': expected a type but got acceleration_structure
-            229..233 'bar6': ptr<storage, [error], read>
+            229..233 'bar6': ptr<storage, acceleration_structure, read>
             309..314 'write': expected read but got write
             285..289 'bar7': ptr<uniform, i32, read>
             353..355 '1u': expected access mode but got 1u
@@ -2210,7 +2210,7 @@ fn foo() {
         expect![[r#"
             67..68 'x': Foo
             71..76 'Foo()': Foo
-            71..74 'Foo': type `Foo` is not constructible
+            71..76 'Foo()': expected a constructible type but got Foo
         "#]],
     );
 }

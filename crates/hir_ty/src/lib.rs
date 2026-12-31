@@ -7,7 +7,6 @@ pub mod function;
 pub mod infer;
 pub mod layout;
 pub mod ty;
-pub mod validate;
 
 pub mod diagnostics;
 pub mod lower;
