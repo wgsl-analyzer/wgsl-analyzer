@@ -826,14 +826,47 @@ struct S {
   x: f32
 }
 struct Invalid {
-  a: S,
-  b: f32 // invalid: offset between a and b is 4 bytes, but must be at least 16
+  b: f32,
+  a: S,  // invalid: S must be aligned to 16 byte boundaries
 }
 @group(0) @binding(0) var<uniform> invalid: Invalid;
         ",
         expect![[r#"
-            151..181 wgsl-analyzer Error 2: expected a type with 16 byte alignments or `requires uniform_buffer_standard_layout;`, found Invalid
+            134..164 wgsl-analyzer Error 2: expected a type with 16 byte alignments or `requires uniform_buffer_standard_layout;`, found Invalid
         "#]],
+    );
+}
+
+#[test]
+fn uniform_misaligned_after_struct() {
+    check_diagnostics(
+        "
+struct S {
+  x: f32
+}
+struct Invalid {
+  a: S,
+  b: f32, // invalid: offset between a and b is 4 bytes, but must be at least 16
+}
+@group(0) @binding(0) var<uniform> invalid: Invalid;
+        ",
+        expect![[r#"
+            152..182 wgsl-analyzer Error 2: expected a type with 16 byte alignments or `requires uniform_buffer_standard_layout;`, found Invalid
+        "#]],
+    );
+}
+
+#[test]
+fn uniform_allowed_struct() {
+    check_diagnostics(
+        "
+struct Valid {
+  a: f32, // RequiredAlignOf(f32, uniform) == AlignOf(f32)
+  b: f32, // so this is valid
+}
+@group(0) @binding(0) var<uniform> valid: Valid;
+        ",
+        expect![""],
     );
 }
 
@@ -850,6 +883,33 @@ struct small_stride {
         expect![[r#"
             120..155 wgsl-analyzer Error 2: expected a type with 16 byte alignments or `requires uniform_buffer_standard_layout;`, found small_stride
         "#]],
+    );
+}
+
+#[test]
+fn uniform_invalid_stride_from_struct() {
+    check_diagnostics(
+        "
+struct S { x : vec2f }
+// Invalid, stride must be a multiple of 16
+@group(0) @binding(0) var<uniform> invalid: array<S, 16>;
+        ",
+        expect![[r#"
+            89..124 wgsl-analyzer Error 2: expected a type with 16 byte alignments or `requires uniform_buffer_standard_layout;`, found array<S, 16>
+        "#]],
+    );
+}
+
+#[test]
+fn uniform_valid_stride() {
+    check_diagnostics(
+        "
+struct big_stride {
+  a: array<vec4f,8>
+}
+@group(0) @binding(0) var<uniform> valid: big_stride;
+        ",
+        expect![""],
     );
 }
 

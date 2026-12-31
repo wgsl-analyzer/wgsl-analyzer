@@ -316,51 +316,6 @@ fn struct_layout(
     Some(layout)
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StructFieldAlignments {
-    pub align: Bytes,
-    pub fields: ArenaMap<LocalFieldId, Bytes>,
-}
-#[salsa::tracked]
-impl StructFieldAlignments {
-    #[salsa::tracked(returns(as_ref))]
-    pub fn of(
-        db: &dyn HirDatabase,
-        r#struct: StructId,
-    ) -> Option<Self> {
-        struct_field_alignments(db, r#struct)
-    }
-}
-
-fn struct_field_alignments(
-    db: &dyn HirDatabase,
-    r#struct: StructId,
-) -> Option<StructFieldAlignments> {
-    let mut layout = StructFieldAlignments {
-        align: 0,
-        fields: ArenaMap::new(),
-    };
-    let signature = StructSignature::of(db, r#struct);
-    let inference = StructInference::of(db, r#struct);
-
-    for (field_id, field) in inference.fields.iter() {
-        let align = field.align(db)?;
-
-        // TODO: handle @align and @size
-        // See: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/678
-        let attributes = signature.fields[field_id].attributes;
-        if let Some((_, _custom_align)) = attributes.get_by_name("align", &signature.store) {
-            // <https://www.w3.org/TR/WGSL/#attribute-align>
-        }
-
-        layout.fields.insert(field_id, align);
-
-        layout.align = layout.align.max(align);
-    }
-
-    Some(layout)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

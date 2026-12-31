@@ -11,7 +11,7 @@ use wgsl_types::{
     ty::SamplerType,
 };
 
-use crate::{db::HirDatabase, infer::StructInference, layout::StructFieldAlignments};
+use crate::{db::HirDatabase, infer::StructInference, layout::StructLayout};
 
 impl_intern_key!(Type, TypeKind);
 impl_intern_lookup!(Type, TypeKind);
@@ -438,25 +438,48 @@ impl TypeKind {
                     return false;
                 };
                 let is_aligned = inner_alignment % 16 == 0;
-                !is_aligned && inner.is_uniform_buffer_aligned(db)
+                is_aligned && inner.is_uniform_buffer_aligned(db)
             },
             Self::Struct(r#struct) => {
-                let Some(inner_alignments) = StructFieldAlignments::of(db, *r#struct) else {
+                let Some(layout) = StructLayout::of(db, *r#struct) else {
                     return false;
                 };
-                let is_aligned = inner_alignments
-                    .fields
-                    .iter()
-                    .any(|(_, alignment)| alignment % 16 == 0);
-                if !is_aligned {
-                    return false;
-                }
 
                 let inner = StructInference::of(db, *r#struct);
-                inner
-                    .fields
-                    .iter()
-                    .all(|(_, r#type)| r#type.kind(db).is_uniform_buffer_aligned(db))
+                let mut previous_was_struct = false;
+                inner.fields.iter().all(|(field_id, r#type)| {
+                    let has_struct_offset_requirement = if previous_was_struct {
+                        previous_was_struct = false;
+                        layout.fields[field_id].offset % 16 == 0
+                    } else {
+                        true
+                    };
+
+                    let has_required_align_of = match r#type.kind(db) {
+                        Self::Array(_) => layout.fields[field_id].align % 16 == 0,
+                        Self::Struct(_) => {
+                            previous_was_struct = true;
+                            layout.fields[field_id].align % 16 == 0
+                        },
+                        Self::Scalar(_)
+                        | Self::Vector(_)
+                        | Self::Matrix(_)
+                        | Self::Atomic(_)
+                        | Self::Error
+                        | Self::BuiltinStruct(_)
+                        | Self::Texture(_)
+                        | Self::Sampler(_)
+                        | Self::Reference(_)
+                        | Self::Pointer(_)
+                        | Self::SwizzleView(_)
+                        | Self::RayQuery(_)
+                        | Self::AccelerationStructure(_) => true,
+                    };
+
+                    has_struct_offset_requirement
+                        && has_required_align_of
+                        && r#type.kind(db).is_uniform_buffer_aligned(db)
+                })
             },
             Self::Scalar(_)
             | Self::Vector(_)
