@@ -1,5 +1,7 @@
 use std::iter::zip;
 
+use num_traits::{WrappingNeg as _, WrappingShl as _};
+
 use crate::{
     Error, Instance, ShaderStage,
     conv::{Convert as _, convert, convert_inner},
@@ -7,8 +9,6 @@ use crate::{
     syntax::{AddressSpace, BinaryOperator, UnaryOperator},
     ty::{Ty as _, Type},
 };
-
-use num_traits::{WrappingNeg as _, WrappingShl as _};
 
 type E = Error;
 
@@ -136,10 +136,10 @@ impl Compwise for MatInstance {
 }
 
 macro_rules! both {
-    ($enum:ident::$var:ident, $lhs:ident, $rhs:ident) => {
+    ($enum:ident:: $var:ident, $lhs:ident, $rhs:ident) => {
         ($enum::$var($lhs), $enum::$var($rhs))
     };
-    ($enum1:ident::$var1:ident, $enum2:ident::$var2:ident, $lhs:ident, $rhs:ident) => {
+    ($enum1:ident:: $var1:ident, $enum2:ident:: $var2:ident, $lhs:ident, $rhs:ident) => {
         ($enum1::$var1($lhs), $enum2::$var2($rhs)) | ($enum2::$var2($rhs), $enum1::$var1($lhs))
     };
 }
@@ -197,6 +197,7 @@ impl LiteralInstance {
             _ => Err(E::Unary(UnaryOperator::Negation, self.ty())),
         }
     }
+
     pub fn op_or(
         &self,
         rhs: &Self,
@@ -207,6 +208,7 @@ impl LiteralInstance {
             _ => Err(error()),
         }
     }
+
     pub fn op_and(
         &self,
         rhs: &Self,
@@ -217,6 +219,7 @@ impl LiteralInstance {
             _ => Err(error()),
         }
     }
+
     pub fn op_add(
         &self,
         rhs: &Self,
@@ -281,6 +284,7 @@ impl LiteralInstance {
             _ => Err(error()),
         }
     }
+
     pub fn op_sub(
         &self,
         rhs: &Self,
@@ -345,6 +349,7 @@ impl LiteralInstance {
             _ => Err(error()),
         }
     }
+
     pub fn op_mul(
         &self,
         rhs: &Self,
@@ -409,6 +414,7 @@ impl LiteralInstance {
             _ => Err(error()),
         }
     }
+
     pub fn op_div(
         &self,
         rhs: &Self,
@@ -467,6 +473,7 @@ impl LiteralInstance {
             result
         }
     }
+
     pub fn op_rem(
         &self,
         rhs: &Self,
@@ -559,6 +566,7 @@ impl LiteralInstance {
             _ => Err(error()),
         }
     }
+
     pub fn op_add_vec(
         &self,
         rhs: &VecInstance,
@@ -566,6 +574,7 @@ impl LiteralInstance {
     ) -> Result<VecInstance, E> {
         rhs.op_add_sca(self, stage)
     }
+
     pub fn op_sub_vec(
         &self,
         rhs: &VecInstance,
@@ -575,6 +584,7 @@ impl LiteralInstance {
             .ok_or_else(|| E::Binary(BinaryOperator::Subtraction, self.ty(), rhs.ty()))?;
         rhs.compwise_unary(|r| lhs.op_sub(r, stage))
     }
+
     pub fn op_mul_vec(
         &self,
         rhs: &VecInstance,
@@ -582,6 +592,7 @@ impl LiteralInstance {
     ) -> Result<VecInstance, E> {
         rhs.op_mul_sca(self, stage)
     }
+
     pub fn op_div_vec(
         &self,
         rhs: &VecInstance,
@@ -591,6 +602,7 @@ impl LiteralInstance {
             .ok_or_else(|| E::Binary(BinaryOperator::Division, self.ty(), rhs.ty()))?;
         rhs.compwise_unary(|r| lhs.op_div(r, stage))
     }
+
     pub fn op_rem_vec(
         &self,
         rhs: &VecInstance,
@@ -600,6 +612,7 @@ impl LiteralInstance {
             .ok_or_else(|| E::Binary(BinaryOperator::Remainder, self.ty(), rhs.ty()))?;
         rhs.compwise_unary(|r| lhs.op_rem(r, stage))
     }
+
     pub fn op_mul_mat(
         &self,
         rhs: &MatInstance,
@@ -613,6 +626,7 @@ impl VecInstance {
     pub fn op_neg(&self) -> Result<Self, E> {
         self.compwise_unary(|c| c.op_neg())
     }
+
     pub fn op_add(
         &self,
         rhs: &Self,
@@ -622,6 +636,7 @@ impl VecInstance {
             .ok_or_else(|| E::Binary(BinaryOperator::Addition, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_add(r, stage))
     }
+
     pub fn op_sub(
         &self,
         rhs: &Self,
@@ -631,6 +646,7 @@ impl VecInstance {
             .ok_or_else(|| E::Binary(BinaryOperator::Subtraction, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_sub(r, stage))
     }
+
     pub fn op_mul(
         &self,
         rhs: &Self,
@@ -640,6 +656,7 @@ impl VecInstance {
             .ok_or_else(|| E::Binary(BinaryOperator::Multiplication, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_mul(r, stage))
     }
+
     pub fn op_div(
         &self,
         rhs: &Self,
@@ -649,6 +666,7 @@ impl VecInstance {
             .ok_or_else(|| E::Binary(BinaryOperator::Division, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_div(r, stage))
     }
+
     pub fn op_rem(
         &self,
         rhs: &Self,
@@ -658,6 +676,7 @@ impl VecInstance {
             .ok_or_else(|| E::Binary(BinaryOperator::Remainder, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_rem(r, stage))
     }
+
     pub fn op_add_sca(
         &self,
         rhs: &LiteralInstance,
@@ -667,6 +686,7 @@ impl VecInstance {
             .ok_or_else(|| E::Binary(BinaryOperator::Addition, self.ty(), rhs.ty()))?;
         lhs.compwise_unary(|l| l.op_add(&rhs, stage))
     }
+
     pub fn op_sub_sca(
         &self,
         rhs: &LiteralInstance,
@@ -676,6 +696,7 @@ impl VecInstance {
             .ok_or_else(|| E::Binary(BinaryOperator::Subtraction, self.ty(), rhs.ty()))?;
         lhs.compwise_unary(|l| l.op_sub(&rhs, stage))
     }
+
     pub fn op_mul_sca(
         &self,
         rhs: &LiteralInstance,
@@ -685,6 +706,7 @@ impl VecInstance {
             .ok_or_else(|| E::Binary(BinaryOperator::Multiplication, self.ty(), rhs.ty()))?;
         lhs.compwise_unary(|l| l.op_mul(&rhs, stage))
     }
+
     pub fn op_div_sca(
         &self,
         rhs: &LiteralInstance,
@@ -694,6 +716,7 @@ impl VecInstance {
             .ok_or_else(|| E::Binary(BinaryOperator::Division, self.ty(), rhs.ty()))?;
         lhs.compwise_unary(|l| l.op_div(&rhs, stage))
     }
+
     pub fn op_rem_sca(
         &self,
         rhs: &LiteralInstance,
@@ -703,6 +726,7 @@ impl VecInstance {
             .ok_or_else(|| E::Binary(BinaryOperator::Remainder, self.ty(), rhs.ty()))?;
         lhs.compwise_unary(|l| l.op_rem(&rhs, stage))
     }
+
     pub fn op_mul_mat(
         &self,
         rhs: &MatInstance,
@@ -800,6 +824,7 @@ impl Instance {
             _ => Err(E::Unary(UnaryOperator::Negation, self.ty())),
         }
     }
+
     pub fn op_or(
         &self,
         rhs: &Self,
@@ -810,6 +835,7 @@ impl Instance {
             _ => Err(error()),
         }
     }
+
     pub fn op_and(
         &self,
         rhs: &Self,
@@ -820,6 +846,7 @@ impl Instance {
             _ => Err(error()),
         }
     }
+
     pub fn op_add(
         &self,
         rhs: &Self,
@@ -834,6 +861,7 @@ impl Instance {
             _ => Err(E::Binary(BinaryOperator::Addition, self.ty(), rhs.ty())),
         }
     }
+
     pub fn op_sub(
         &self,
         rhs: &Self,
@@ -848,6 +876,7 @@ impl Instance {
             _ => Err(E::Binary(BinaryOperator::Subtraction, self.ty(), rhs.ty())),
         }
     }
+
     pub fn op_mul(
         &self,
         rhs: &Self,
@@ -870,6 +899,7 @@ impl Instance {
             )),
         }
     }
+
     pub fn op_div(
         &self,
         rhs: &Self,
@@ -887,6 +917,7 @@ impl Instance {
             _ => Err(E::Binary(BinaryOperator::Division, self.ty(), rhs.ty())),
         }
     }
+
     pub fn op_rem(
         &self,
         rhs: &Self,
@@ -934,6 +965,7 @@ impl LiteralInstance {
             _ => Err(error()),
         }
     }
+
     pub fn op_ne(
         &self,
         rhs: &Self,
@@ -956,6 +988,7 @@ impl LiteralInstance {
             _ => Err(error()),
         }
     }
+
     pub fn op_lt(
         &self,
         rhs: &Self,
@@ -978,6 +1011,7 @@ impl LiteralInstance {
             _ => Err(error()),
         }
     }
+
     pub fn op_le(
         &self,
         rhs: &Self,
@@ -1000,6 +1034,7 @@ impl LiteralInstance {
             _ => Err(error()),
         }
     }
+
     pub fn op_gt(
         &self,
         rhs: &Self,
@@ -1022,6 +1057,7 @@ impl LiteralInstance {
             _ => Err(error()),
         }
     }
+
     pub fn op_ge(
         &self,
         rhs: &Self,
@@ -1055,6 +1091,7 @@ impl VecInstance {
             .ok_or_else(|| E::Binary(BinaryOperator::Equality, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_eq(r).map(Into::into))
     }
+
     pub fn op_ne(
         &self,
         rhs: &Self,
@@ -1063,6 +1100,7 @@ impl VecInstance {
             .ok_or_else(|| E::Binary(BinaryOperator::Inequality, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_ne(r).map(Into::into))
     }
+
     pub fn op_lt(
         &self,
         rhs: &Self,
@@ -1071,6 +1109,7 @@ impl VecInstance {
             .ok_or_else(|| E::Binary(BinaryOperator::LessThan, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_lt(r).map(Into::into))
     }
+
     pub fn op_le(
         &self,
         rhs: &Self,
@@ -1079,6 +1118,7 @@ impl VecInstance {
             .ok_or_else(|| E::Binary(BinaryOperator::LessThanEqual, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_le(r).map(Into::into))
     }
+
     pub fn op_gt(
         &self,
         rhs: &Self,
@@ -1087,6 +1127,7 @@ impl VecInstance {
             .ok_or_else(|| E::Binary(BinaryOperator::GreaterThan, self.ty(), rhs.ty()))?;
         lhs.compwise_binary(&rhs, |l, r| l.op_gt(r).map(Into::into))
     }
+
     pub fn op_ge(
         &self,
         rhs: &Self,
@@ -1110,6 +1151,7 @@ impl Instance {
             _ => Err(E::Binary(BinaryOperator::Equality, self.ty(), rhs.ty())),
         }
     }
+
     pub fn op_ne(
         &self,
         rhs: &Self,
@@ -1122,6 +1164,7 @@ impl Instance {
             _ => Err(E::Binary(BinaryOperator::Inequality, self.ty(), rhs.ty())),
         }
     }
+
     pub fn op_lt(
         &self,
         rhs: &Self,
@@ -1134,6 +1177,7 @@ impl Instance {
             _ => Err(E::Binary(BinaryOperator::LessThan, self.ty(), rhs.ty())),
         }
     }
+
     pub fn op_le(
         &self,
         rhs: &Self,
@@ -1150,6 +1194,7 @@ impl Instance {
             )),
         }
     }
+
     pub fn op_gt(
         &self,
         rhs: &Self,
@@ -1162,6 +1207,7 @@ impl Instance {
             _ => Err(E::Binary(BinaryOperator::GreaterThan, self.ty(), rhs.ty())),
         }
     }
+
     pub fn op_ge(
         &self,
         rhs: &Self,
@@ -1198,6 +1244,7 @@ impl LiteralInstance {
             _ => Err(E::Unary(UnaryOperator::BitwiseComplement, self.ty())),
         }
     }
+
     /// Note: this is both the "bitwise OR" and "logical OR" operator.
     pub fn op_bitor(
         &self,
@@ -1216,6 +1263,7 @@ impl LiteralInstance {
             _ => Err(error()),
         }
     }
+
     /// Note: this is both the "bitwise AND" and "logical AND" operator.
     pub fn op_bitand(
         &self,
@@ -1234,6 +1282,7 @@ impl LiteralInstance {
             _ => Err(error()),
         }
     }
+
     pub fn op_bitxor(
         &self,
         rhs: &Self,
@@ -1250,6 +1299,7 @@ impl LiteralInstance {
             _ => Err(error()),
         }
     }
+
     pub fn op_shl(
         &self,
         rhs: &Self,
@@ -1348,6 +1398,7 @@ impl LiteralInstance {
             _ => Err(error()),
         }
     }
+
     pub fn op_shr(
         &self,
         rhs: &Self,
@@ -1400,6 +1451,7 @@ impl VecInstance {
     pub fn op_bitnot(&self) -> Result<Self, E> {
         self.compwise_unary(LiteralInstance::op_bitnot)
     }
+
     /// Note: this is both the "bitwise OR" and "logical OR" operator.
     pub fn op_bitor(
         &self,
@@ -1407,6 +1459,7 @@ impl VecInstance {
     ) -> Result<Self, E> {
         self.compwise_binary(rhs, |l, r| l.op_bitor(r))
     }
+
     /// Note: this is both the "bitwise AND" and "logical AND" operator.
     pub fn op_bitand(
         &self,
@@ -1414,12 +1467,14 @@ impl VecInstance {
     ) -> Result<Self, E> {
         self.compwise_binary(rhs, |l, r| l.op_bitand(r))
     }
+
     pub fn op_bitxor(
         &self,
         rhs: &Self,
     ) -> Result<Self, E> {
         self.compwise_binary(rhs, |l, r| l.op_bitxor(r))
     }
+
     pub fn op_shl(
         &self,
         rhs: &Self,
@@ -1427,6 +1482,7 @@ impl VecInstance {
     ) -> Result<Self, E> {
         self.compwise_binary(rhs, |l, r| l.op_shl(r, stage))
     }
+
     pub fn op_shr(
         &self,
         rhs: &Self,
@@ -1444,6 +1500,7 @@ impl Instance {
             _ => Err(E::Unary(UnaryOperator::BitwiseComplement, self.ty())),
         }
     }
+
     /// Note: this is both the "bitwise OR" and "logical OR" operator.
     pub fn op_bitor(
         &self,
@@ -1455,6 +1512,7 @@ impl Instance {
             _ => Err(E::Binary(BinaryOperator::BitwiseOr, self.ty(), rhs.ty())),
         }
     }
+
     /// Note: this is both the "bitwise AND" and "logical AND" operator.
     pub fn op_bitand(
         &self,
@@ -1466,6 +1524,7 @@ impl Instance {
             _ => Err(E::Binary(BinaryOperator::BitwiseAnd, self.ty(), rhs.ty())),
         }
     }
+
     pub fn op_bitxor(
         &self,
         rhs: &Self,
@@ -1476,6 +1535,7 @@ impl Instance {
             _ => Err(E::Binary(BinaryOperator::BitwiseXor, self.ty(), rhs.ty())),
         }
     }
+
     pub fn op_shl(
         &self,
         rhs: &Self,
@@ -1487,6 +1547,7 @@ impl Instance {
             _ => Err(E::Binary(BinaryOperator::ShiftLeft, self.ty(), rhs.ty())),
         }
     }
+
     pub fn op_shr(
         &self,
         rhs: &Self,

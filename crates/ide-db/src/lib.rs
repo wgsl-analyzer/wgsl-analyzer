@@ -12,6 +12,7 @@ pub use rustc_hash::{FxHashMap, FxHashSet, FxHasher};
 use salsa::{Database as _, Durability};
 use triomphe::Arc;
 
+pub mod definitions;
 pub mod source_change;
 pub mod text_edit;
 

@@ -24,13 +24,15 @@ use base_db::{
     EditionedFileId, FilePosition, FileRange, FileSet, RangeInfo, SourceDatabase as _, SourceRoot,
     TextRange, change::Change, input::SourceRootId,
 };
+use hir::{HirDatabase, Semantics};
+use hir_def::resolver::Resolver;
 use ide_completion::{CompletionConfig, item::CompletionItem};
-use ide_db::line_index;
+use ide_db::{definitions::Definition, line_index};
 use ide_diagnostics::{Diagnostic, DiagnosticsConfig};
 pub use line_index::{LineCol, LineIndex};
 use rustc_hash::FxHashMap;
 use salsa::{Cancelled, Database as _};
-use syntax::{Parse, SyntaxNode};
+use syntax::{AstNode, Parse, SyntaxNode, ast};
 use triomphe::Arc;
 use vfs::{FileId, VfsPath};
 use wgsl_formatter::FormattingOptions;

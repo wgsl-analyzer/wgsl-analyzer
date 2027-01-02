@@ -4,6 +4,7 @@ use hir_def::{
     resolver::Resolver,
     signature::VariableSignature,
 };
+use salsa::SalsaValue;
 use wgsl_types::syntax::AddressSpace;
 
 use crate::{
@@ -16,17 +17,17 @@ use crate::{
     ty::{Type, TypeKind},
 };
 
-#[derive(PartialEq, Eq, Debug)]
-pub struct VariableInference {
-    pub inference: InferenceResult,
+#[derive(PartialEq, Eq, Debug, SalsaValue)]
+pub struct VariableInference<'db> {
+    pub inference: InferenceResult<'db>,
     pub return_type: Type,
 }
 
 #[salsa::tracked]
-impl VariableInference {
+impl<'db> VariableInference<'db> {
     #[salsa::tracked(returns(ref), cycle_result = variable_infer_cycle)]
     pub fn of(
-        db: &dyn HirDatabase,
+        db: &'db dyn HirDatabase,
         id: GlobalVariableId,
     ) -> Self {
         variable_infer(db, id)
@@ -36,11 +37,11 @@ impl VariableInference {
 fn variable_infer(
     db: &dyn HirDatabase,
     id: GlobalVariableId,
-) -> VariableInference {
+) -> VariableInference<'_> {
     let signature_inference = variable_signature_infer_query(db, id);
     let mut result = signature_inference.inference.clone();
 
-    let resolver = Resolver::new(db, id.lookup(db).file_id);
+    let resolver = Resolver::module(db, id.lookup(db).file_id);
     let signature = VariableSignature::of(db, id);
     let inference = ExpressionInferenceContext::new(db, resolver.file_id(), &signature.store);
     inference.infer_attributes(signature.attributes, &resolver, &mut result);
@@ -148,16 +149,16 @@ fn variable_infer_cycle(
     db: &dyn HirDatabase,
     _: salsa::Id,
     id: GlobalVariableId,
-) -> VariableInference {
+) -> VariableInference<'_> {
     VariableInference {
         inference: InferenceResult::new_signature_cycle(db, ModuleDefinitionId::GlobalVariable(id)),
         return_type: TypeKind::Error.intern(db),
     }
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub(crate) struct VariableSignatureInference {
-    pub(crate) inference: InferenceResult,
+#[derive(Clone, PartialEq, Eq, Debug, SalsaValue)]
+pub(crate) struct VariableSignatureInference<'db> {
+    pub(crate) inference: InferenceResult<'db>,
     pub(crate) return_type: Option<Type>,
 }
 
@@ -166,8 +167,8 @@ pub(crate) struct VariableSignatureInference {
 pub(crate) fn variable_signature_infer_query(
     db: &dyn HirDatabase,
     id: GlobalVariableId,
-) -> VariableSignatureInference {
-    let resolver = Resolver::new(db, id.lookup(db).file_id);
+) -> VariableSignatureInference<'_> {
+    let resolver = Resolver::module(db, id.lookup(db).file_id);
     let signature = VariableSignature::of(db, id);
     let mut result = InferenceResult::new_signature(TypeKind::Error.intern(db));
 

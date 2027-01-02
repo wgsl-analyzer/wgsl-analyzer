@@ -4,32 +4,45 @@
 pub mod db;
 pub mod definition;
 pub mod diagnostics;
+mod from_id;
+pub mod semantics;
+pub mod source_analyzer;
 
-use base_db::{EditionedFileId, Intern as _, Lookup as _, SourceDatabase};
-use diagnostics::AnyDiagnostic;
+use base_db::{EditionedFileId, Lookup as _, SourceDatabase};
 use either::Either;
 use hir_def::{
-    AstIdMap, HasSource as _, InFile,
-    body::{BindingId, Body, BodySourceMap, scope::ExprScopes},
-    db::{
-        DefinitionWithBodyId, FunctionId, GlobalAssertStatementId, GlobalConstantId,
-        GlobalVariableId, ImportId, Location, ModuleDefinitionId, OverrideId, StructId,
-        TypeAliasId,
-    },
+    AstIdMap, DefinitionWithBodyId, FunctionId, GlobalAssertStatementId, GlobalConstantId,
+    GlobalVariableId, HasSource as _, ImportId, InFile, ModuleDefinitionId, OverrideId, StructId,
+    TypeAliasId,
+    body::{BindingId, Body},
     expression::{ExpressionId, StatementId},
     expression_store::{ExpressionStore, ExpressionStoreOwnerId},
     item_scope::ItemScope,
     item_tree::{ItemTree, ModuleItemId},
-    resolver::Resolver,
     signature::{FieldId, FunctionSignature, ParameterId, StructSignature},
-    type_specifier::IdentExpressionId,
 };
+pub use hir_def::{
+    expression_store::path::Path,
+    item_tree::Name,
+    mod_path::ModPath,
+    resolver::{ResolveKind, Resolver},
+};
+use hir_ty::infer::InferenceResult;
 pub use hir_ty::{AddressSpace, db::HirDatabase};
-use hir_ty::{infer::InferenceResult, ty::Type};
 use stdx::impl_from;
-use syntax::{AstNode as _, HasName as _, SyntaxNode, ast, pointer::AstPointer};
+use syntax::{AstNode as _, HasName as _, SyntaxNode, ast};
 
-use crate::diagnostics::any_diag_from_expression_store_diagnostic;
+pub use crate::{
+    diagnostics::*,
+    semantics::{Semantics, SemanticsScope},
+};
+
+/// Describes a single WESL package. It is the main interface with which a packages's dependencies interact.
+/// Mostly, it should be just a proxy for the root module.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Package {
+    pub(crate) id: base_db::Package,
+}
 
 pub trait HasSource {
     type Ast;
@@ -39,253 +52,8 @@ pub trait HasSource {
     ) -> Option<InFile<Self::Ast>>;
 }
 
-type ExprOrStatement = Either<ast::Expression, ast::Statement>;
-
-/// Nice API on top of the layers below.
-pub struct Semantics<'db> {
-    pub db: &'db dyn HirDatabase,
-}
-
-impl<'db> Semantics<'db> {
-    pub fn new(db: &'db dyn HirDatabase) -> Self {
-        Semantics { db }
-    }
-
-    #[must_use]
-    pub fn parse(
-        &self,
-        file_id: EditionedFileId,
-    ) -> ast::SourceFile {
-        file_id.parse(self.db).tree()
-    }
-
-    #[must_use]
-    pub fn analyze(
-        &self,
-        definition: DefinitionWithBodyId,
-    ) -> SourceAnalyzer<'db> {
-        SourceAnalyzer::new(self.db, definition)
-    }
-
-    /// Finds the root level container for a given node.
-    #[must_use]
-    pub fn find_container(
-        &self,
-        file_id: EditionedFileId,
-        source: &SyntaxNode,
-    ) -> Option<ChildContainer> {
-        source
-            .ancestors()
-            .find_map(|syntax| -> Option<ChildContainer> {
-                let item = ast::Item::cast(syntax)?;
-                let is_in_body = is_node_in_body(source, &item);
-                let container = self.item_to_container(file_id, item, is_in_body)?;
-                Some(container)
-            })
-    }
-
-    fn item_to_container(
-        &self,
-        file_id: EditionedFileId,
-        item: ast::Item,
-        is_in_body: bool,
-    ) -> Option<ChildContainer> {
-        let child_container = match item {
-            ast::Item::ImportStatement(import) => {
-                let definition = self.import_to_def(&InFile::new(file_id, import))?;
-                ChildContainer::ImportId(definition)
-            },
-            ast::Item::FunctionDeclaration(function_declaration) => {
-                let definition =
-                    self.function_to_def(&InFile::new(file_id, function_declaration))?;
-                if is_in_body {
-                    DefinitionWithBodyId::Function(definition).into()
-                } else {
-                    ChildContainer::FunctionId(definition)
-                }
-            },
-            ast::Item::VariableDeclaration(variable_declaration) => {
-                let definition =
-                    self.global_variable_to_def(&InFile::new(file_id, variable_declaration))?;
-                if is_in_body {
-                    DefinitionWithBodyId::GlobalVariable(definition).into()
-                } else {
-                    ChildContainer::GlobalVariableId(definition)
-                }
-            },
-            ast::Item::ConstantDeclaration(constant_declaration) => {
-                let definition =
-                    self.global_constant_to_def(&InFile::new(file_id, constant_declaration))?;
-                if is_in_body {
-                    DefinitionWithBodyId::GlobalConstant(definition).into()
-                } else {
-                    ChildContainer::GlobalConstantId(definition)
-                }
-            },
-            ast::Item::OverrideDeclaration(override_declaration) => {
-                let definition =
-                    self.global_override_to_def(&InFile::new(file_id, override_declaration))?;
-                if is_in_body {
-                    DefinitionWithBodyId::Override(definition).into()
-                } else {
-                    ChildContainer::OverrideId(definition)
-                }
-            },
-            ast::Item::TypeAliasDeclaration(type_alias_declaration) => {
-                let definition =
-                    self.global_type_alias_to_def(&InFile::new(file_id, type_alias_declaration))?;
-                ChildContainer::TypeAliasId(definition)
-            },
-            ast::Item::StructDeclaration(struct_declaration) => {
-                let definition =
-                    self.global_struct_to_def(&InFile::new(file_id, struct_declaration))?;
-                ChildContainer::StructId(definition)
-            },
-            ast::Item::AssertStatement(assert_statement) => {
-                let definition =
-                    self.global_assert_statement_to_def(&InFile::new(file_id, assert_statement))?;
-                if is_in_body {
-                    DefinitionWithBodyId::GlobalAssertStatement(definition).into()
-                } else {
-                    ChildContainer::GlobalAssertStatementId(definition)
-                }
-            },
-            ast::Item::GlobalCompoundDeclaration(global_compound_declaration) => {
-                global_compound_declaration
-                    .items()
-                    .find_map(|item| self.item_to_container(file_id, item, is_in_body))?
-            },
-        };
-        Some(child_container)
-    }
-
-    #[must_use]
-    pub fn resolver(
-        &self,
-        file_id: EditionedFileId,
-        source: &SyntaxNode,
-    ) -> Resolver<'db> {
-        if let Some(definition) = self.find_container(file_id, source) {
-            match definition {
-                ChildContainer::DefinitionWithBodyId(id @ DefinitionWithBodyId::Function(_)) => {
-                    if let Some(nearest_scope) = nearest_scope(source) {
-                        self.analyze(id).resolver_for(nearest_scope)
-                    } else {
-                        id.resolver(self.db)
-                    }
-                },
-                ChildContainer::DefinitionWithBodyId(id) => id.resolver(self.db),
-                ChildContainer::ImportId(_)
-                | ChildContainer::FunctionId(_)
-                | ChildContainer::GlobalVariableId(_)
-                | ChildContainer::GlobalConstantId(_)
-                | ChildContainer::OverrideId(_)
-                | ChildContainer::StructId(_)
-                | ChildContainer::GlobalAssertStatementId(_)
-                | ChildContainer::TypeAliasId(_) => {
-                    let file_id = definition.file_id(self.db);
-                    Resolver::new(self.db, file_id)
-                },
-            }
-        } else {
-            Resolver::new(self.db, file_id)
-        }
-    }
-
-    #[must_use]
-    #[expect(clippy::unused_self, reason = "intentional API")]
-    pub const fn module(
-        self,
-        file_id: EditionedFileId,
-    ) -> Module {
-        Module { file_id }
-    }
-
-    fn import_to_def(
-        &self,
-        source: &InFile<ast::ImportStatement>,
-    ) -> Option<ImportId> {
-        let ast_id_map = AstIdMap::of(self.db, source.file_id);
-        let id = ast_id_map.try_ast_id(&source.value)?;
-        Some(Location::new(source.file_id, id).intern(self.db))
-    }
-
-    fn function_to_def(
-        &self,
-        source: &InFile<ast::FunctionDeclaration>,
-    ) -> Option<FunctionId> {
-        let ast_id_map = AstIdMap::of(self.db, source.file_id);
-        let id = ast_id_map.try_ast_id(&source.value)?;
-        Some(Location::new(source.file_id, id).intern(self.db))
-    }
-
-    fn global_constant_to_def(
-        &self,
-        source: &InFile<ast::ConstantDeclaration>,
-    ) -> Option<GlobalConstantId> {
-        let ast_id_map = AstIdMap::of(self.db, source.file_id);
-        let id = ast_id_map.try_ast_id(&source.value)?;
-        Some(Location::new(source.file_id, id).intern(self.db))
-    }
-
-    fn global_variable_to_def(
-        &self,
-        source: &InFile<ast::VariableDeclaration>,
-    ) -> Option<GlobalVariableId> {
-        let ast_id_map = AstIdMap::of(self.db, source.file_id);
-        let id = ast_id_map.try_ast_id(&source.value)?;
-        Some(Location::new(source.file_id, id).intern(self.db))
-    }
-
-    fn global_override_to_def(
-        &self,
-        source: &InFile<ast::OverrideDeclaration>,
-    ) -> Option<OverrideId> {
-        let ast_id_map = AstIdMap::of(self.db, source.file_id);
-        let id = ast_id_map.try_ast_id(&source.value)?;
-        Some(Location::new(source.file_id, id).intern(self.db))
-    }
-
-    fn global_type_alias_to_def(
-        &self,
-        source: &InFile<ast::TypeAliasDeclaration>,
-    ) -> Option<TypeAliasId> {
-        let ast_id_map = AstIdMap::of(self.db, source.file_id);
-        let id = ast_id_map.try_ast_id(&source.value)?;
-        Some(Location::new(source.file_id, id).intern(self.db))
-    }
-
-    fn global_struct_to_def(
-        &self,
-        source: &InFile<ast::StructDeclaration>,
-    ) -> Option<StructId> {
-        let ast_id_map = AstIdMap::of(self.db, source.file_id);
-        let id = ast_id_map.try_ast_id(&source.value)?;
-        Some(Location::new(source.file_id, id).intern(self.db))
-    }
-
-    fn global_assert_statement_to_def(
-        &self,
-        source: &InFile<ast::AssertStatement>,
-    ) -> Option<GlobalAssertStatementId> {
-        let ast_id_map = AstIdMap::of(self.db, source.file_id);
-        let id = ast_id_map.try_ast_id(&source.value)?;
-        Some(Location::new(source.file_id, id).intern(self.db))
-    }
-}
-
-#[must_use]
-pub fn nearest_scope(node: &SyntaxNode) -> Option<ExprOrStatement> {
-    node.siblings(syntax::Direction::Prev)
-        .find_map(|sib| {
-            if ExprOrStatement::can_cast(sib.kind()) {
-                ExprOrStatement::cast(sib)
-            } else {
-                None
-            }
-        })
-        .or_else(|| node.ancestors().find_map(ExprOrStatement::cast))
-}
+type ExpressionOrStatement = Either<ast::Expression, ast::Statement>;
+type ExpressionOrStatementId = Either<ExpressionId, StatementId>;
 
 fn is_node_in_body(
     node: &SyntaxNode,
@@ -379,128 +147,7 @@ impl ChildContainer {
     }
 }
 
-pub struct SourceAnalyzer<'db> {
-    pub db: &'db dyn HirDatabase,
-    pub body: &'db Body,
-    pub body_source_map: &'db BodySourceMap,
-    pub infer: &'db InferenceResult,
-    pub owner: DefinitionWithBodyId,
-}
-
-impl<'db> SourceAnalyzer<'db> {
-    fn new(
-        db: &'db dyn HirDatabase,
-        definition: DefinitionWithBodyId,
-    ) -> Self {
-        let (body, body_source_map) = Body::with_source_map(db, definition);
-        // TODO: The source analyzer should also work for signatures, see: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1728
-        let (infer, _) = InferenceResult::of_body(db, definition);
-        Self {
-            db,
-            body,
-            body_source_map,
-            infer,
-            owner: definition,
-        }
-    }
-
-    #[must_use]
-    pub fn type_of_expression(
-        &self,
-        expression: &ast::Expression,
-    ) -> Option<Type> {
-        let id = self.expression_id(expression)?;
-        Some(self.infer[id])
-    }
-
-    #[must_use]
-    pub fn type_of_binding(
-        &self,
-        binding: &ast::Name,
-    ) -> Option<Type> {
-        let id = self.binding_id(binding)?;
-        Some(self.infer[id])
-    }
-
-    #[must_use]
-    pub fn resolve_field(
-        &self,
-        field: ast::FieldExpression,
-    ) -> Option<Field> {
-        let expression = self.expression_id(&ast::Expression::FieldExpression(field))?;
-        let field = self.infer.field_resolution(expression)?;
-
-        Some(Field { id: field })
-    }
-
-    #[must_use]
-    pub fn resolver_for(
-        &self,
-        scope: ExprOrStatement,
-    ) -> Resolver<'db> {
-        let mut resolver = self.owner.resolver(self.db);
-
-        let expression_scopes = ExprScopes::of(self.db, self.owner);
-
-        let scope_id = scope
-            .map_left(|expression| {
-                let id = self.expression_id(&expression)?;
-                expression_scopes.scope_for_expression(id)
-            })
-            .map_right(|statement| {
-                let id = self.statement_id(&statement)?;
-                expression_scopes.scope_for_statement(id)
-            })
-            .into_inner();
-        let Some(scope_id) = scope_id else {
-            return resolver;
-        };
-
-        if let DefinitionWithBodyId::Function(function) = self.owner {
-            resolver = resolver.push_expression_scope(function, expression_scopes, scope_id);
-        }
-
-        resolver
-    }
-
-    #[must_use]
-    pub fn binding_id(
-        &self,
-        source: &ast::Name,
-    ) -> Option<BindingId> {
-        self.body_source_map
-            .lookup_binding(&AstPointer::new(source))
-    }
-
-    #[must_use]
-    pub fn expression_id(
-        &self,
-        source: &ast::Expression,
-    ) -> Option<ExpressionId> {
-        self.body_source_map
-            .lookup_expression(&AstPointer::new(source))
-    }
-
-    #[must_use]
-    pub fn ident_expression_id(
-        &self,
-        source: &ast::IdentExpression,
-    ) -> Option<IdentExpressionId> {
-        self.body_source_map
-            .lookup_ident_expression(&AstPointer::new(source))
-    }
-
-    #[must_use]
-    pub fn statement_id(
-        &self,
-        source: &ast::Statement,
-    ) -> Option<StatementId> {
-        self.body_source_map
-            .lookup_statement(&AstPointer::new(source))
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Copy)]
+#[derive(Debug, Clone, PartialEq, Eq, Copy, Hash)]
 pub struct Local {
     pub parent: FunctionId,
     pub binding: BindingId,
@@ -518,7 +165,7 @@ impl HasSource for Local {
             Body::with_source_map(db, DefinitionWithBodyId::Function(self.parent));
         let binding = source_map.binding_to_source(self.binding).ok()?;
         let root = file_id.parse(db).syntax();
-        Some(InFile::new(file_id, binding.to_node(&root)))
+        Some(InFile::new(file_id, binding.value.to_node(&root)))
     }
 }
 
@@ -553,7 +200,7 @@ impl HasSource for Parameter {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Copy)]
+#[derive(Debug, Clone, PartialEq, Eq, Copy, Hash)]
 pub struct Function {
     id: FunctionId,
 }
@@ -569,7 +216,7 @@ impl HasSource for Function {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Copy)]
+#[derive(Debug, Clone, PartialEq, Eq, Copy, Hash)]
 pub struct GlobalVariable {
     id: GlobalVariableId,
 }
@@ -585,7 +232,7 @@ impl HasSource for GlobalVariable {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Copy)]
+#[derive(Debug, Clone, PartialEq, Eq, Copy, Hash)]
 pub struct GlobalConstant {
     id: GlobalConstantId,
 }
@@ -601,7 +248,7 @@ impl HasSource for GlobalConstant {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Copy)]
+#[derive(Debug, Clone, PartialEq, Eq, Copy, Hash)]
 pub struct Override {
     id: OverrideId,
 }
@@ -617,7 +264,7 @@ impl HasSource for Override {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Copy)]
+#[derive(Debug, Clone, PartialEq, Eq, Copy, Hash)]
 pub struct Struct {
     id: StructId,
 }
@@ -633,7 +280,7 @@ impl HasSource for Struct {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Copy)]
+#[derive(Debug, Clone, PartialEq, Eq, Copy, Hash)]
 pub struct TypeAlias {
     id: TypeAliasId,
 }
@@ -649,7 +296,7 @@ impl HasSource for TypeAlias {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Copy)]
+#[derive(Debug, Clone, PartialEq, Eq, Copy, Hash)]
 pub struct GlobalAssertStatement {
     id: GlobalAssertStatementId,
 }
@@ -665,7 +312,7 @@ impl HasSource for GlobalAssertStatement {
     }
 }
 
-#[derive(PartialEq, Eq, Debug, Clone, Copy)]
+#[derive(PartialEq, Eq, Debug, Clone, Copy, Hash)]
 pub struct Field {
     pub id: FieldId,
 }
@@ -693,8 +340,8 @@ impl HasSource for Field {
 }
 
 /// The defs which can be visible in the module.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ModuleDef {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ModuleDefinition {
     Function(Function),
     GlobalVariable(GlobalVariable),
     GlobalConstant(GlobalConstant),
@@ -704,7 +351,7 @@ pub enum ModuleDef {
     GlobalAssertStatement(GlobalAssertStatement),
 }
 
-impl ModuleDef {
+impl ModuleDefinition {
     #[must_use]
     pub const fn as_def_id(self) -> ModuleDefinitionId {
         match self {
@@ -743,23 +390,7 @@ impl ModuleDef {
     }
 }
 
-impl From<ModuleDefinitionId> for ModuleDef {
-    fn from(def_id: ModuleDefinitionId) -> Self {
-        match def_id {
-            ModuleDefinitionId::Function(id) => Self::Function(Function { id }),
-            ModuleDefinitionId::GlobalVariable(id) => Self::GlobalVariable(GlobalVariable { id }),
-            ModuleDefinitionId::GlobalConstant(id) => Self::GlobalConstant(GlobalConstant { id }),
-            ModuleDefinitionId::Override(id) => Self::Override(Override { id }),
-            ModuleDefinitionId::Struct(id) => Self::Struct(Struct { id }),
-            ModuleDefinitionId::TypeAlias(id) => Self::TypeAlias(TypeAlias { id }),
-            ModuleDefinitionId::GlobalAssertStatement(id) => {
-                Self::GlobalAssertStatement(GlobalAssertStatement { id })
-            },
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Copy)]
+#[derive(Debug, Clone, PartialEq, Eq, Copy, Hash)]
 pub struct Module {
     pub file_id: EditionedFileId,
 }
@@ -776,23 +407,23 @@ impl HasSource for Module {
     }
 }
 
-impl Module {
+impl<'db> Module {
     pub fn definitions(
         self,
-        db: &dyn HirDatabase,
-    ) -> Vec<ModuleDef> {
+        db: &'db dyn HirDatabase,
+    ) -> Vec<ModuleDefinition> {
         let item_scope = ItemScope::of(db, self.file_id);
         item_scope
             .definitions
             .iter()
             .copied()
-            .map(ModuleDef::from)
+            .map(ModuleDefinition::from)
             .collect()
     }
 
     pub fn semantic_diagnostics(
         self,
-        db: &dyn HirDatabase,
+        db: &'db dyn HirDatabase,
         accumulator: &mut Vec<AnyDiagnostic>,
     ) {
         validate_identifiers(self.file_id, db, accumulator);
@@ -809,7 +440,7 @@ impl Module {
 
 fn semantic_diagnostics_for(
     db: &dyn HirDatabase,
-    item: ModuleDef,
+    item: ModuleDefinition,
     accumulator: &mut Vec<AnyDiagnostic>,
 ) {
     check_expression_errors(db, accumulator, item);
@@ -881,7 +512,7 @@ fn validate_identifiers(
 fn check_expression_errors(
     db: &dyn HirDatabase,
     accumulator: &mut Vec<AnyDiagnostic>,
-    item: ModuleDef,
+    item: ModuleDefinition,
 ) {
     let (_, signature_map) =
         ExpressionStore::with_source_map(db, ExpressionStoreOwnerId::Signature(item.as_def_id()));
@@ -901,14 +532,13 @@ fn check_expression_errors(
 fn check_type_errors(
     db: &dyn HirDatabase,
     accumulator: &mut Vec<AnyDiagnostic>,
-    item: ModuleDef,
+    item: ModuleDefinition,
 ) {
-    let file_id = item.as_def_id().file_id(db);
     let (_, signature_map) =
         ExpressionStore::with_source_map(db, ExpressionStoreOwnerId::Signature(item.as_def_id()));
     let signature_inference = InferenceResult::of_signature(db, item.as_def_id());
     for diagnostic in signature_inference.diagnostics() {
-        match diagnostics::to_any_diagnostic(db, diagnostic, signature_map, file_id) {
+        match AnyDiagnostic::inference_diagnostic(db, diagnostic, signature_map, None) {
             Some(diagnostic) => accumulator.push(diagnostic),
             None => {
                 tracing::warn!("could not create diagnostic from {:?}", diagnostic);
@@ -920,11 +550,11 @@ fn check_type_errors(
         let (_, body_source_map) = Body::with_source_map(db, definition);
         let (body_inference, _) = InferenceResult::of_body(db, definition);
         for diagnostic in body_inference.diagnostics() {
-            match diagnostics::to_any_diagnostic(
+            match AnyDiagnostic::inference_diagnostic(
                 db,
                 diagnostic,
                 body_source_map.expression_source_map(),
-                file_id,
+                Some(body_source_map),
             ) {
                 Some(diagnostic) => accumulator.push(diagnostic),
                 None => {

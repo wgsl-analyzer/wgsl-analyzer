@@ -1,7 +1,7 @@
 use base_db::{EditionedFileId, FilePosition, RangeInfo, SourceDatabase as _};
-use hir::{HasSource as _, Local, Semantics, definition::Definition};
+use hir::{HasSource as _, Local, Semantics};
 use hir_def::InFile;
-use ide_db::RootDatabase;
+use ide_db::{RootDatabase, definitions::Definition};
 use syntax::{AstNode as _, HasName as _, SyntaxKind};
 
 use crate::{NavigationTarget, helpers};
@@ -67,6 +67,7 @@ impl TryToNavigationTarget for Definition {
     ) -> Option<NavigationTarget> {
         let navigation =
             match self {
+                Self::Module(_) => None?,
                 Self::BuiltinFunction(name) => None?,
                 Self::BuiltinType(name) => None?,
                 Self::BuiltinTypeGenerator(name) => None?,
@@ -74,9 +75,9 @@ impl TryToNavigationTarget for Definition {
                 Self::BuiltinEnumerant(name) => None?,
                 Self::BuiltinDeclaration(name) => None?,
                 Self::Local(local) => local.try_to_navigation_target(db)?,
-                Self::ModuleDef(definition) => {
+                Self::ModuleDefinition(definition) => {
                     match definition {
-                        hir::ModuleDef::Function(function) => {
+                        hir::ModuleDefinition::Function(function) => {
                             let declaration = function.source(db)?;
 
                             let frange = declaration.original_file_range(db);
@@ -86,7 +87,7 @@ impl TryToNavigationTarget for Definition {
 
                             NavigationTarget::from_syntax(frange.file_id, frange.range, focus_range)
                         },
-                        hir::ModuleDef::GlobalVariable(variable) => {
+                        hir::ModuleDefinition::GlobalVariable(variable) => {
                             let declaration = variable.source(db)?;
 
                             let frange = declaration.original_file_range(db);
@@ -96,7 +97,7 @@ impl TryToNavigationTarget for Definition {
 
                             NavigationTarget::from_syntax(frange.file_id, frange.range, focus_range)
                         },
-                        hir::ModuleDef::GlobalConstant(constant) => {
+                        hir::ModuleDefinition::GlobalConstant(constant) => {
                             let declaration = constant.source(db)?;
 
                             let frange = declaration.original_file_range(db);
@@ -106,7 +107,7 @@ impl TryToNavigationTarget for Definition {
 
                             NavigationTarget::from_syntax(frange.file_id, frange.range, focus_range)
                         },
-                        hir::ModuleDef::Override(override_declaration) => {
+                        hir::ModuleDefinition::Override(override_declaration) => {
                             let declaration = override_declaration.source(db)?;
 
                             let frange = declaration.original_file_range(db);
@@ -116,7 +117,7 @@ impl TryToNavigationTarget for Definition {
 
                             NavigationTarget::from_syntax(frange.file_id, frange.range, focus_range)
                         },
-                        hir::ModuleDef::Struct(r#struct) => {
+                        hir::ModuleDefinition::Struct(r#struct) => {
                             let declaration = r#struct.source(db)?;
 
                             let frange = declaration.original_file_range(db);
@@ -126,7 +127,7 @@ impl TryToNavigationTarget for Definition {
 
                             NavigationTarget::from_syntax(frange.file_id, frange.range, focus_range)
                         },
-                        hir::ModuleDef::TypeAlias(type_alias) => {
+                        hir::ModuleDefinition::TypeAlias(type_alias) => {
                             let declaration = type_alias.source(db)?;
 
                             let frange = declaration.original_file_range(db);
@@ -136,7 +137,7 @@ impl TryToNavigationTarget for Definition {
 
                             NavigationTarget::from_syntax(frange.file_id, frange.range, focus_range)
                         },
-                        hir::ModuleDef::GlobalAssertStatement(global_assert_statement) => {
+                        hir::ModuleDefinition::GlobalAssertStatement(global_assert_statement) => {
                             // Goto definition makes little sense for global assert statements - but we implement it anyway to have some parity.
                             let statement = global_assert_statement.source(db)?;
 

@@ -1,3 +1,4 @@
+#![warn(unused_imports)]
 //! RPC API.
 
 mod ast_id;
@@ -16,10 +17,13 @@ pub mod signature;
 mod test_db;
 pub mod type_specifier;
 pub mod visibility;
+use std::borrow;
+
 pub use ast_id::*;
 use base_db::{EditionedFileId, FileRange, SourceDatabase, TextRange};
+pub use db::*;
 use rowan::NodeOrToken;
-use syntax::{AstNode, SyntaxNode, SyntaxToken, pointer::AstPointer};
+use syntax::{AstNode, SyntaxKind, SyntaxNode, SyntaxToken, pointer::AstPointer};
 
 pub type FxIndexSet<T> = indexmap::IndexSet<T, rustc_hash::FxBuildHasher>;
 pub type FxIndexMap<K, V> =
@@ -144,7 +148,7 @@ pub trait HasSource {
     ) -> InFile<AstPointer<Self::Value>>;
 }
 
-impl<Node: AstNode> HasSource for InFile<FileAstId<Node>> {
+impl<Node: AstNode> HasSource for Location<Node> {
     type Value = Node;
 
     fn ast_ptr(
@@ -153,5 +157,57 @@ impl<Node: AstNode> HasSource for InFile<FileAstId<Node>> {
     ) -> InFile<AstPointer<Self::Value>> {
         let ast_id_map = AstIdMap::of(db, self.file_id);
         InFile::new(self.file_id, ast_id_map.get(self.value))
+    }
+}
+
+impl<SN: borrow::Borrow<SyntaxNode>> InFile<SN> {
+    pub fn parent_ancestors(
+        self,
+        db: &dyn SourceDatabase,
+    ) -> impl Iterator<Item = InFile<SyntaxNode>> + '_ {
+        let succ = move |node: &InFile<SyntaxNode>| {
+            node.value.parent().map(|parent| node.with_value(parent))
+        };
+        std::iter::successors(succ(&self.borrow().cloned()), succ)
+    }
+
+    pub fn ancestors(
+        self,
+        db: &dyn SourceDatabase,
+    ) -> impl Iterator<Item = InFile<SyntaxNode>> + '_ {
+        let succ = move |node: &InFile<SyntaxNode>| {
+            node.value.parent().map(|parent| node.with_value(parent))
+        };
+        std::iter::successors(Some(self.borrow().cloned()), succ)
+    }
+
+    pub fn kind(&self) -> SyntaxKind {
+        self.value.borrow().kind()
+    }
+
+    pub fn text_range(&self) -> TextRange {
+        self.value.borrow().text_range()
+    }
+}
+
+impl<T> InFile<Option<T>> {
+    pub fn transpose(self) -> Option<InFile<T>> {
+        Some(InFile::new(self.file_id, self.value?))
+    }
+}
+
+impl<T> InFile<T> {
+    pub fn borrow<U>(&self) -> InFile<&U>
+    where
+        T: borrow::Borrow<U>,
+    {
+        self.with_value(self.value.borrow())
+    }
+}
+
+impl<T: Clone> InFile<&T> {
+    #[must_use]
+    pub fn cloned(&self) -> InFile<T> {
+        self.with_value(self.value.clone())
     }
 }

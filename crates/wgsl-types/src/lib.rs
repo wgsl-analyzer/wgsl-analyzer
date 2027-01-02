@@ -76,12 +76,10 @@ pub mod tplt;
 pub mod ty;
 
 pub use error::Error;
-pub use inst::Instance;
-pub use ty::Type;
-
 pub use half::f16;
-
+pub use inst::Instance;
 use tplt::TpltParam;
+pub use ty::Type;
 
 /// Function call signature.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -1,11 +1,14 @@
 //! <https://www.w3.org/TR/WGSL/#memory-layouts>
 //! .
 
+use base_db::Intern as _;
+use either::Either;
 use hir_def::{
     db::StructId,
     signature::{LocalFieldId, StructSignature},
 };
 use la_arena::ArenaMap;
+use salsa::SalsaValue;
 
 use crate::{
     db::HirDatabase,
@@ -27,115 +30,100 @@ impl ArrayType {
         &self,
         db: &dyn HirDatabase,
     ) -> Option<Bytes> {
-        Some(round_up(self.inner.align(db)?, self.inner.size(db)?))
+        Some(round_up(self.inner.align_of(db)?, self.inner.size_of(db)?))
     }
 }
 
 impl Type {
-    pub fn align(
-        self,
-        db: &dyn HirDatabase,
-    ) -> Option<Bytes> {
-        self.kind(db).align_of(db)
-    }
-
-    pub fn size(
-        self,
-        db: &dyn HirDatabase,
-    ) -> Option<Bytes> {
-        self.kind(db).size_of(db)
-    }
-}
-
-impl TypeKind {
     #[expect(clippy::doc_paragraphs_missing_punctuation, reason = "false positive")]
     /// <https://www.w3.org/TR/WGSL/#alignof>
     pub fn align_of(
-        &self,
+        self,
         db: &dyn HirDatabase,
     ) -> Option<Bytes> {
         #[expect(
             clippy::match_same_arms,
             reason = "a match arm corresponds to a table row in the specification"
         )]
-        match self {
+        match self.kind(db) {
             // <https://www.w3.org/TR/WGSL/#why-is-bool-4-bytes>
-            Self::Scalar(ScalarType::Bool) => Some(4),
-            Self::Scalar(ScalarType::I32 | ScalarType::U32 | ScalarType::F32) => Some(4),
+            TypeKind::Scalar(ScalarType::Bool) => Some(4),
+            TypeKind::Scalar(ScalarType::I32 | ScalarType::U32 | ScalarType::F32) => Some(4),
             // SHADER_INT64
-            Self::Scalar(ScalarType::I64 | ScalarType::U64) => Some(8),
-            Self::Scalar(ScalarType::F16) => Some(2),
-            Self::Scalar(ScalarType::F64) => Some(8),
-            Self::Atomic(_) => Some(4),
-            Self::Vector(VectorType {
+            TypeKind::Scalar(ScalarType::I64 | ScalarType::U64) => Some(8),
+            TypeKind::Scalar(ScalarType::F16) => Some(2),
+            TypeKind::Scalar(ScalarType::F64) => Some(8),
+            TypeKind::Atomic(_) => Some(4),
+            TypeKind::Vector(VectorType {
                 size: VecSize::Two,
                 component_type,
             }) if matches!(
                 component_type.kind(db),
-                Self::Scalar(
+                TypeKind::Scalar(
                     ScalarType::Bool | ScalarType::I32 | ScalarType::U32 | ScalarType::F32
                 )
             ) =>
             {
                 Some(8)
             },
-            Self::Vector(VectorType {
+            TypeKind::Vector(VectorType {
                 size: VecSize::Two,
                 component_type,
-            }) if matches!(component_type.kind(db), Self::Scalar(ScalarType::F16)) => Some(4),
-            Self::Vector(VectorType {
+            }) if matches!(component_type.kind(db), TypeKind::Scalar(ScalarType::F16)) => Some(4),
+            TypeKind::Vector(VectorType {
                 size: VecSize::Three,
                 component_type,
             }) if matches!(
                 component_type.kind(db),
-                Self::Scalar(
+                TypeKind::Scalar(
                     ScalarType::Bool | ScalarType::I32 | ScalarType::U32 | ScalarType::F32
                 )
             ) =>
             {
                 Some(16)
             },
-            Self::Vector(VectorType {
+            TypeKind::Vector(VectorType {
                 size: VecSize::Three,
                 component_type,
-            }) if matches!(component_type.kind(db), Self::Scalar(ScalarType::F16)) => Some(8),
-            Self::Vector(VectorType {
+            }) if matches!(component_type.kind(db), TypeKind::Scalar(ScalarType::F16)) => Some(8),
+            TypeKind::Vector(VectorType {
                 size: VecSize::Four,
                 component_type,
             }) if matches!(
                 component_type.kind(db),
-                Self::Scalar(
+                TypeKind::Scalar(
                     ScalarType::Bool | ScalarType::I32 | ScalarType::U32 | ScalarType::F32
                 )
             ) =>
             {
                 Some(16)
             },
-            Self::Vector(VectorType {
+            TypeKind::Vector(VectorType {
                 size: VecSize::Four,
                 component_type,
-            }) if matches!(component_type.kind(db), Self::Scalar(ScalarType::F16)) => Some(8),
-            Self::Matrix(matrix_type) => Self::Vector(VectorType {
+            }) if matches!(component_type.kind(db), TypeKind::Scalar(ScalarType::F16)) => Some(8),
+            TypeKind::Matrix(matrix_type) => TypeKind::Vector(VectorType {
                 size: matrix_type.rows,
                 component_type: matrix_type.inner,
             })
+            .intern(db)
             .align_of(db),
-            Self::Struct(r#struct) => {
-                let layout = StructLayout::of(db, *r#struct)?;
+            TypeKind::Struct(r#struct) => {
+                let layout = StructLayout::of(db, r#struct)?;
                 Some(layout.align)
             },
-            Self::Array(array) => array.inner.align(db),
-            Self::Error
-            | Self::Scalar(ScalarType::AbstractFloat | ScalarType::AbstractInt)
-            | Self::Vector(_)
-            | Self::SwizzleView(_)
-            | Self::BuiltinStruct(_)
-            | Self::Texture(_)
-            | Self::Sampler(_)
-            | Self::RayQuery(_)
-            | Self::AccelerationStructure(_)
-            | Self::Reference(_)
-            | Self::Pointer(_) => None,
+            TypeKind::Array(array) => array.inner.align_of(db),
+            TypeKind::Error
+            | TypeKind::Scalar(ScalarType::AbstractFloat | ScalarType::AbstractInt)
+            | TypeKind::Vector(_)
+            | TypeKind::SwizzleView(_)
+            | TypeKind::BuiltinStruct(_)
+            | TypeKind::Texture(_)
+            | TypeKind::Sampler(_)
+            | TypeKind::RayQuery(_)
+            | TypeKind::AccelerationStructure(_)
+            | TypeKind::Reference(_)
+            | TypeKind::Pointer(_) => None,
         }
     }
 
@@ -146,112 +134,114 @@ impl TypeKind {
     ///
     /// Panics if the size of the array exceeds u32.
     pub fn size_of(
-        &self,
+        self,
         db: &dyn HirDatabase,
     ) -> Option<Bytes> {
         #[expect(
             clippy::match_same_arms,
             reason = "a match arm corresponds to a table row in the specification"
         )]
-        match self {
-            Self::Scalar(ScalarType::Bool) => Some(4),
-            Self::Scalar(ScalarType::I32 | ScalarType::U32 | ScalarType::F32) => Some(4),
-            Self::Scalar(ScalarType::F16) => Some(2),
+        match self.kind(db) {
+            TypeKind::Scalar(ScalarType::Bool) => Some(4),
+            TypeKind::Scalar(ScalarType::I32 | ScalarType::U32 | ScalarType::F32) => Some(4),
+            TypeKind::Scalar(ScalarType::F16) => Some(2),
             // SHADER_INT64
-            Self::Scalar(ScalarType::I64 | ScalarType::U64) => Some(8),
-            Self::Scalar(ScalarType::F64) => Some(8),
-            Self::Atomic(_) => Some(4),
-            Self::Vector(VectorType {
+            TypeKind::Scalar(ScalarType::I64 | ScalarType::U64) => Some(8),
+            TypeKind::Scalar(ScalarType::F64) => Some(8),
+            TypeKind::Atomic(_) => Some(4),
+            TypeKind::Vector(VectorType {
                 size: VecSize::Two,
                 component_type,
             }) if matches!(
                 component_type.kind(db),
-                Self::Scalar(
+                TypeKind::Scalar(
                     ScalarType::Bool | ScalarType::I32 | ScalarType::U32 | ScalarType::F32
                 )
             ) =>
             {
                 Some(8)
             },
-            Self::Vector(VectorType {
+            TypeKind::Vector(VectorType {
                 size: VecSize::Two,
                 component_type,
-            }) if matches!(component_type.kind(db), Self::Scalar(ScalarType::F16)) => Some(4),
-            Self::Vector(VectorType {
+            }) if matches!(component_type.kind(db), TypeKind::Scalar(ScalarType::F16)) => Some(4),
+            TypeKind::Vector(VectorType {
                 size: VecSize::Three,
                 component_type,
             }) if matches!(
                 component_type.kind(db),
-                Self::Scalar(
+                TypeKind::Scalar(
                     ScalarType::Bool | ScalarType::I32 | ScalarType::U32 | ScalarType::F32
                 )
             ) =>
             {
                 Some(12)
             },
-            Self::Vector(VectorType {
+            TypeKind::Vector(VectorType {
                 size: VecSize::Four,
                 component_type,
-            }) if matches!(component_type.kind(db), Self::Scalar(ScalarType::F16)) => Some(6),
-            Self::Vector(VectorType {
+            }) if matches!(component_type.kind(db), TypeKind::Scalar(ScalarType::F16)) => Some(6),
+            TypeKind::Vector(VectorType {
                 size: VecSize::Four,
                 component_type,
             }) if matches!(
                 component_type.kind(db),
-                Self::Scalar(
+                TypeKind::Scalar(
                     ScalarType::Bool | ScalarType::I32 | ScalarType::U32 | ScalarType::F32
                 )
             ) =>
             {
                 Some(16)
             },
-            Self::Vector(VectorType {
+            TypeKind::Vector(VectorType {
                 size: VecSize::Three,
                 component_type,
-            }) if matches!(component_type.kind(db), Self::Scalar(ScalarType::F16)) => Some(8),
-            Self::Matrix(matrix_type) => Self::Vector(VectorType {
+            }) if matches!(component_type.kind(db), TypeKind::Scalar(ScalarType::F16)) => Some(8),
+            TypeKind::Matrix(matrix_type) => TypeKind::Vector(VectorType {
                 size: matrix_type.rows,
                 component_type: matrix_type.inner,
             })
+            .intern(db)
             .size_of(db)
             .map(|size| size * u32::from(matrix_type.columns.as_u8())),
-            Self::Struct(r#struct) => {
-                let layout = StructLayout::of(db, *r#struct)?;
+            TypeKind::Struct(r#struct) => {
+                let layout = StructLayout::of(db, r#struct)?;
                 Some(layout.size)
             },
-            Self::Array(array) => match array.size {
-                ArraySize::Constant(size) => {
+            TypeKind::Array(array) => match array.size {
+                ArraySize::Fixed(Either::Left(size)) => {
                     let stride = array.stride(db)?;
                     Some(size.get().checked_mul(stride).unwrap())
                 },
+                ArraySize::Fixed(Either::Right(expression)) => None,
                 ArraySize::Dynamic => None,
             },
-            Self::Error
-            | Self::Scalar(ScalarType::AbstractFloat | ScalarType::AbstractInt)
-            | Self::BuiltinStruct(_)
-            | Self::Vector(_)
-            | Self::SwizzleView(_)
-            | Self::Texture(_)
-            | Self::Sampler(_)
-            | Self::RayQuery(_)
-            | Self::AccelerationStructure(_)
-            | Self::Reference(_)
-            | Self::Pointer(_) => None,
+            TypeKind::Error
+            | TypeKind::Scalar(ScalarType::AbstractFloat | ScalarType::AbstractInt)
+            | TypeKind::BuiltinStruct(_)
+            | TypeKind::Vector(_)
+            | TypeKind::SwizzleView(_)
+            | TypeKind::Texture(_)
+            | TypeKind::Sampler(_)
+            | TypeKind::RayQuery(_)
+            | TypeKind::AccelerationStructure(_)
+            | TypeKind::Reference(_)
+            | TypeKind::Pointer(_) => None,
         }
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, SalsaValue)]
 pub struct StructLayout {
     pub size: Bytes,
     pub align: Bytes,
     pub fields: ArenaMap<LocalFieldId, FieldLayout>,
 }
 #[salsa::tracked]
-impl StructLayout {
+impl<'db> StructLayout {
     #[salsa::tracked(returns(as_ref))]
     pub fn of(
-        db: &dyn HirDatabase,
+        db: &'db dyn HirDatabase,
         r#struct: StructId,
     ) -> Option<Self> {
         struct_layout(db, r#struct)
@@ -282,8 +272,8 @@ fn struct_layout(
     // It corresponds to `OffsetOfMember(...)`
 
     for (field_id, field) in inference.fields.iter() {
-        let align = field.align(db)?;
-        let size = field.size(db)?;
+        let align = field.align_of(db)?;
+        let size = field.size_of(db)?;
 
         // TODO: handle @align and @size
         // See: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/678

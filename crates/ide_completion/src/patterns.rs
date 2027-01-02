@@ -1,11 +1,12 @@
 use base_db::TextSize;
 use hir::Semantics;
+use ide_db::RootDatabase;
 use syntax::{AstNode as _, SyntaxKind, SyntaxNode, SyntaxToken, ast};
 
 use crate::context::ImmediateLocation;
 
 pub(crate) fn determine_location(
-    _sema: &Semantics<'_>,
+    _sema: &Semantics<'_, RootDatabase>,
     _file: &SyntaxNode,
     _offset: TextSize,
     token: &SyntaxToken,

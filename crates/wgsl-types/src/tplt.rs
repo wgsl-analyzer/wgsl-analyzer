@@ -35,6 +35,7 @@ impl ArrayTemplate {
     ) -> Self {
         Self { n, ty }
     }
+
     pub fn parse(tplt: &[TpltParam]) -> Result<Self, E> {
         let (ty, n) = match tplt {
             [TpltParam::Type(ty)] => Ok((ty.clone(), None)),
@@ -60,12 +61,15 @@ impl ArrayTemplate {
             Ok(Self { n: None, ty })
         }
     }
+
     pub fn ty(&self) -> Type {
         Type::Array(Box::new(self.ty.clone()), self.n)
     }
+
     pub fn inner_ty(&self) -> Type {
         self.ty.clone()
     }
+
     pub fn n(&self) -> Option<usize> {
         self.n
     }
@@ -102,12 +106,15 @@ impl BindingArrayTemplate {
             Ok(Self { n: None, ty })
         }
     }
+
     pub fn ty(&self) -> Type {
         Type::BindingArray(Box::new(self.ty.clone()), self.n)
     }
+
     pub fn inner_ty(&self) -> Type {
         self.ty.clone()
     }
+
     pub fn n(&self) -> Option<usize> {
         self.n
     }
@@ -121,6 +128,7 @@ impl VecTemplate {
     pub fn new_unchecked(ty: Type) -> Self {
         Self { ty }
     }
+
     pub fn parse(tplt: &[TpltParam]) -> Result<Self, E> {
         let ty = match tplt {
             [TpltParam::Type(ty)] => Ok(ty.clone()),
@@ -132,12 +140,14 @@ impl VecTemplate {
             Err(Error::Builtin("vector template type must be a scalar"))
         }
     }
+
     pub fn ty(
         &self,
         n: u8,
     ) -> Type {
         Type::Vec(n, self.ty.clone().into())
     }
+
     pub fn inner_ty(&self) -> &Type {
         &self.ty
     }
@@ -159,6 +169,7 @@ impl MatTemplate {
             Err(Error::Builtin("matrix template type must be f32 or f16"))
         }
     }
+
     pub fn ty(
         &self,
         c: u8,
@@ -267,9 +278,11 @@ impl AtomicTemplate {
             Err(Error::Builtin("atomic template type must be an integer"))
         }
     }
+
     pub fn ty(&self) -> Type {
         Type::Atomic(self.ty.clone().into())
     }
+
     pub fn inner_ty(&self) -> Type {
         self.ty.clone()
     }
@@ -323,6 +336,7 @@ impl TextureTemplate {
         };
         Ok(Self { ty })
     }
+
     fn sampled_type(tplt: &[TpltParam]) -> Result<SampledType, E> {
         match tplt {
             [TpltParam::Type(ty)] => ty.try_into(),
@@ -334,6 +348,7 @@ impl TextureTemplate {
             )),
         }
     }
+
     fn texel_access(tplt: &[TpltParam]) -> Result<(TexelFormat, AccessMode), E> {
         match tplt {
             [
@@ -345,6 +360,7 @@ impl TextureTemplate {
             )),
         }
     }
+
     pub fn ty(&self) -> TextureType {
         self.ty.clone()
     }
@@ -368,6 +384,7 @@ impl BitcastTemplate {
             ))
         }
     }
+
     pub fn ty(&self) -> &Type {
         &self.ty
     }

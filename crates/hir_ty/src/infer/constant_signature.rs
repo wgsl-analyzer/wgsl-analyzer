@@ -4,6 +4,7 @@ use hir_def::{
     resolver::Resolver,
     signature::ConstantSignature,
 };
+use salsa::SalsaValue;
 
 use crate::{
     db::HirDatabase,
@@ -11,17 +12,17 @@ use crate::{
     ty::{Type, TypeKind},
 };
 
-#[derive(PartialEq, Eq, Debug)]
-pub struct ConstantInference {
-    pub inference: InferenceResult,
+#[derive(PartialEq, Eq, Debug, SalsaValue)]
+pub struct ConstantInference<'db> {
+    pub inference: InferenceResult<'db>,
     pub return_type: Type,
 }
 
 #[salsa::tracked]
-impl ConstantInference {
+impl<'db> ConstantInference<'db> {
     #[salsa::tracked(returns(ref), cycle_result = constant_infer_cycle)]
     pub fn of(
-        db: &dyn HirDatabase,
+        db: &'db dyn HirDatabase,
         id: GlobalConstantId,
     ) -> Self {
         constant_infer(db, id)
@@ -31,7 +32,7 @@ impl ConstantInference {
 fn constant_infer(
     db: &dyn HirDatabase,
     id: GlobalConstantId,
-) -> ConstantInference {
+) -> ConstantInference<'_> {
     let signature_inference = constant_signature_infer_query(db, id);
     let result = signature_inference.inference.clone();
 
@@ -54,16 +55,16 @@ fn constant_infer_cycle(
     db: &dyn HirDatabase,
     _: salsa::Id,
     id: GlobalConstantId,
-) -> ConstantInference {
+) -> ConstantInference<'_> {
     ConstantInference {
         inference: InferenceResult::new_signature_cycle(db, ModuleDefinitionId::GlobalConstant(id)),
         return_type: TypeKind::Error.intern(db),
     }
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub(crate) struct ConstantSignatureInference {
-    pub(crate) inference: InferenceResult,
+#[derive(Clone, PartialEq, Eq, Debug, SalsaValue)]
+pub(crate) struct ConstantSignatureInference<'db> {
+    pub(crate) inference: InferenceResult<'db>,
     pub(crate) return_type: Option<Type>,
 }
 
@@ -72,8 +73,8 @@ pub(crate) struct ConstantSignatureInference {
 pub(crate) fn constant_signature_infer_query(
     db: &dyn HirDatabase,
     id: GlobalConstantId,
-) -> ConstantSignatureInference {
-    let resolver = Resolver::new(db, id.lookup(db).file_id);
+) -> ConstantSignatureInference<'_> {
+    let resolver = Resolver::module(db, id.lookup(db).file_id);
     let signature = ConstantSignature::of(db, id);
     let mut result = InferenceResult::new_signature(TypeKind::Error.intern(db));
 

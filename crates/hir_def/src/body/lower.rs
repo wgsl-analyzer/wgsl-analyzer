@@ -5,13 +5,91 @@ use syntax::{
     HasAttributes as _, HasName as _, HasTemplateParameters as _, ast, pointer::AstPointer,
 };
 
-use super::{Binding, BindingId, Body, BodySourceMap, SyntheticSyntax};
+use super::{Binding, BindingId, Body, BodySourceMap};
 use crate::{
-    attributes::{self, Attribute, AttributeId, AttributeList},
+    InFile,
+    attributes::AttributeList,
     expression::{ExpressionId, Statement, StatementId, SwitchCaseSelector},
     expression_store::{ExpressionStoreSource, lower::ExprCollector},
     item_tree::Name,
 };
+
+// pub(super) fn lower_body(
+//     db: &dyn SourceDatabase,
+//     definition: DefinitionWithBodyId,
+//     syntax_node: SyntaxNodePointer,
+//     file_id: EditionedFileId,
+//     param_list: Option<ast::FunctionParameters>,
+//     name: Option<ast::Name>,
+//     root: Option<Either<ast::CompoundStatement, ast::Expression>>,
+// ) -> (Body, BodySourceMap) {
+//     let mut collector = Collector::new(db, file_id);
+//     let mut parameters = Vec::new();
+//     if let Some(param_list) = param_list {
+//         for parameter in param_list.parameters() {
+//             let binding_id = collector.collect_name_opt(parameter.name());
+//             parameters.push(binding_id);
+//         }
+//     }
+//     let root = match root {
+//         Some(Either::Left(compound_statement)) => {
+//             let allocated = collector.collect_compound_statement(&compound_statement);
+//             Some(Either::Left(allocated))
+//         },
+//         Some(Either::Right(expression)) => {
+//             let allocated = collector.collect_expression(expression);
+//             Some(Either::Right(allocated))
+//         },
+//         None => None,
+//     };
+//     collector.root = root;
+//     collector.main_binding = name.map(|name| collector.collect_name(name));
+//     let owner = definition;
+//     let current_file_id = file_id;
+//     validate_required_body(
+//         db,
+//         owner,
+//         current_file_id,
+//         syntax_node,
+//         root,
+//         &mut collector,
+//     );
+
+//     let (store, source_map) = collector.expressions.finish();
+//     collector.store = store;
+//     collector.source_map.expressions = source_map;
+//     (collector.body, collector.source_map)
+// }
+
+// fn validate_required_body(
+//     _db: &(dyn SourceDatabase + 'static),
+//     owner: DefinitionWithBodyId,
+//     current_file_id: EditionedFileId,
+//     syntax_node: SyntaxNodePointer,
+//     root: Option<Either<StatementId, ExpressionId>>,
+//     collector: &mut Collector<'_>,
+// ) {
+//     if root.is_some() {
+//         return;
+//     }
+//     let diagnostic_kind = match owner {
+//         // FIXME: add diagnostic for missing body
+//         DefinitionWithBodyId::Function(_function_id) => None,
+//         DefinitionWithBodyId::GlobalConstant(_) => Some(MissingBodyItemKind::Constant),
+//         DefinitionWithBodyId::GlobalAssertStatement(_) => Some(MissingBodyItemKind::Assert),
+//         // disallowed except for private address space
+//         DefinitionWithBodyId::GlobalVariable(_variable) => None,
+//         DefinitionWithBodyId::Override(_) => None,
+//     };
+//     if let Some(kind) = diagnostic_kind {
+//         let node = InFile::new(current_file_id, syntax_node);
+//         collector
+//             .expressions
+//             .store
+//             .diagnostics
+//             .push(ExpressionStoreDiagnostic::MissingBody { node, kind });
+//     }
+// }
 
 pub(super) fn lower_function_body(
     db: &dyn SourceDatabase,
@@ -56,6 +134,7 @@ pub(super) fn lower_override_declaration(
 
 struct Collector<'db> {
     expressions: ExprCollector<'db>,
+    #[expect(unused, reason = "TODO")]
     db: &'db dyn SourceDatabase,
     statements: Arena<Statement>,
     bindings: Arena<Binding>,
@@ -63,7 +142,7 @@ struct Collector<'db> {
 }
 
 impl Collector<'_> {
-    fn new(
+    pub(crate) fn new(
         db: &dyn SourceDatabase,
         file_id: EditionedFileId,
     ) -> Collector<'_> {
@@ -93,6 +172,7 @@ impl Collector<'_> {
         self.finish(parameters, root)
     }
 
+    // TODO: diagnostics in all collector methods
     fn collect_global_variable_declaration(
         mut self,
         declaration: &ast::VariableDeclaration,
@@ -148,10 +228,10 @@ impl Collector<'_> {
     ) -> BindingId {
         let source = AstPointer::new(&binding);
         let name = Name::from(binding);
-        self.alloc_name(Binding { name }, source)
+        self.allocate_name(Binding { name }, source)
     }
 
-    fn collect_name_opt(
+    pub(crate) fn collect_name_opt(
         &mut self,
         binding: Option<ast::Name>,
     ) -> BindingId {
@@ -171,7 +251,7 @@ impl Collector<'_> {
         }
     }
 
-    fn collect_compound_statement(
+    pub(crate) fn collect_compound_statement(
         &mut self,
         compound_statement: &ast::CompoundStatement,
     ) -> StatementId {
@@ -186,7 +266,7 @@ impl Collector<'_> {
         })
     }
 
-    fn collect_conditional_compound_statement(
+    pub(crate) fn collect_conditional_compound_statement(
         &mut self,
         compound_statement: &ast::CompoundStatement,
     ) -> StatementId {
@@ -202,29 +282,30 @@ impl Collector<'_> {
         clippy::too_many_lines,
         reason = "match with many cases. maybe split arms into functions later."
     )]
-    fn collect_statement(
+    pub(crate) fn collect_statement(
         &mut self,
         statement: &ast::Statement,
     ) -> Option<StatementId> {
         let hir_statement = match statement {
-            ast::Statement::VariableDeclaration(variable_statement) => {
-                let binding_id = self.collect_name_opt(variable_statement.name());
-                let initializer = variable_statement
+            ast::Statement::VariableDeclaration(declaration_statement) => {
+                let binding_id = self.collect_name_opt(declaration_statement.name());
+                let initializer = declaration_statement
                     .init()
                     .map(|expression| self.collect_expression(expression));
-                let type_ref = variable_statement
+                let type_ref = declaration_statement
                     .r#type()
                     .map(|type_specifier| self.expressions.collect_type_specifier(&type_specifier));
 
-                let template_parameters: Box<[_]> =
-                    if let Some(template_parameters) = variable_statement.template_parameters() {
-                        template_parameters
-                            .parameters()
-                            .map(|expression| self.collect_expression(expression))
-                            .collect()
-                    } else {
-                        Box::new([])
-                    };
+                let template_parameters: Box<[_]> = if let Some(template_parameters) =
+                    declaration_statement.template_parameters()
+                {
+                    template_parameters
+                        .parameters()
+                        .map(|expression| self.collect_expression(expression))
+                        .collect()
+                } else {
+                    Box::new([])
+                };
 
                 Statement::Variable {
                     binding_id,
@@ -233,12 +314,10 @@ impl Collector<'_> {
                     template_parameters,
                 }
             },
-            ast::Statement::ConstantDeclaration(variable_statement) => {
-                let binding_id = self.collect_name_opt(variable_statement.name());
-                let initializer = variable_statement
-                    .init()
-                    .map(|expression| self.collect_expression(expression));
-                let type_ref = variable_statement
+            ast::Statement::ConstantDeclaration(declaration_statement) => {
+                let binding_id = self.collect_name_opt(declaration_statement.name());
+                let initializer = self.collect_expression_opt(declaration_statement.init());
+                let type_ref = declaration_statement
                     .r#type()
                     .map(|type_specifier| self.expressions.collect_type_specifier(&type_specifier));
 
@@ -249,12 +328,12 @@ impl Collector<'_> {
                 }
             },
 
-            ast::Statement::LetDeclaration(variable_statement) => {
-                let binding_id = self.collect_name_opt(variable_statement.name());
-                let initializer = variable_statement
+            ast::Statement::LetDeclaration(declaration_statement) => {
+                let binding_id = self.collect_name_opt(declaration_statement.name());
+                let initializer = declaration_statement
                     .init()
                     .map(|expression| self.collect_expression(expression));
-                let type_ref = variable_statement
+                let type_ref = declaration_statement
                     .r#type()
                     .map(|type_specifier| self.expressions.collect_type_specifier(&type_specifier));
 
@@ -265,7 +344,7 @@ impl Collector<'_> {
                 }
             },
             ast::Statement::CompoundStatement(compound_statement) => {
-                if let Some(mut attributes) = statement.attributes()
+                if let Some(attributes) = statement.attributes()
                     && attributes
                         .attributes()
                         .any(|attribute| attribute.is_conditional_compilation())
@@ -457,7 +536,7 @@ impl Collector<'_> {
         Some(id)
     }
 
-    fn collect_expression(
+    pub(crate) fn collect_expression(
         &mut self,
         expression: ast::Expression,
     ) -> ExpressionId {
@@ -481,9 +560,10 @@ impl Collector<'_> {
     fn allocate_statement(
         &mut self,
         statement: Statement,
-        source: AstPointer<ast::Statement>,
+        syntax_pointer: AstPointer<ast::Statement>,
     ) -> StatementId {
-        let id = self.make_statement(statement, Ok(source.clone()));
+        let source = InFile::new(self.expressions.file_id, syntax_pointer);
+        let id = self.make_statement(statement, source.clone());
         self.source_map.statement_map.insert(source, id);
         id
     }
@@ -491,43 +571,32 @@ impl Collector<'_> {
     fn make_statement(
         &mut self,
         statement: Statement,
-        source: Result<AstPointer<ast::Statement>, SyntheticSyntax>,
+        source: InFile<AstPointer<ast::Statement>>,
     ) -> StatementId {
         let id = self.statements.alloc(statement);
         self.source_map.statement_map_back.insert(id, source);
         id
     }
 
-    fn alloc_name(
+    fn allocate_name(
         &mut self,
         binding: Binding,
-        source: AstPointer<ast::Name>,
+        syntax_pointer: AstPointer<ast::Name>,
     ) -> BindingId {
-        let id = self.make_binding(binding, Ok(source.clone()));
+        let source = InFile::new(self.expressions.file_id, syntax_pointer);
+        let id = self.bindings.alloc(binding);
+        self.source_map.binding_map_back.insert(id, source.clone());
         self.source_map.binding_map.insert(source, id);
         id
     }
 
-    fn make_binding(
-        &mut self,
-        binding: Binding,
-        source: Result<AstPointer<ast::Name>, SyntheticSyntax>,
-    ) -> BindingId {
-        let id = self.bindings.alloc(binding);
-        self.source_map.binding_map_back.insert(id, source);
-        id
-    }
-
-    fn missing_binding(&mut self) -> la_arena::Idx<Binding> {
-        self.make_binding(
-            Binding {
-                name: Name::missing(),
-            },
-            Err(SyntheticSyntax),
-        )
+    fn missing_binding(&mut self) -> BindingId {
+        self.bindings.alloc(Binding {
+            name: Name::missing(),
+        })
     }
 
     fn missing_statement(&mut self) -> StatementId {
-        self.make_statement(Statement::Missing, Err(SyntheticSyntax))
+        self.statements.alloc(Statement::Missing)
     }
 }

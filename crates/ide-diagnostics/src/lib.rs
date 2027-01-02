@@ -26,6 +26,7 @@ use vfs::FileId;
 use crate::{naga::naga_diagnostics, tint::tint_diagnostics};
 
 #[derive(Clone, Debug)]
+// TODO: type verbosity
 pub struct DiagnosticsConfig {
     /// Whether native diagnostics are enabled.
     pub enabled: bool,
@@ -212,7 +213,7 @@ pub fn semantic_diagnostics(
             let root = file_id.parse(db).syntax();
             match diagnostic {
                 AnyDiagnostic::AssignmentNotAReference { left_side, actual } => {
-                    debug_assert!(!actual.is_err(db));
+                    debug_assert!(!actual.has_error(db));
                     let source = left_side.value.to_node(&root);
                     let actual = ty::pretty::pretty_type(db, actual);
                     let frange = original_file_range(db, left_side.file_id, source.syntax());
@@ -274,7 +275,7 @@ pub fn semantic_diagnostics(
                     name,
                     r#type,
                 } => {
-                    debug_assert!(!r#type.is_err(db));
+                    debug_assert!(!r#type.has_error(db));
                     let source = expression.value.to_node(&root).syntax().parent().unwrap();
                     let r#type = ty::pretty::pretty_type(db, r#type);
                     let frange = original_file_range(db, expression.file_id, source.syntax());
@@ -285,7 +286,7 @@ pub fn semantic_diagnostics(
                     )
                 },
                 AnyDiagnostic::ArrayAccessInvalidType { expression, r#type } => {
-                    debug_assert!(!r#type.is_err(db));
+                    debug_assert!(!r#type.has_error(db));
                     let source = expression.value.to_node(&root);
                     let r#type = ty::pretty::pretty_type(db, r#type);
                     let frange = original_file_range(db, expression.file_id, source.syntax());
@@ -349,13 +350,13 @@ pub fn semantic_diagnostics(
                     r#type,
                     parameters,
                 } => {
-                    debug_assert!(!r#type.is_err(db));
+                    debug_assert!(!r#type.has_error(db));
                     let source = expression.value.to_node(&root).syntax().clone();
 
                     let parameters = parameters
                         .iter()
                         .map(|r#type| {
-                            debug_assert!(!r#type.is_err(db));
+                            debug_assert!(!r#type.has_error(db));
                             ty::pretty::pretty_type(db, *r#type)
                         })
                         .join(", ");
@@ -395,7 +396,7 @@ pub fn semantic_diagnostics(
                         let parameters = parameters
                             .iter()
                             .map(|r#type| {
-                                debug_assert!(!r#type.is_err(db));
+                                debug_assert!(!r#type.has_error(db));
                                 ty::pretty::pretty_type(db, *r#type)
                             })
                             .join(", ");
@@ -431,15 +432,11 @@ pub fn semantic_diagnostics(
                         frange.range,
                     )
                 },
-                AnyDiagnostic::CyclicType {
-                    name,
-                    range,
-                    file_id: _,
-                } => Diagnostic::new(
-                    DiagnosticCode("20"),
-                    format!("cyclic type {}", name.as_str()),
-                    range,
-                ),
+                AnyDiagnostic::CyclicItem { item } => {
+                    let source = item.value.to_node(&root);
+                    let frange = original_file_range(db, file_id, source.syntax());
+                    Diagnostic::new(DiagnosticCode("20"), "cyclic item".to_owned(), frange.range)
+                },
                 AnyDiagnostic::UnexpectedTemplateArgument { expression } => {
                     let source = expression.value.to_node(&root);
                     let frange = original_file_range(db, expression.file_id, source.syntax());
@@ -549,7 +546,7 @@ pub fn semantic_diagnostics(
                     )
                 },
                 AnyDiagnostic::UnexpectedReturnValue { expression, actual } => {
-                    debug_assert!(!actual.is_err(db));
+                    debug_assert!(!actual.has_error(db));
                     let source = expression.value.to_node(&root);
                     let r#type = ty::pretty::pretty_type(db, actual);
                     let frange = original_file_range(db, expression.file_id, source.syntax());
@@ -772,6 +769,42 @@ pub fn semantic_diagnostics(
                             )
                         },
                     }
+                },
+                AnyDiagnostic::MissingInitializer { statement } => {
+                    let source = statement.value.to_node(&root);
+                    let frange = original_file_range(db, statement.file_id, source.syntax());
+                    Diagnostic::new(
+                        DiagnosticCode("39"),
+                        "declaration is missing initializer".to_owned(),
+                        frange.range,
+                    )
+                },
+                AnyDiagnostic::NotAConstantExpression { expression } => {
+                    let source = expression.value.to_node(&root);
+                    let frange = original_file_range(db, expression.file_id, source.syntax());
+                    Diagnostic::new(
+                        DiagnosticCode("40"),
+                        "expression is not a const-expression".to_owned(),
+                        frange.range,
+                    )
+                },
+                AnyDiagnostic::NotAnOverrideExpression { expression } => {
+                    let source = expression.value.to_node(&root);
+                    let frange = original_file_range(db, expression.file_id, source.syntax());
+                    Diagnostic::new(
+                        DiagnosticCode("41"),
+                        "expression is not an override-expression".to_owned(),
+                        frange.range,
+                    )
+                },
+                AnyDiagnostic::MissingBody { node, kind: _ } => {
+                    let source = node.value.to_node(&root);
+                    let frange = original_file_range(db, node.file_id, source.syntax());
+                    Diagnostic::new(
+                        DiagnosticCode("42"),
+                        "missing required body".to_owned(),
+                        frange.range,
+                    )
                 },
             }
         })

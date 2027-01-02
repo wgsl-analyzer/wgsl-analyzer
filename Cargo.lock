@@ -748,6 +748,7 @@ dependencies = [
  "smol_str",
  "syntax",
  "test-fixture",
+ "tracing",
  "triomphe",
  "wgsl-types",
 ]
@@ -844,13 +845,18 @@ dependencies = [
 name = "ide-db"
 version = "0.0.0"
 dependencies = [
+ "arrayvec",
  "base-db",
+ "either",
+ "hir",
  "itertools 0.16.0",
  "line-index",
  "rowan",
  "rustc-hash 2.1.5",
  "salsa",
  "salsa-macros",
+ "stdx",
+ "syntax",
  "tracing",
  "triomphe",
  "vfs",

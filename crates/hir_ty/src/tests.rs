@@ -13,13 +13,13 @@ mod simple;
 mod single_diagnostics_on_errors;
 use std::{fmt::Write as _, range::RangeInclusive};
 
-use base_db::{EditionedFileId, Lookup as _, TextRange};
+use base_db::{EditionedFileId, Lookup, TextRange};
 use expect_test::Expect;
 use hir_def::{
-    HasSource as _,
+    HasSource,
     body::{Body, BodySourceMap},
     db::{DefinitionWithBodyId, GlobalVariableId, ModuleDefinitionId},
-    expression::ExpressionId,
+    expression,
     expression_store::{ExpressionSourceMap, SyntheticSyntax},
     item_scope::ItemScope,
     item_tree::Name,
@@ -30,7 +30,7 @@ use hir_def::{
     },
     type_specifier::{IdentExpressionId, IdentOrTypeId, TypeSpecifierId},
 };
-use syntax::{AstNode as _, Diagnostic, SyntaxNode};
+use syntax::{AstNode as _, Diagnostic, HasName as _, SyntaxNode, ast};
 use test_fixture::WithFixture as _;
 
 use crate::{
@@ -165,7 +165,7 @@ impl<'db> InferPrinter<'db> {
                 let (_, signature_map) = StructSignature::with_source_map(self.db, id);
                 let diagnostics = StructInference::of(self.db, id).inference.diagnostics();
                 for diagnostic in diagnostics {
-                    self.print_diagnostic(diagnostic, signature_map, buffer);
+                    self.print_diagnostic(diagnostic, signature_map, None, buffer);
                 }
             },
             ModuleDefinitionId::TypeAlias(id) => {
@@ -180,6 +180,7 @@ impl<'db> InferPrinter<'db> {
             },
         }
     }
+
     fn infer_body(
         &self,
         id: DefinitionWithBodyId,
@@ -204,7 +205,7 @@ impl<'db> InferPrinter<'db> {
 
     fn print_signature_inference_result(
         &self,
-        inference_result: &InferenceResult,
+        inference_result: &InferenceResult<'db>,
         source_map: &ExpressionSourceMap,
         buffer: &mut String,
     ) {
@@ -214,7 +215,7 @@ impl<'db> InferPrinter<'db> {
 
         for (expr, r#type) in inference_result.type_of_expression.iter() {
             let node = match source_map.expression_to_source(expr) {
-                Ok(sp) => sp.to_node(&self.root).syntax().clone(),
+                Ok(sp) => sp.value.to_node(&self.root).syntax().clone(),
                 Err(SyntheticSyntax) => continue,
             };
             types.push((node, *r#type));
@@ -231,13 +232,13 @@ impl<'db> InferPrinter<'db> {
         }
 
         for diagnostic in inference_result.diagnostics() {
-            self.print_diagnostic(diagnostic, source_map, buffer);
+            self.print_diagnostic(diagnostic, source_map, None, buffer);
         }
     }
 
     fn print_body_inference_result(
         &self,
-        inference_result: &InferenceResult,
+        inference_result: &InferenceResult<'db>,
         source_map: &BodySourceMap,
         buffer: &mut String,
     ) {
@@ -245,7 +246,7 @@ impl<'db> InferPrinter<'db> {
 
         for (binding, r#type) in inference_result.type_of_binding.iter() {
             let node = match source_map.binding_to_source(binding) {
-                Ok(sp) => sp.to_node(&self.root).syntax().clone(),
+                Ok(sp) => sp.value.to_node(&self.root).syntax().clone(),
                 Err(SyntheticSyntax) => continue,
             };
             types.push((node, *r#type));
@@ -253,7 +254,7 @@ impl<'db> InferPrinter<'db> {
 
         for (expr, r#type) in inference_result.type_of_expression.iter() {
             let node = match source_map.expression_to_source(expr) {
-                Ok(sp) => sp.to_node(&self.root).syntax().clone(),
+                Ok(sp) => sp.value.to_node(&self.root).syntax().clone(),
                 Err(SyntheticSyntax) => continue,
             };
             types.push((node, *r#type));
@@ -270,7 +271,12 @@ impl<'db> InferPrinter<'db> {
         }
 
         for diagnostic in inference_result.diagnostics() {
-            self.print_diagnostic(diagnostic, source_map.expression_source_map(), buffer);
+            self.print_diagnostic(
+                diagnostic,
+                source_map.expression_source_map(),
+                Some(source_map),
+                buffer,
+            );
         }
     }
 
@@ -293,12 +299,13 @@ impl<'db> InferPrinter<'db> {
         &self,
         diagnostic: &InferenceDiagnostic,
         source_map: &ExpressionSourceMap,
+        body_source_map: Option<&BodySourceMap>,
         buffer: &mut String,
     ) {
         match &diagnostic {
             InferenceDiagnostic::AssignmentNotAReference { actual, left_side } => {
                 debug_assert!(
-                    !actual.is_err(self.db),
+                    !actual.has_error(self.db),
                     "don't give a diagnostic for downstream issues"
                 );
                 self.print_assignment_not_a_reference(source_map, buffer, *actual, *left_side);
@@ -312,7 +319,7 @@ impl<'db> InferPrinter<'db> {
                 actual,
             } => {
                 debug_assert!(
-                    !actual.is_err(self.db),
+                    !actual.has_error(self.db),
                     "don't give a diagnostic for downstream issues"
                 );
                 self.print_type_mismatch(source_map, buffer, *expression, *expected, *actual);
@@ -323,7 +330,7 @@ impl<'db> InferPrinter<'db> {
                 actual,
             } => {
                 debug_assert!(
-                    !actual.is_err(self.db),
+                    !actual.has_error(self.db),
                     "don't give a diagnostic for downstream issues"
                 );
                 self.print_type_specifier_mismatch(
@@ -340,7 +347,7 @@ impl<'db> InferPrinter<'db> {
                 actual,
             } => {
                 debug_assert!(
-                    !actual.is_err(self.db),
+                    !actual.has_error(self.db),
                     "don't give a diagnostic for downstream issues"
                 );
                 self.print_global_variable_type_mismatch(buffer, *variable, *expected, *actual);
@@ -361,8 +368,8 @@ impl<'db> InferPrinter<'db> {
                 *expected,
                 *actual,
             ),
-            InferenceDiagnostic::CyclicType { name, range } => {
-                self.print_cyclic_type(buffer, name, *range);
+            InferenceDiagnostic::CyclicDefinition { definition } => {
+                self.print_cyclic_definition(buffer, *definition);
             },
             InferenceDiagnostic::WgslError {
                 expression,
@@ -413,14 +420,14 @@ impl<'db> InferPrinter<'db> {
                 r#type,
             } => {
                 debug_assert!(
-                    !r#type.is_err(self.db),
+                    !r#type.has_error(self.db),
                     "don't give a diagnostic for downstream issues"
                 );
                 self.print_no_such_field(source_map, buffer, *expression, name, *r#type);
             },
             InferenceDiagnostic::ArrayAccessInvalidType { expression, r#type } => {
                 debug_assert!(
-                    !r#type.is_err(self.db),
+                    !r#type.has_error(self.db),
                     "don't give a diagnostic for downstream issues"
                 );
                 self.print_array_access_invalid(source_map, buffer, *expression, *r#type);
@@ -461,6 +468,15 @@ impl<'db> InferPrinter<'db> {
                 expression,
                 extension,
             } => self.print_missing_enable_extension(source_map, buffer, *expression, *extension),
+            InferenceDiagnostic::MissingInitializer { statement } => {
+                self.print_missing_initializer(body_source_map.unwrap(), buffer, *statement);
+            },
+            InferenceDiagnostic::NotAConstantExpression { expression } => {
+                self.print_not_a_constant_expression(source_map, buffer, *expression);
+            },
+            InferenceDiagnostic::NotAnOverrideExpression { expression } => {
+                self.print_not_an_override_expression(source_map, buffer, *expression);
+            },
         }
     }
 
@@ -469,7 +485,7 @@ impl<'db> InferPrinter<'db> {
         source_map: &ExpressionSourceMap,
         buffer: &mut String,
         actual: Type,
-        left_side: ExpressionId,
+        left_side: expression::ExpressionId,
     ) {
         let Some((range, text)) = self.get_expression_range_text(source_map, left_side) else {
             return;
@@ -487,7 +503,7 @@ impl<'db> InferPrinter<'db> {
         &self,
         source_map: &ExpressionSourceMap,
         buffer: &mut String,
-        left_side: ExpressionId,
+        left_side: expression::ExpressionId,
     ) {
         let Some((range, text)) = self.get_expression_range_text(source_map, left_side) else {
             return;
@@ -504,7 +520,7 @@ impl<'db> InferPrinter<'db> {
         &self,
         source_map: &ExpressionSourceMap,
         buffer: &mut String,
-        expression: ExpressionId,
+        expression: expression::ExpressionId,
     ) {
         let Some((range, text)) = self.get_expression_range_text(source_map, expression) else {
             return;
@@ -540,7 +556,7 @@ impl<'db> InferPrinter<'db> {
         &self,
         source_map: &ExpressionSourceMap,
         buffer: &mut String,
-        expression: ExpressionId,
+        expression: expression::ExpressionId,
         expected: TypeExpectation,
         actual: Type,
     ) {
@@ -601,7 +617,7 @@ impl<'db> InferPrinter<'db> {
         &self,
         source_map: &ExpressionSourceMap,
         buffer: &mut String,
-        expression: ExpressionId,
+        expression: expression::ExpressionId,
         expected: TypeOrValueExpectation,
         actual: &String,
     ) {
@@ -716,17 +732,18 @@ impl<'db> InferPrinter<'db> {
         }
     }
 
-    #[expect(clippy::unused_self, reason = "intended API")]
-    fn print_cyclic_type(
+    fn print_cyclic_definition(
         &self,
         buffer: &mut String,
-        name: &Name,
-        range: TextRange,
+        definition: ModuleDefinitionId,
     ) {
+        let (range, text) = self.get_definition_range_text(definition);
+        let name = self.get_definition_name(definition);
         writeln!(
             buffer,
-            "{range:?}: cyclic definition for type `{}`",
-            name.as_str()
+            "{range:?}: cyclic definition for {} `{}`",
+            definition.kind(),
+            name.map_or(text, |name| name.text().to_string())
         )
         .unwrap();
     }
@@ -735,11 +752,11 @@ impl<'db> InferPrinter<'db> {
         &self,
         source_map: &ExpressionSourceMap,
         buffer: &mut String,
-        expression: ExpressionId,
+        expression: expression::ExpressionId,
         message: &str,
     ) {
         let node = match source_map.expression_to_source(expression) {
-            Ok(sp) => sp.to_node(&self.root).syntax().clone(),
+            Ok(sp) => sp.value.to_node(&self.root).syntax().clone(),
             Err(SyntheticSyntax) => return,
         };
         let (range, text) = (
@@ -757,7 +774,7 @@ impl<'db> InferPrinter<'db> {
         message: &str,
     ) {
         let node = match source_map.ident_expression_to_source(expression) {
-            Ok(sp) => sp.to_node(&self.root).syntax().clone(),
+            Ok(sp) => sp.value.to_node(&self.root).syntax().clone(),
             Err(SyntheticSyntax) => return,
         };
         let (range, text) = (
@@ -771,12 +788,12 @@ impl<'db> InferPrinter<'db> {
         &self,
         source_map: &ExpressionSourceMap,
         buffer: &mut String,
-        expression: ExpressionId,
+        expression: expression::ExpressionId,
         name: &Name,
         r#type: Type,
     ) {
         let node = match source_map.expression_to_source(expression) {
-            Ok(sp) => sp.to_node(&self.root).syntax().clone(),
+            Ok(sp) => sp.value.to_node(&self.root).syntax().clone(),
             Err(SyntheticSyntax) => return,
         };
         let (range, text) = (
@@ -797,7 +814,7 @@ impl<'db> InferPrinter<'db> {
         &self,
         source_map: &ExpressionSourceMap,
         buffer: &mut String,
-        expression: ExpressionId,
+        expression: expression::ExpressionId,
         r#type: Type,
     ) {
         let Some((range, text)) = self.get_expression_range_text(source_map, expression) else {
@@ -817,7 +834,7 @@ impl<'db> InferPrinter<'db> {
         source_map: &ExpressionSourceMap,
         buffer: &mut String,
         actual: Type,
-        expression: ExpressionId,
+        expression: expression::ExpressionId,
     ) {
         let Some((range, text)) = self.get_expression_range_text(source_map, expression) else {
             return;
@@ -854,7 +871,7 @@ impl<'db> InferPrinter<'db> {
         &self,
         source_map: &ExpressionSourceMap,
         buffer: &mut String,
-        expression: ExpressionId,
+        expression: expression::ExpressionId,
     ) {
         let Some((range, text)) = self.get_expression_range_text(source_map, expression) else {
             return;
@@ -871,7 +888,7 @@ impl<'db> InferPrinter<'db> {
         &self,
         source_map: &ExpressionSourceMap,
         buffer: &mut String,
-        expression: ExpressionId,
+        expression: expression::ExpressionId,
     ) {
         let Some((range, text)) = self.get_expression_range_text(source_map, expression) else {
             return;
@@ -888,7 +905,7 @@ impl<'db> InferPrinter<'db> {
         &self,
         source_map: &ExpressionSourceMap,
         buffer: &mut String,
-        expression: ExpressionId,
+        expression: expression::ExpressionId,
     ) {
         let Some((range, text)) = self.get_expression_range_text(source_map, expression) else {
             return;
@@ -905,7 +922,7 @@ impl<'db> InferPrinter<'db> {
         &self,
         source_map: &ExpressionSourceMap,
         buffer: &mut String,
-        expression: ExpressionId,
+        expression: expression::ExpressionId,
     ) {
         let Some((range, text)) = self.get_expression_range_text(source_map, expression) else {
             return;
@@ -929,13 +946,64 @@ impl<'db> InferPrinter<'db> {
         }
     }
 
+    fn print_missing_initializer(
+        &self,
+        source_map: &BodySourceMap,
+        buffer: &mut String,
+        statement: expression::StatementId,
+    ) {
+        let Some((range, text)) = self.get_statement_range_text(source_map, statement) else {
+            return;
+        };
+        writeln!(
+            buffer,
+            "{range:?} '{}': declaration is missing initializer",
+            ellipsize(text, 15),
+        )
+        .unwrap();
+    }
+
+    fn print_not_a_constant_expression(
+        &self,
+        source_map: &ExpressionSourceMap,
+        buffer: &mut String,
+        expression: expression::ExpressionId,
+    ) {
+        let Some((range, text)) = self.get_expression_range_text(source_map, expression) else {
+            return;
+        };
+        writeln!(
+            buffer,
+            "{range:?} '{}': expression is not a const-expression",
+            ellipsize(text, 15),
+        )
+        .unwrap();
+    }
+
+    fn print_not_an_override_expression(
+        &self,
+        source_map: &ExpressionSourceMap,
+        buffer: &mut String,
+        expression: expression::ExpressionId,
+    ) {
+        let Some((range, text)) = self.get_expression_range_text(source_map, expression) else {
+            return;
+        };
+        writeln!(
+            buffer,
+            "{range:?} '{}': expression is not an override-expression",
+            ellipsize(text, 15),
+        )
+        .unwrap();
+    }
+
     fn get_expression_range_text(
         &self,
         source_map: &ExpressionSourceMap,
-        expression: ExpressionId,
+        expression: expression::ExpressionId,
     ) -> Option<(base_db::TextRange, String)> {
         let node = match source_map.expression_to_source(expression) {
-            Ok(sp) => sp.to_node(&self.root).syntax().clone(),
+            Ok(sp) => sp.value.to_node(&self.root).syntax().clone(),
             Err(SyntheticSyntax) => return None,
         };
         let (range, text) = (
@@ -951,7 +1019,7 @@ impl<'db> InferPrinter<'db> {
         r#type: TypeSpecifierId,
     ) -> Option<(base_db::TextRange, String)> {
         let node = match source_map.type_specifier_to_source(r#type) {
-            Ok(sp) => sp.to_node(&self.root).syntax().clone(),
+            Ok(sp) => sp.value.to_node(&self.root).syntax().clone(),
             Err(SyntheticSyntax) => return None,
         };
         let (range, text) = (
@@ -967,7 +1035,7 @@ impl<'db> InferPrinter<'db> {
         ident: IdentExpressionId,
     ) -> Option<(base_db::TextRange, String)> {
         let node = match source_map.ident_expression_to_source(ident) {
-            Ok(sp) => sp.to_node(&self.root).syntax().clone(),
+            Ok(sp) => sp.value.to_node(&self.root).syntax().clone(),
             Err(SyntheticSyntax) => return None,
         };
         let (range, text) = (
@@ -1071,6 +1139,94 @@ impl<'db> InferPrinter<'db> {
             ellipsize(text, 15),
         )
         .unwrap();
+    }
+
+    fn get_statement_range_text(
+        &self,
+        source: &BodySourceMap,
+        statement: expression::StatementId,
+    ) -> Option<(base_db::TextRange, String)> {
+        let node = match source.statement_to_source(statement) {
+            Ok(sp) => sp.value.to_node(&self.root).syntax().clone(),
+            Err(SyntheticSyntax) => return None,
+        };
+        let (range, text) = (
+            node.text_range(),
+            node.text().to_string().replace('\n', " "),
+        );
+        Some((range, text))
+    }
+
+    fn get_lookup_range_text(
+        &self,
+        lookup: impl Lookup<Data = impl HasSource> + Copy,
+    ) -> (base_db::TextRange, String) {
+        let node = lookup.lookup(self.db).ast_ptr(self.db).file_syntax(self.db);
+        let (range, text) = (
+            node.text_range(),
+            node.text().to_string().replace('\n', " "),
+        );
+        (range, text)
+    }
+
+    pub fn get_definition_range_text(
+        &self,
+        definition: ModuleDefinitionId,
+    ) -> (base_db::TextRange, String) {
+        match definition {
+            ModuleDefinitionId::Function(id) => self.get_lookup_range_text(id),
+            ModuleDefinitionId::GlobalVariable(id) => self.get_lookup_range_text(id),
+            ModuleDefinitionId::GlobalConstant(id) => self.get_lookup_range_text(id),
+            ModuleDefinitionId::Override(id) => self.get_lookup_range_text(id),
+            ModuleDefinitionId::Struct(id) => self.get_lookup_range_text(id),
+            ModuleDefinitionId::TypeAlias(id) => self.get_lookup_range_text(id),
+            ModuleDefinitionId::GlobalAssertStatement(id) => self.get_lookup_range_text(id),
+        }
+    }
+
+    pub fn get_definition_name(
+        &self,
+        definition: ModuleDefinitionId,
+    ) -> Option<ast::Name> {
+        match definition {
+            ModuleDefinitionId::Function(id) => id
+                .lookup(self.db)
+                .ast_ptr(self.db)
+                .value
+                .to_node(&self.root)
+                .name(),
+            ModuleDefinitionId::GlobalVariable(id) => id
+                .lookup(self.db)
+                .ast_ptr(self.db)
+                .value
+                .to_node(&self.root)
+                .name(),
+            ModuleDefinitionId::GlobalConstant(id) => id
+                .lookup(self.db)
+                .ast_ptr(self.db)
+                .value
+                .to_node(&self.root)
+                .name(),
+            ModuleDefinitionId::GlobalAssertStatement(_) => None,
+            ModuleDefinitionId::Override(id) => id
+                .lookup(self.db)
+                .ast_ptr(self.db)
+                .value
+                .to_node(&self.root)
+                .name(),
+            ModuleDefinitionId::Struct(id) => id
+                .lookup(self.db)
+                .ast_ptr(self.db)
+                .value
+                .to_node(&self.root)
+                .name(),
+            ModuleDefinitionId::TypeAlias(id) => id
+                .lookup(self.db)
+                .ast_ptr(self.db)
+                .value
+                .to_node(&self.root)
+                .name(),
+        }
     }
 }
 

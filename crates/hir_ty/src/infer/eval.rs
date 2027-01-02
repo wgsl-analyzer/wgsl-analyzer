@@ -18,7 +18,7 @@ use crate::{
     ty::TypeKind,
 };
 
-impl ExpressionInferenceContext<'_> {
+impl<'db> ExpressionInferenceContext<'db> {
     /// Used for template checking.
     /// There, many expressions are guaranteed to evaluate to a type, or a scalar.
     /// For example, `array<f32, 3 + 5>`.
@@ -26,8 +26,8 @@ impl ExpressionInferenceContext<'_> {
     fn eval_expression(
         &self,
         expression: ExpressionId,
-        resolver: &Resolver<'_>,
-        result: &mut InferenceResult,
+        resolver: &Resolver<'db>,
+        result: &mut InferenceResult<'db>,
     ) -> Instance {
         let instance: Instance = match &self.store[expression] {
             Expression::Missing => {
@@ -77,8 +77,8 @@ impl ExpressionInferenceContext<'_> {
         _left: ExpressionId,
         _right: ExpressionId,
         _operation: BinaryOperation,
-        _resolver: &Resolver<'_>,
-        _result: &mut InferenceResult,
+        _resolver: &Resolver<'db>,
+        _result: &mut InferenceResult<'db>,
     ) -> Instance {
         // TODO: const evaluation not implemented
         // See: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/670
@@ -90,8 +90,8 @@ impl ExpressionInferenceContext<'_> {
         &self,
         expression: ExpressionId,
         operator: UnaryOperator,
-        resolver: &Resolver<'_>,
-        result: &mut InferenceResult,
+        resolver: &Resolver<'db>,
+        result: &mut InferenceResult<'db>,
     ) -> Instance {
         let operator: wgsl_types::syntax::UnaryOperator = match operator {
             UnaryOperator::Negation => wgsl_types::syntax::UnaryOperator::Negation,
@@ -142,8 +142,8 @@ impl ExpressionInferenceContext<'_> {
     pub fn evaluate_template_argument(
         &self,
         template_argument: ExpressionId,
-        resolver: &Resolver<'_>,
-        result: &mut InferenceResult,
+        resolver: &Resolver<'db>,
+        result: &mut InferenceResult<'db>,
     ) -> TypeOrValue {
         match &self.store[template_argument] {
             Expression::Ident(ident_expression) => {
@@ -214,8 +214,8 @@ impl ExpressionInferenceContext<'_> {
     pub fn eval_template_args(
         &self,
         template_parameters: &[ExpressionId],
-        resolver: &Resolver<'_>,
-        result: &mut InferenceResult,
+        resolver: &Resolver<'db>,
+        result: &mut InferenceResult<'db>,
     ) -> TemplateParameters {
         let template_parameters: VecDeque<_> = template_parameters
             .iter()

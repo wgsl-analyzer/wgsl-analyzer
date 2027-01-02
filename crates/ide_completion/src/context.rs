@@ -1,6 +1,6 @@
 use base_db::{EditionedFileId, FilePosition, TextRange};
-use hir::{ChildContainer, Semantics, nearest_scope};
-use hir_def::{item_scope::ItemScope, resolver::Resolver};
+use hir::{ChildContainer, Semantics, SemanticsScope};
+use hir_def::{InFile, item_scope::ItemScope, resolver::Resolver};
 use ide_db::RootDatabase;
 use syntax::{AstNode as _, SyntaxKind, SyntaxToken, ast};
 
@@ -9,7 +9,8 @@ use crate::{config::CompletionConfig, patterns::determine_location};
 /// `CompletionContext` is created early during completion to figure out, where
 /// exactly is the cursor, syntax-wise.
 pub(crate) struct CompletionContext<'db> {
-    pub(crate) semantics: Semantics<'db>,
+    pub(crate) semantics: Semantics<'db, RootDatabase>,
+    pub(crate) scope: SemanticsScope<'db>,
     pub(crate) file_id: EditionedFileId,
     pub(crate) db: &'db RootDatabase,
     pub(crate) position: FilePosition,
@@ -17,7 +18,6 @@ pub(crate) struct CompletionContext<'db> {
     pub(crate) file: ast::SourceFile,
     pub(crate) container: Option<ChildContainer>,
     pub(crate) completion_location: Option<ImmediateLocation>,
-    pub(crate) resolver: Resolver<'db>,
 }
 
 impl<'db> CompletionContext<'db> {
@@ -36,26 +36,18 @@ impl<'db> CompletionContext<'db> {
             .token_at_offset(position.offset)
             .left_biased()?;
 
-        let container = token
-            .parent()
-            .and_then(|parent| semantics.find_container(file_id, &parent));
+        let parent = token.parent()?;
+        // TODO: get file_id from root node inside, no file_id here
+        let parent = InFile::new(file_id, parent);
+        let scope = semantics.scope(&parent.value, file_id)?;
+        let container = semantics.find_container(parent.as_ref());
 
         let completion_location =
             determine_location(&semantics, file.syntax(), position.offset, &token);
 
-        let mut resolver = Resolver::new(db, file_id);
-
-        let nearest_scope = token.parent().and_then(|node| nearest_scope(&node));
-
-        if let Some(scope) = nearest_scope
-            && let Some(definition) = container
-            && let Some(definition) = definition.as_def_with_body_id()
-        {
-            resolver = semantics.analyze(definition).resolver_for(scope);
-        }
-
         let context = Self {
             semantics,
+            scope,
             file_id,
             db,
             position,
@@ -63,7 +55,6 @@ impl<'db> CompletionContext<'db> {
             file,
             container,
             completion_location,
-            resolver,
         };
         Some(context)
     }

@@ -3,7 +3,7 @@ use std::fmt::Debug;
 use base_db::{EditionedFileId, Lookup as _, SourceDatabase, impl_intern_key, impl_intern_lookup};
 use syntax::ast;
 
-use crate::{FileAstId, InFile, item_scope::ItemScope, resolver::Resolver};
+use crate::{FileAstId, InFile, resolver::Resolver};
 
 /// `Location` points to an AST node in any file. Corresponds to `AstId` in Rust-Analyzer.
 ///
@@ -26,6 +26,8 @@ impl_intern!(OverrideId, Location<ast::OverrideDeclaration>);
 impl_intern!(StructId, Location<ast::StructDeclaration>);
 impl_intern!(TypeAliasId, Location<ast::TypeAliasDeclaration>);
 impl_intern!(GlobalAssertStatementId, Location<ast::AssertStatement>);
+
+impl_intern!(StatementId, Location<ast::Statement>);
 
 /// Module items with a body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, salsa::Supertype)]
@@ -56,7 +58,7 @@ impl DefinitionWithBodyId {
         db: &dyn SourceDatabase,
     ) -> Resolver<'_> {
         let file_id = self.file_id(db);
-        Resolver::new(db, file_id)
+        Resolver::module(db, file_id)
     }
 }
 
@@ -90,12 +92,25 @@ impl ModuleDefinitionId {
         }
     }
 
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        match self {
+            Self::Function(id) => "function",
+            Self::GlobalVariable(id) => "variable",
+            Self::GlobalConstant(id) => "constant",
+            Self::Override(id) => "override",
+            Self::Struct(id) => "struct",
+            Self::TypeAlias(id) => "type alias",
+            Self::GlobalAssertStatement(id) => "assert",
+        }
+    }
+
     pub fn resolver(
         self,
         db: &dyn SourceDatabase,
     ) -> Resolver<'_> {
         let file_id = self.file_id(db);
-        Resolver::new(db, file_id)
+        Resolver::module(db, file_id)
     }
 
     #[must_use]

@@ -2,8 +2,10 @@ use base_db::{
     EditionedFileId, Package, SourceDatabase, builtin_package, file_package, input::PackageId,
 };
 use triomphe::Arc;
+use wgsl_types::syntax::{AccessMode, AddressSpace};
 
 use crate::{
+    DefinitionWithBodyId,
     body::{
         BindingId,
         scope::{ExprScopes, ScopeId},
@@ -13,32 +15,44 @@ use crate::{
         TypeAliasId,
     },
     expression::ExpressionId,
-    expression_store::path::Path,
+    expression_store::{ExpressionStoreOwnerId, path::Path},
     item_scope::ItemScope,
     item_tree::Name,
     mod_path::{AbsoluteModPath, PathKind},
     name_resolution::resolve_module,
+    type_specifier::TypeSpecifierId,
     visibility::Visibility,
 };
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub enum Scope<'db> {
     /// Local bindings. Expression scopes point at their parent expression scopes, thus only the innermost scope needs to be added to the resolver.
-    Expression(ExpressionScope<'db>),
+    Function(FunctionScope<'db>),
     /// The items inside a module.
     Module(ModuleScope),
     /// Predeclared WGSL items.
     Builtin,
 }
 
-#[derive(Clone)]
-pub struct ExpressionScope<'db> {
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum VariableOrValueDeclaration {
+    Let(Option<TypeSpecifierId>, Option<ExpressionId>),
+    Variable(
+        Option<TypeSpecifierId>,
+        Option<ExpressionId>,
+        AddressSpace,
+        AccessMode,
+    ),
+}
+
+#[derive(Clone, Debug)]
+pub struct FunctionScope<'db> {
     owner: FunctionId,
     expression_scopes: &'db ExprScopes,
     scope_id: ScopeId,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct ModuleScope {
     module_info: Arc<ItemScope>,
     file_id: EditionedFileId,
@@ -95,7 +109,43 @@ pub enum BuiltInKind {
     Type(Name),
 }
 
-#[derive(Clone)]
+pub fn resolver_for_scope<Owner: Into<ExpressionStoreOwnerId>>(
+    db: &dyn SourceDatabase,
+    owner: Owner,
+    scope_id: Option<ScopeId>,
+) -> Resolver<'_> {
+    let store_owner = owner.into();
+    let resolver = match store_owner {
+        ExpressionStoreOwnerId::Signature(module_definition_id) => {
+            module_definition_id.resolver(db)
+        },
+        ExpressionStoreOwnerId::Body(definition_with_body_id) => {
+            definition_with_body_id.resolver(db)
+        },
+    };
+    let scopes = ExprScopes::of(db, store_owner);
+    resolver_for_scope_(db, scopes, scope_id, resolver, store_owner)
+}
+
+fn resolver_for_scope_<'db>(
+    db: &'db dyn SourceDatabase,
+    scopes: &'db ExprScopes,
+    scope_id: Option<ScopeId>,
+    mut resolver: Resolver<'db>,
+    owner: ExpressionStoreOwnerId,
+) -> Resolver<'db> {
+    let Some(scope_id) = scope_id else {
+        return resolver;
+    };
+
+    if let ExpressionStoreOwnerId::Body(DefinitionWithBodyId::Function(function)) = owner {
+        resolver = resolver.push_expression_scope(function, scopes, scope_id);
+    }
+
+    resolver
+}
+
+#[derive(Clone, Debug)]
 pub struct Resolver<'db> {
     file_id: EditionedFileId,
     scopes: Vec<Scope<'db>>,
@@ -103,7 +153,15 @@ pub struct Resolver<'db> {
 
 impl<'db> Resolver<'db> {
     #[must_use]
-    pub fn new(
+    pub fn builtin(file_id: EditionedFileId) -> Self {
+        Self {
+            file_id,
+            scopes: vec![Scope::Builtin],
+        }
+    }
+
+    #[must_use]
+    pub fn module(
         db: &'db dyn SourceDatabase,
         file_id: EditionedFileId,
     ) -> Self {
@@ -149,7 +207,7 @@ impl<'db> Resolver<'db> {
         expression_scopes: &'db ExprScopes,
         scope_id: ScopeId,
     ) -> Self {
-        self.scopes.push(Scope::Expression(ExpressionScope {
+        self.scopes.push(Scope::Function(FunctionScope {
             owner,
             expression_scopes,
             scope_id,
@@ -164,7 +222,7 @@ impl<'db> Resolver<'db> {
     #[must_use]
     pub fn body_owner(&self) -> Option<FunctionId> {
         self.scopes().find_map(|scope| match scope {
-            Scope::Expression(scope) => Some(scope.owner),
+            Scope::Function(scope) => Some(scope.owner),
             Scope::Module(_) | Scope::Builtin => None,
         })
     }
@@ -182,7 +240,7 @@ impl<'db> Resolver<'db> {
         Callback: FnMut(&Name, ScopeDef),
     {
         self.scopes().for_each(|scope| match scope {
-            Scope::Expression(expression_scope) => {
+            Scope::Function(expression_scope) => {
                 expression_scope
                     .expression_scopes
                     .scope_chain(Some(expression_scope.scope_id))
@@ -334,7 +392,7 @@ impl<'db> Resolver<'db> {
     ) -> Result<ResolveKind, ResolutionDiagnostic> {
         self.scopes()
             .find_map(|scope| match scope {
-                Scope::Expression(scope) => {
+                Scope::Function(scope) => {
                     let entry = scope
                         .expression_scopes
                         .resolve_name_in_scope(scope.scope_id, name)?;

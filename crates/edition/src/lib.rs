@@ -341,6 +341,7 @@ impl ExtensionsConfig {
             EnableExtension::DrawIndex => self.draw_index = true,
         }
     }
+
     pub const fn push_language_extension(
         &mut self,
         extension: LanguageExtension,

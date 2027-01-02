@@ -31,14 +31,14 @@ use crate::{
     },
 };
 
-impl ExpressionInferenceContext<'_> {
+impl<'db> ExpressionInferenceContext<'db> {
     pub fn infer_builtin_function_call(
         &self,
         expression: ExpressionId,
         argument_types: &[Type],
         template_parameters: Option<TemplateParameters>,
         name: &Name,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Option<Type> {
         let mut converter = WgslTypeConverter::new(self.db);
         let wgsl_arguments = converter.to_wt_vec(argument_types);
@@ -70,7 +70,7 @@ impl ExpressionInferenceContext<'_> {
         name: Name,
         expression: IdentOrTypeId,
         template_parameters: &TemplateParameters,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Lowered {
         let type_kind = match name.as_str() {
             "bool" => {
@@ -215,7 +215,7 @@ impl ExpressionInferenceContext<'_> {
         expression: IdentOrTypeId,
         name: &Name,
         template_parameters: &mut TemplateParameters,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Either<ConstructibleTypeGenerator, Type> {
         match name.as_str() {
             "array" => {
@@ -575,7 +575,7 @@ impl ExpressionInferenceContext<'_> {
         &self,
         expression: IdentOrTypeId,
         template_parameters: &TemplateParameters,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> ArrayTemplate {
         template_parameters.expect_n_templates(expression, RangeInclusive::from(1..=2), result);
         let mut template_parameters = template_parameters.clone();
@@ -621,14 +621,13 @@ impl ExpressionInferenceContext<'_> {
         &self,
         expression: IdentOrTypeId,
         template_parameters: &TemplateParameters,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         template_parameters.expect_n_templates(expression, RangeInclusive::from(1..=1), result);
         let mut template_parameters = template_parameters.clone();
         match template_parameters.take_next() {
             Some((TypeOrValue::Type(r#type), _))
-                if let TypeKind::Scalar(scalar) = r#type.kind(self.db)
-                    && !TypeKind::Scalar(scalar).is_abstract(self.db) =>
+                if r#type.is_scalar(self.db) && !r#type.is_abstract(self.db) =>
             {
                 r#type
             },
@@ -651,7 +650,7 @@ impl ExpressionInferenceContext<'_> {
         &self,
         expression: IdentOrTypeId,
         template_parameters: &TemplateParameters,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         template_parameters.expect_n_templates(expression, RangeInclusive::from(1..=1), result);
         let mut template_parameters = template_parameters.clone();
@@ -681,7 +680,7 @@ impl ExpressionInferenceContext<'_> {
         &self,
         expression: IdentOrTypeId,
         template_parameters: &TemplateParameters,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Result<PointerTemplate, ()> {
         template_parameters.expect_n_templates(expression, RangeInclusive::from(2..=3), result);
         let mut template_parameters = template_parameters.clone();
@@ -706,12 +705,7 @@ impl ExpressionInferenceContext<'_> {
         };
 
         let inner = match template_parameters.take_next() {
-            Some((TypeOrValue::Type(r#type), _))
-                if let type_kind = r#type.kind(self.db)
-                    && type_kind.is_storable() =>
-            {
-                r#type
-            },
+            Some((TypeOrValue::Type(r#type), _)) if r#type.is_storable(self.db) => r#type,
             Some((template_parameter, expression)) => {
                 result.push_diagnostic(InferenceDiagnostic::TemplateMismatch {
                     expression,
@@ -768,7 +762,7 @@ impl ExpressionInferenceContext<'_> {
         &self,
         expression: IdentOrTypeId,
         template_parameters: &TemplateParameters,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         template_parameters.expect_n_templates(expression, RangeInclusive::from(1..=1), result);
         let mut template_parameters = template_parameters.clone();
@@ -800,7 +794,7 @@ impl ExpressionInferenceContext<'_> {
         &self,
         expression: IdentOrTypeId,
         template_parameters: &TemplateParameters,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Result<SampledType, ()> {
         template_parameters.expect_n_templates(expression, RangeInclusive::from(1..=1), result);
         let mut template_parameters = template_parameters.clone();
@@ -840,7 +834,7 @@ impl ExpressionInferenceContext<'_> {
         &self,
         expression: IdentOrTypeId,
         template_parameters: &TemplateParameters,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Result<StorageTextureTemplate, ()> {
         template_parameters.expect_n_templates(expression, RangeInclusive::from(2..=2), result);
         let mut template_parameters = template_parameters.clone();
@@ -890,7 +884,7 @@ impl ExpressionInferenceContext<'_> {
         &self,
         expression: IdentOrTypeId,
         name: &Name,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Lowered {
         if let Ok(enumerant) = Enumerant::from_str(name.as_str()) {
             Lowered::Enumerant(enumerant)
@@ -911,7 +905,7 @@ impl ExpressionInferenceContext<'_> {
         &self,
         expression: IdentOrTypeId,
         name: Name,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Lowered {
         let literal_instance = match name.as_str() {
             "RAY_FLAG_NONE" => LiteralInstance::U32(0x0),
@@ -945,7 +939,7 @@ impl ExpressionInferenceContext<'_> {
     fn lower_ray_query(
         &self,
         template_parameters: &mut TemplateParameters,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         if !template_parameters.has_next() {
             return TypeKind::RayQuery(None).intern(self.db);
@@ -957,7 +951,7 @@ impl ExpressionInferenceContext<'_> {
     fn lower_acceleration_structure(
         &self,
         template_parameters: &mut TemplateParameters,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         if !template_parameters.has_next() {
             return TypeKind::AccelerationStructure(None).intern(self.db);
@@ -969,7 +963,7 @@ impl ExpressionInferenceContext<'_> {
     fn lower_tags_template(
         &self,
         template_parameters: &mut TemplateParameters,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> AccelerationStructureTags {
         let expected = TypeOrValueExpectation::Enumerant(EnumerantExpectation::Kind(
             EnumerantKind::AccelerationStructureTag,

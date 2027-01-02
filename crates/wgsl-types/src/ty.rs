@@ -110,6 +110,7 @@ impl TextureType {
             Self::Multisampled2DArray(_) => TextureDimensions::D2,
         }
     }
+
     pub fn sampled_type(&self) -> Option<SampledType> {
         match self {
             Self::Sampled1D(st) => Some(*st),
@@ -137,6 +138,7 @@ impl TextureType {
             Self::Multisampled2DArray(st) => Some(*st),
         }
     }
+
     pub fn channel_type(&self) -> SampledType {
         match self {
             Self::Sampled1D(st) => *st,
@@ -164,6 +166,7 @@ impl TextureType {
             Self::Multisampled2DArray(st) => *st,
         }
     }
+
     /// NOTE: a `texture_depth_multisampled_2d` is *not* considered a depth texture.
     pub fn is_depth(&self) -> bool {
         matches!(
@@ -171,6 +174,7 @@ impl TextureType {
             Self::Depth2D | Self::Depth2DArray | Self::DepthCube | Self::DepthCubeArray
         )
     }
+
     pub fn is_storage(&self) -> bool {
         match self {
             Self::Storage1D(_, _)
@@ -182,6 +186,7 @@ impl TextureType {
             _ => false,
         }
     }
+
     pub fn is_sampled(&self) -> bool {
         match self {
             Self::Sampled1D(_)
@@ -195,6 +200,7 @@ impl TextureType {
             _ => false,
         }
     }
+
     pub fn is_arrayed(&self) -> bool {
         match self {
             Self::Sampled2DArray(_)
@@ -209,6 +215,7 @@ impl TextureType {
             _ => false,
         }
     }
+
     pub fn is_multisampled(&self) -> bool {
         match self {
             Self::Multisampled2D(_) | Self::DepthMultisampled2D => true,
@@ -217,6 +224,7 @@ impl TextureType {
             _ => false,
         }
     }
+
     pub fn is_cube(&self) -> bool {
         matches!(
             self,
@@ -413,36 +421,46 @@ impl Type {
     pub fn is_array(&self) -> bool {
         matches!(self, Self::Array(_, _))
     }
+
     pub fn is_vec(&self) -> bool {
         matches!(self, Self::Vec(_, _))
     }
+
     pub fn is_i32(&self) -> bool {
         matches!(self, Self::I32)
     }
+
     pub fn is_u32(&self) -> bool {
         matches!(self, Self::U32)
     }
+
     pub fn is_f32(&self) -> bool {
         matches!(self, Self::F32)
     }
+
     #[cfg(feature = "naga-ext")]
     pub fn is_i64(&self) -> bool {
         matches!(self, Self::I64)
     }
+
     #[cfg(feature = "naga-ext")]
     pub fn is_u64(&self) -> bool {
         matches!(self, Self::U64)
     }
+
     #[cfg(feature = "naga-ext")]
     pub fn is_f64(&self) -> bool {
         matches!(self, Self::F64)
     }
+
     pub fn is_bool(&self) -> bool {
         matches!(self, Self::Bool)
     }
+
     pub fn is_mat(&self) -> bool {
         matches!(self, Self::Mat(_, _, _))
     }
+
     pub fn is_abstract_int(&self) -> bool {
         matches!(self, Self::AbstractInt)
     }
@@ -535,6 +553,7 @@ impl Ty for Instance {
             Self::Unknown => Type::Unknown,
         }
     }
+
     fn inner_ty(&self) -> Type {
         match self {
             Self::Literal(l) => l.inner_ty(),
@@ -583,6 +602,7 @@ impl Ty for ArrayInstance {
             (!self.runtime_sized).then_some(self.n()),
         )
     }
+
     fn inner_ty(&self) -> Type {
         self.get(0).unwrap().ty()
     }
@@ -592,6 +612,7 @@ impl Ty for VecInstance {
     fn ty(&self) -> Type {
         Type::Vec(self.n() as u8, Box::new(self.inner_ty()))
     }
+
     fn inner_ty(&self) -> Type {
         self.get(0).unwrap().ty()
     }
@@ -601,6 +622,7 @@ impl Ty for MatInstance {
     fn ty(&self) -> Type {
         Type::Mat(self.c() as u8, self.r() as u8, Box::new(self.inner_ty()))
     }
+
     fn inner_ty(&self) -> Type {
         self.get(0, 0).unwrap().ty()
     }
@@ -626,6 +648,7 @@ impl Ty for AtomicInstance {
     fn ty(&self) -> Type {
         Type::Atomic(self.inner_ty().into())
     }
+
     fn inner_ty(&self) -> Type {
         self.inner().ty()
     }

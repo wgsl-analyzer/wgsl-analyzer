@@ -1126,8 +1126,8 @@ var u32_expr2 = 1u + (1 + 2);
             40..49 'u32_expr2': ref<function, u32, read_write>
             52..54 '1u': u32
             52..64 '1u + (1 + 2)': u32
+            57..64 '(1 + 2)': integer
             58..59 '1': integer
-            58..63 '1 + 2': integer
             62..63 '2': integer
         "#]],
     );
@@ -1160,17 +1160,17 @@ let f32_promotion4 = ((2 + (3 + 1f)) + 4);
             84..98 'f32_promotion3': f32
             101..103 '1f': f32
             101..119 '1f + (...) + 4)': f32
-            107..118 '(2 + 3) + 4': integer
+            106..119 '((2 + 3) + 4)': integer
+            107..114 '(2 + 3)': integer
             108..109 '2': integer
-            108..113 '2 + 3': integer
             112..113 '3': integer
             117..118 '4': integer
             125..139 'f32_promotion4': f32
-            143..161 '(2 + (...)) + 4': f32
+            142..162 '((2 + ...) + 4)': f32
+            143..157 '(2 + (3 + 1f))': f32
             144..145 '2': integer
-            144..156 '2 + (3 + 1f)': f32
+            148..156 '(3 + 1f)': f32
             149..150 '3': integer
-            149..155 '3 + 1f': f32
             153..155 '1f': f32
             160..161 '4': integer
         "#]],
@@ -1328,9 +1328,9 @@ fn f() {
             17..19 'i2': u32
             22..24 '0u': u32
             34..36 'p0': u32
+            39..49 '(i2 >> 0u)': u32
             39..55 '(i2 >>... & 0xf': u32
             40..42 'i2': u32
-            40..48 'i2 >> 0u': u32
             46..48 '0u': u32
             52..55 '0xf': integer
         "#]],
@@ -1438,19 +1438,22 @@ fn array_index_is_not_f32() {
 fn array_index_is_ref_i32() {
     check_infer(
         "
-        fn test(arr: array<i32>) {
+        fn test() {
+            var arr: array<i32, 1> = array(1);
             var index = 1i;
             const a = arr[index];
         }
         ",
         expect![[r#"
-            8..11 'arr': array<i32>
-            35..40 'index': ref<function, i32, read_write>
-            43..45 '1i': i32
-            57..58 'a': i32
-            61..64 'arr': array<i32>
-            61..71 'arr[index]': i32
-            65..70 'index': ref<function, i32, read_write>
+            20..23 'arr': ref<function, array<i32, 1>, read_write>
+            41..49 'array(1)': array<integer, 1>
+            47..48 '1': integer
+            59..64 'index': ref<function, i32, read_write>
+            67..69 '1i': i32
+            81..82 'a': ref<function, i32, read_write>
+            85..88 'arr': ref<function, array<i32, 1>, read_write>
+            85..95 'arr[index]': ref<function, i32, read_write>
+            89..94 'index': ref<function, i32, read_write>
         "#]],
     );
 }
@@ -1459,20 +1462,23 @@ fn array_index_is_ref_i32() {
 fn array_index_is_not_ref_f32() {
     check_infer(
         "
-        fn test(arr: array<i32>) {
+        fn test() {
+            var arr: array<i32, 1> = array(1);
             var index = 1.0f;
             const a = arr[index];
         }
         ",
         expect![[r#"
-            8..11 'arr': array<i32>
-            35..40 'index': ref<function, f32, read_write>
-            43..47 '1.0f': f32
-            59..60 'a': i32
-            63..66 'arr': array<i32>
-            63..73 'arr[index]': i32
-            67..72 'index': ref<function, f32, read_write>
-            67..72 'index': expected i32 or u32 but got f32
+            20..23 'arr': ref<function, array<i32, 1>, read_write>
+            41..49 'array(1)': array<integer, 1>
+            47..48 '1': integer
+            59..64 'index': ref<function, f32, read_write>
+            67..71 '1.0f': f32
+            83..84 'a': ref<function, i32, read_write>
+            87..90 'arr': ref<function, array<i32, 1>, read_write>
+            87..97 'arr[index]': ref<function, i32, read_write>
+            91..96 'index': ref<function, f32, read_write>
+            91..96 'index': expected i32 or u32 but got f32
         "#]],
     );
 }
@@ -2151,12 +2157,12 @@ fn bar() {
         ",
         expect![[r#"
             32..33 'x': [error]
-            37..42 'foo()': [error]
+            36..43 '(foo())': [error]
             53..54 'y': [error]
             57..62 'foo()': [error]
             57..66 'foo() + 3': [error]
             65..66 '3': integer
-            37..42 'foo()': function returns void
+            36..43 '(foo())': function returns void
             57..62 'foo()': function returns void
         "#]],
     );
@@ -2188,15 +2194,16 @@ var y = x;
         ",
         expect![[r#"
             0..10 'x': [error]
-            0..10: cyclic definition for type `x`
+            0..30: cyclic definition for variable `x`
             8..9 'y': [error]
             11..21 'y': [error]
-            11..21: cyclic definition for type `y`
+            0..30: cyclic definition for variable `y`
             19..20 'x': [error]
         "#]],
     );
 }
 
+// TODO: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1395
 #[test]
 fn struct_cycle() {
     check_infer(
@@ -2242,9 +2249,9 @@ alias Bar = Foo;
         ",
         expect![[r#"
             0..16 'Foo': [error]
-            0..16: cyclic definition for type `Foo`
+            0..42: cyclic definition for type alias `Foo`
             17..33 'Bar': [error]
-            17..33: cyclic definition for type `Bar`
+            0..42: cyclic definition for type alias `Bar`
         "#]],
     );
 }
@@ -2341,8 +2348,8 @@ fn foo() {
 }
         ",
         expect![[r#"
-            19..20 'y': array<[error]>
-            23..30 'array()': array<[error]>
+            19..20 'y': array<[error], 1>
+            23..30 'array()': array<[error], 1>
             23..28 'array': no overload of function `array` found that takes no arguments
         "#]],
     );
@@ -2566,13 +2573,13 @@ fn array_missing_template() {
     check_infer(
         "
 fn foo() {
-    let x = array<1>(1);
+    let x = array<1, 1>(1);
 }
         ",
         expect![[r#"
-            19..20 'x': array<[error]>
-            23..34 'array<1>(1)': array<[error]>
-            32..33 '1': integer
+            19..20 'x': array<[error], 1>
+            23..37 'array<1, 1>(1)': array<[error], 1>
+            35..36 '1': integer
             29..30 '1': expected a type but got 1
         "#]],
     );
@@ -2955,6 +2962,23 @@ const c: i64 = 4li;
             66..69 '4lu': u64
             71..90 'c': i64
             86..89 '4li': i64
+        "#]],
+    );
+}
+
+// TODO: validate function restrictions
+// https://www.w3.org/TR/WGSL/#function-restriction
+#[test]
+fn bad_function_signature() {
+    check_infer(
+        "
+        fn test(arr: array<i32>) -> array<i32> {
+            return arr;
+        }
+        ",
+        expect![[r#"
+            8..11 'arr': array<i32>
+            52..55 'arr': array<i32>
         "#]],
     );
 }

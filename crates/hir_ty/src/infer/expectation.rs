@@ -34,42 +34,21 @@ impl TypeExpectation {
         r#type: Type,
     ) -> bool {
         // Avoid emitting duplicate errors
-        if r#type.is_err(db) {
+        if r#type.has_error(db) {
             return true;
         }
         match self {
             Self::Exact(expected_type) => {
-                expected_type.kind(db) == TypeKind::Error
-                    || r#type.is_convertible_to(expected_type, db)
+                expected_type.has_error(db) || r#type.is_convertible_to(expected_type, db)
             },
             Self::Constructible => r#type.is_constructible(db),
-            Self::Storable => r#type.kind(db).is_storable(),
-            Self::HostShareable => r#type.kind(db).is_host_shareable(db),
-            Self::HandleType => {
-                matches!(
-                    r#type.kind(db),
-                    TypeKind::Texture(_)
-                        | TypeKind::Sampler(_)
-                        | TypeKind::RayQuery(_)
-                        | TypeKind::AccelerationStructure(_)
-                )
-            },
-            Self::UniformBufferLayout => r#type.kind(db).is_uniform_buffer_aligned(db),
-            Self::NoArrays => !r#type.kind(db).is_or_contains_array(db),
-            Self::IntegerScalar => {
-                matches!(
-                    r#type.kind(db).unref(db).as_ref(),
-                    TypeKind::Scalar(
-                        ScalarType::I32 | ScalarType::U32 | ScalarType::I64 | ScalarType::U64,
-                    )
-                )
-            },
-            Self::IntegerIndex => {
-                matches!(
-                    r#type.kind(db).unref(db).as_ref(),
-                    TypeKind::Scalar(ScalarType::I32 | ScalarType::U32 | ScalarType::AbstractInt,)
-                )
-            },
+            Self::Storable => r#type.is_storable(db),
+            Self::HostShareable => r#type.is_host_shareable(db),
+            Self::HandleType => r#type.is_handle(db),
+            Self::UniformBufferLayout => r#type.is_uniform_buffer_aligned(db),
+            Self::NoArrays => !r#type.is_or_contains_array(db),
+            Self::IntegerScalar => r#type.is_integer_scalar(db),
+            Self::IntegerIndex => r#type.is_integer_index(db),
             Self::Any => true,
         }
     }
@@ -140,7 +119,7 @@ impl TypeExpectationResult {
     pub fn push_diagnostic(
         self,
         expression: ExpressionOrTypeId,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'_>,
     ) -> Self {
         let Self::Error { expected, actual } = self else {
             return self;
@@ -168,7 +147,7 @@ impl TypeExpectationResult {
     pub fn push_global_var_diagnostic(
         self,
         id: GlobalVariableId,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'_>,
     ) -> Self {
         let Self::Error { expected, actual } = self else {
             return self;

@@ -4,6 +4,7 @@ use hir_def::{
     resolver::Resolver,
     signature::FunctionSignature,
 };
+use salsa::SalsaValue;
 
 use crate::{
     db::HirDatabase,
@@ -11,18 +12,18 @@ use crate::{
     ty::{Type, TypeKind},
 };
 
-#[derive(PartialEq, Eq, Debug)]
-pub struct FunctionInference {
-    pub inference: InferenceResult,
+#[derive(PartialEq, Eq, Debug, SalsaValue)]
+pub struct FunctionInference<'db> {
+    pub inference: InferenceResult<'db>,
     pub parameters: Vec<Type>,
     pub return_type: Option<Type>,
 }
 
 #[salsa::tracked]
-impl FunctionInference {
+impl<'db> FunctionInference<'db> {
     #[salsa::tracked(returns(ref), cycle_result = function_infer_cycle)]
     pub fn of(
-        db: &dyn HirDatabase,
+        db: &'db dyn HirDatabase,
         id: FunctionId,
     ) -> Self {
         function_infer(db, id)
@@ -32,10 +33,10 @@ impl FunctionInference {
 fn function_infer(
     db: &dyn HirDatabase,
     id: FunctionId,
-) -> FunctionInference {
+) -> FunctionInference<'_> {
     let mut result = InferenceResult::new_signature(TypeKind::Error.intern(db));
 
-    let resolver = Resolver::new(db, id.lookup(db).file_id);
+    let resolver = Resolver::module(db, id.lookup(db).file_id);
     let signature = FunctionSignature::of(db, id);
     let inference = ExpressionInferenceContext::new(db, resolver.file_id(), &signature.store);
     inference.infer_attributes(signature.attributes, &resolver, &mut result);
@@ -63,7 +64,7 @@ fn function_infer_cycle(
     db: &dyn HirDatabase,
     _: salsa::Id,
     id: FunctionId,
-) -> FunctionInference {
+) -> FunctionInference<'_> {
     FunctionInference {
         inference: InferenceResult::new_signature_cycle(db, ModuleDefinitionId::Function(id)),
         parameters: Vec::new(),

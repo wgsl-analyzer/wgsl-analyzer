@@ -4,23 +4,24 @@ use hir_def::{
     resolver::Resolver,
     signature::TypeAliasSignature,
 };
+use salsa::SalsaValue;
 
 use crate::{
     db::HirDatabase,
     infer::{InferenceResult, infer_expression::ExpressionInferenceContext},
     ty::{Type, TypeKind},
 };
-#[derive(PartialEq, Eq, Debug)]
-pub struct TypeAliasInference {
-    pub inference: InferenceResult,
+#[derive(PartialEq, Eq, Debug, SalsaValue)]
+pub struct TypeAliasInference<'db> {
+    pub inference: InferenceResult<'db>,
     pub return_type: Type,
 }
 
 #[salsa::tracked]
-impl TypeAliasInference {
+impl<'db> TypeAliasInference<'db> {
     #[salsa::tracked(returns(ref), cycle_result = type_alias_infer_cycle)]
     pub fn of(
-        db: &dyn HirDatabase,
+        db: &'db dyn HirDatabase,
         id: TypeAliasId,
     ) -> Self {
         type_alias_infer(db, id)
@@ -30,10 +31,10 @@ impl TypeAliasInference {
 fn type_alias_infer(
     db: &dyn HirDatabase,
     id: TypeAliasId,
-) -> TypeAliasInference {
+) -> TypeAliasInference<'_> {
     let mut result = InferenceResult::new_signature(TypeKind::Error.intern(db));
 
-    let resolver = Resolver::new(db, id.lookup(db).file_id);
+    let resolver = Resolver::module(db, id.lookup(db).file_id);
     let signature = TypeAliasSignature::of(db, id);
     let inference = ExpressionInferenceContext::new(db, resolver.file_id(), &signature.store);
     let return_type = inference.lower_type(signature.r#type, &resolver, &mut result);
@@ -48,7 +49,7 @@ fn type_alias_infer_cycle(
     db: &dyn HirDatabase,
     _: salsa::Id,
     id: TypeAliasId,
-) -> TypeAliasInference {
+) -> TypeAliasInference<'_> {
     TypeAliasInference {
         inference: InferenceResult::new_signature_cycle(db, ModuleDefinitionId::TypeAlias(id)),
         return_type: TypeKind::Error.intern(db),
