@@ -5,6 +5,7 @@ use hir_def::{
     signature::{LocalFieldId, StructSignature},
 };
 use la_arena::ArenaMap;
+use salsa::SalsaValue;
 
 use crate::{
     db::HirDatabase,
@@ -12,17 +13,17 @@ use crate::{
     ty::{Type, TypeKind},
 };
 
-#[derive(PartialEq, Eq, Debug)]
-pub struct StructInference {
-    pub inference: InferenceResult,
+#[derive(PartialEq, Eq, Debug, SalsaValue)]
+pub struct StructInference<'db> {
+    pub inference: InferenceResult<'db>,
     pub fields: ArenaMap<LocalFieldId, Type>,
 }
 
 #[salsa::tracked]
-impl StructInference {
+impl<'db> StructInference<'db> {
     #[salsa::tracked(returns(ref), cycle_result = struct_infer_cycle)]
     pub fn of(
-        db: &dyn HirDatabase,
+        db: &'db dyn HirDatabase,
         id: StructId,
     ) -> Self {
         struct_infer(db, id)
@@ -32,10 +33,10 @@ impl StructInference {
 fn struct_infer(
     db: &dyn HirDatabase,
     id: StructId,
-) -> StructInference {
+) -> StructInference<'_> {
     let mut result = InferenceResult::new_signature(TypeKind::Error.intern(db));
 
-    let resolver = Resolver::new(db, id.lookup(db).file_id);
+    let resolver = Resolver::module(db, id.lookup(db).file_id);
     let signature = StructSignature::of(db, id);
     let inference = ExpressionInferenceContext::new(db, resolver.file_id(), &signature.store);
     inference.infer_attributes(signature.attributes, &resolver, &mut result);
@@ -56,7 +57,7 @@ fn struct_infer_cycle(
     db: &dyn HirDatabase,
     _: salsa::Id,
     id: StructId,
-) -> StructInference {
+) -> StructInference<'_> {
     StructInference {
         inference: InferenceResult::new_signature_cycle(db, ModuleDefinitionId::Struct(id)),
         fields: ArenaMap::new(),

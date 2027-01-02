@@ -7,10 +7,10 @@ use rustc_hash::FxHashMap;
 
 use super::{BindingId, Body};
 use crate::{
+    DefinitionWithBodyId,
     attributes::AttributeList,
-    db::DefinitionWithBodyId,
     expression::{Expression, ExpressionId, Statement, StatementId, SwitchCaseSelector},
-    expression_store::ExpressionStore,
+    expression_store::{ExpressionStore, ExpressionStoreOwnerId},
     item_tree::Name,
     type_specifier::IdentExpressionId,
 };
@@ -47,10 +47,24 @@ impl Index<ScopeId> for ExprScopes {
     }
 }
 
+impl ExprScopes {
+    pub fn of(
+        db: &dyn SourceDatabase,
+        definition: ExpressionStoreOwnerId,
+    ) -> &Self {
+        match definition {
+            ExpressionStoreOwnerId::Body(definition) => Self::body_expr_scopes(db, definition),
+            ExpressionStoreOwnerId::Signature(_module_definition_id) => {
+                todo!("https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1728");
+            },
+        }
+    }
+}
+
 #[salsa::tracked]
 impl ExprScopes {
     #[salsa::tracked(returns(ref))]
-    pub fn of(
+    pub fn body_expr_scopes(
         db: &dyn SourceDatabase,
         definition: DefinitionWithBodyId,
     ) -> Self {
@@ -237,11 +251,6 @@ fn compute_statement_scopes(
             type_ref: _,
             template_parameters: _,
         }
-        | Statement::Const {
-            binding_id,
-            initializer,
-            type_ref: _,
-        }
         | Statement::Let {
             binding_id,
             initializer,
@@ -250,6 +259,16 @@ fn compute_statement_scopes(
             if let Some(init) = initializer {
                 compute_expression_scopes(*init, body, scopes, scope);
             }
+            let scope = scopes.new_block_scope(scope);
+            scopes.add_binding(body, *binding_id, scope);
+            return scope;
+        },
+        Statement::Const {
+            binding_id,
+            initializer,
+            type_ref: _,
+        } => {
+            compute_expression_scopes(*initializer, body, scopes, scope);
             let scope = scopes.new_block_scope(scope);
             scopes.add_binding(body, *binding_id, scope);
             return scope;

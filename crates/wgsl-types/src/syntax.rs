@@ -458,6 +458,7 @@ impl AccessMode {
     pub fn is_read(&self) -> bool {
         matches!(self, Self::Read | Self::ReadWrite)
     }
+
     /// Is [`Self::Write`] or [`Self::ReadWrite`].
     pub fn is_write(&self) -> bool {
         matches!(self, Self::Write | Self::ReadWrite)

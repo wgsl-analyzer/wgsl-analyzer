@@ -26,13 +26,11 @@ mod ops;
 mod ops_ty;
 
 pub use call_ty::type_builtin_fn;
-pub use ctor::{is_ctor, struct_ctor, type_ctor, typecheck_struct_ctor};
-pub use ops_ty::{type_binary_op, type_unary_op};
-
 pub(crate) use call_ty::*;
-pub(crate) use ops::Compwise;
-
+pub use ctor::{is_ctor, struct_ctor, type_ctor, typecheck_struct_ctor};
 use itertools::Itertools as _;
+pub(crate) use ops::Compwise;
+pub use ops_ty::{type_binary_op, type_unary_op};
 
 #[cfg(feature = "naga-ext")]
 use crate::tplt::AccelerationStructureTags;

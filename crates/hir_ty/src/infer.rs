@@ -12,25 +12,27 @@ mod struct_signature;
 mod variable_signature;
 mod wgsl_converter;
 
-use std::ops::Index;
+use std::{marker::PhantomData, num::NonZeroU32, ops::Index};
 
 use base_db::{Intern as _, Lookup as _};
+use either::Either;
 use hir_def::{
     HasSource as _,
     body::{BindingId, Body, scope::ExprScopes},
     db::{DefinitionWithBodyId, ModuleDefinitionId},
     expression::{Expression, ExpressionId, Statement, StatementId, SwitchCaseSelector},
-    expression_store::ExpressionStoreSource,
+    expression_store::{ExpressionStore, ExpressionStoreSource},
     item_tree::Name,
-    resolver::Resolver,
+    resolver::{ResolveKind, Resolver},
     signature::{
         ConstantSignature, FieldId, FunctionSignature, OverrideSignature, StructSignature,
         TypeAliasSignature, VariableSignature,
     },
-    type_specifier::{ExpressionOrTypeId, IdentExpressionId, TypeSpecifierId},
+    type_specifier::{ExpressionOrTypeId, IdentExpressionId, IdentOrTypeId, TypeSpecifierId},
 };
 use la_arena::ArenaMap;
 use rustc_hash::FxHashMap;
+use salsa::SalsaValue;
 use wgsl_types::syntax::{AccessMode, AddressSpace, Enumerant};
 
 pub use crate::infer::{
@@ -47,21 +49,22 @@ use crate::{
     db::HirDatabase,
     diagnostics::InferenceDiagnostic,
     infer::{
-        constant_signature::constant_signature_infer_query, generics::TypeOrValue,
-        infer_expression::ExpressionInferenceContext,
+        constant_signature::constant_signature_infer_query,
+        generics::TypeOrValue,
+        infer_expression::{ExpressionInferenceContext, Lowered},
         override_signature::override_signature_infer_query,
         variable_signature::variable_signature_infer_query,
     },
     lower::ResolvedCall,
-    ty::{Reference, ScalarType, Type, TypeKind},
+    ty::{ArraySize, ArrayType, Reference, ScalarType, Type, TypeKind, pretty::pretty_type},
 };
 
 #[salsa::tracked]
-impl InferenceResult {
+impl<'db> InferenceResult<'db> {
     pub fn of_signature(
-        db: &dyn HirDatabase,
+        db: &'db dyn HirDatabase,
         definition: ModuleDefinitionId,
-    ) -> &Self {
+    ) -> &'db Self {
         match definition {
             ModuleDefinitionId::Function(id) => &FunctionInference::of(db, id).inference,
             ModuleDefinitionId::GlobalVariable(id) => &VariableInference::of(db, id).inference,
@@ -78,9 +81,9 @@ impl InferenceResult {
     /// Infers the body of a global item.
     /// Uses the signature for functions, only uses the body for variables and constants.
     pub fn of_body(
-        db: &dyn HirDatabase,
+        db: &'db dyn HirDatabase,
         definition: DefinitionWithBodyId,
-    ) -> (&Self, Option<Type>) {
+    ) -> (&'db Self, Option<Type>) {
         let (result, return_type) = infer_body_query(db, definition);
         (result, *return_type)
     }
@@ -90,7 +93,7 @@ impl InferenceResult {
 fn infer_body_query(
     db: &dyn HirDatabase,
     definition: DefinitionWithBodyId,
-) -> (InferenceResult, Option<Type>) {
+) -> (InferenceResult<'_>, Option<Type>) {
     let resolver = definition.resolver(db);
     let body = Body::of(db, definition);
 
@@ -215,8 +218,8 @@ pub fn get_name_and_range(
     }
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct InferenceResult {
+#[derive(Clone, PartialEq, Eq, Debug, SalsaValue)]
+pub struct InferenceResult<'db> {
     pub(crate) type_of_expression: ArenaMap<ExpressionId, Type>,
     pub(crate) type_of_binding: ArenaMap<BindingId, Type>,
     call_resolutions: FxHashMap<IdentExpressionId, ResolvedCall>,
@@ -224,9 +227,10 @@ pub struct InferenceResult {
     store_source: ExpressionStoreSource,
     diagnostics: Vec<InferenceDiagnostic>,
     error_type: Type,
+    _phantom_data: PhantomData<&'db ()>,
 }
 
-impl InferenceResult {
+impl<'db> InferenceResult<'db> {
     pub(crate) fn new_signature(error_type: Type) -> Self {
         Self {
             type_of_expression: ArenaMap::default(),
@@ -236,8 +240,10 @@ impl InferenceResult {
             store_source: ExpressionStoreSource::Signature,
             diagnostics: Vec::default(),
             error_type,
+            _phantom_data: PhantomData,
         }
     }
+
     pub(crate) fn new_body(error_type: Type) -> Self {
         Self {
             type_of_expression: ArenaMap::default(),
@@ -247,21 +253,23 @@ impl InferenceResult {
             store_source: ExpressionStoreSource::Body,
             diagnostics: Vec::default(),
             error_type,
+            _phantom_data: PhantomData,
         }
     }
+
     pub(crate) fn new_signature_cycle(
-        db: &dyn HirDatabase,
+        db: &'db dyn HirDatabase,
         definition: ModuleDefinitionId,
     ) -> Self {
         let mut inference_result = Self::new_signature(TypeKind::Error.intern(db));
-        let (name, range) = get_name_and_range(db, definition);
 
         inference_result
             .diagnostics
-            .push(InferenceDiagnostic::CyclicType { name, range });
+            .push(InferenceDiagnostic::CyclicDefinition { definition });
 
         inference_result
     }
+
     fn set_expression_type(
         &mut self,
         expression: ExpressionId,
@@ -269,6 +277,7 @@ impl InferenceResult {
     ) {
         self.type_of_expression.insert(expression, r#type);
     }
+
     fn set_field_resolution(
         &mut self,
         expression: ExpressionId,
@@ -315,7 +324,7 @@ impl InferenceResult {
     }
 }
 
-impl Index<ExpressionId> for InferenceResult {
+impl Index<ExpressionId> for InferenceResult<'_> {
     type Output = Type;
 
     fn index(
@@ -328,7 +337,7 @@ impl Index<ExpressionId> for InferenceResult {
     }
 }
 
-impl Index<BindingId> for InferenceResult {
+impl Index<BindingId> for InferenceResult<'_> {
     type Output = Type;
 
     fn index(
@@ -345,7 +354,7 @@ pub struct InferenceContext<'db> {
     owner: ModuleDefinitionId,
     /// Root resolver for the entire module.
     resolver: Resolver<'db>,
-    result: InferenceResult, // set in collect_* calls
+    result: InferenceResult<'db>, // set in collect_* calls
 }
 
 impl<'db> InferenceContext<'db> {
@@ -377,26 +386,23 @@ impl<'db> InferenceContext<'db> {
         self.result.diagnostics.push(diagnostic);
     }
 
-    fn resolve_all(self) -> InferenceResult {
+    fn resolve_all(self) -> InferenceResult<'db> {
         self.result
     }
 
     fn resolver_for_expression(
         &self,
         expression: ExpressionId,
-    ) -> Option<Resolver<'db>> {
+    ) -> Resolver<'db> {
         let ModuleDefinitionId::Function(function) = self.owner else {
-            return None;
+            return self.resolver.clone();
         };
-        let expression_scopes = ExprScopes::of(self.db, DefinitionWithBodyId::Function(function));
-
-        let scope_id = expression_scopes.scope_for_expression(expression)?;
-
-        Some(
-            self.resolver
-                .clone()
-                .push_expression_scope(function, expression_scopes, scope_id),
-        )
+        let expression_scopes =
+            ExprScopes::of(self.db, DefinitionWithBodyId::Function(function).into());
+        let scope_id = expression_scopes.scope_for_expression(expression).unwrap();
+        self.resolver
+            .clone()
+            .push_expression_scope(function, expression_scopes, scope_id)
     }
 
     fn resolver_for_statement(
@@ -406,22 +412,19 @@ impl<'db> InferenceContext<'db> {
         let ModuleDefinitionId::Function(function) = self.owner else {
             return self.resolver.clone();
         };
-        let expression_scopes = ExprScopes::of(self.db, DefinitionWithBodyId::Function(function));
-
-        if let Some(scope_id) = expression_scopes.scope_for_statement(statement) {
-            self.resolver
-                .clone()
-                .push_expression_scope(function, expression_scopes, scope_id)
-        } else {
-            self.resolver.clone()
-        }
+        let expression_scopes =
+            ExprScopes::of(self.db, DefinitionWithBodyId::Function(function).into());
+        let scope_id = expression_scopes.scope_for_statement(statement).unwrap();
+        self.resolver
+            .clone()
+            .push_expression_scope(function, expression_scopes, scope_id)
     }
 
     #[expect(clippy::too_many_lines, reason = "match with many small cases")]
     fn infer_statement(
         &mut self,
         statement: StatementId,
-        body: &Body,
+        body: &'db Body,
         return_type: Option<Type>,
     ) {
         let resolver = self.resolver_for_statement(statement);
@@ -464,14 +467,20 @@ impl<'db> InferenceContext<'db> {
             } => {
                 let r#type = type_ref
                     .map(|r#type| inference.lower_type(r#type, &resolver, &mut self.result));
-                let r#type = self.infer_initializer(
-                    &inference,
-                    &resolver,
-                    *initializer,
-                    r#type,
-                    AbstractHandling::Abstract,
-                );
+                let r#type =
+                    self.infer_initializer(&inference, &resolver, Some(*initializer), r#type);
                 self.set_binding_type(*binding_id, r#type);
+                // let type_in_signature = type_ref
+                //     .map(|r#type| inference.lower_type(r#type, &resolver, &mut self.result));
+                // let r#type = self.infer_constant_statement(
+                //     &body,
+                //     statement,
+                //     type_in_signature,
+                //     *initializer,
+                // );
+                // let effective_value_type =
+                //     self.infer_constant_statement(body, statement, Some(r#type), *initializer);
+                // self.set_binding_type(*binding_id, effective_value_type);
             },
             Statement::Let {
                 binding_id,
@@ -480,13 +489,16 @@ impl<'db> InferenceContext<'db> {
             } => {
                 let r#type = type_ref
                     .map(|r#type| inference.lower_type(r#type, &resolver, &mut self.result));
-                let r#type = self.infer_initializer(
-                    &inference,
-                    &resolver,
-                    *initializer,
-                    r#type,
-                    AbstractHandling::Concretize,
-                );
+                let r#type = self
+                    .infer_initializer(&inference, &resolver, *initializer, r#type)
+                    .concretize(self.db);
+                // let r#type = self.infer_variable_or_value_declaration(
+                //     &body,
+                //     resolver.scopes().next().unwrap(),
+                //     statement,
+                //     VariableOrValueDeclaration::Let(*type_ref, *initializer),
+                //     &resolver,
+                // );
                 self.set_binding_type(*binding_id, r#type);
             },
 
@@ -546,7 +558,7 @@ impl<'db> InferenceContext<'db> {
                     | TypeKind::Pointer(_)
                     | TypeKind::RayQuery(_)
                     | TypeKind::AccelerationStructure(_) => {
-                        if !left_type.is_err(self.db) {
+                        if !left_type.has_error(self.db) {
                             self.push_diagnostic(InferenceDiagnostic::AssignmentNotAReference {
                                 left_side: *left_side,
                                 actual: left_type,
@@ -574,7 +586,7 @@ impl<'db> InferenceContext<'db> {
                 let left_inner = if let TypeKind::Reference(reference) = left_kind {
                     reference.inner
                 } else {
-                    if !left_type.is_err(self.db) {
+                    if !left_type.has_error(self.db) {
                         self.push_diagnostic(InferenceDiagnostic::AssignmentNotAReference {
                             left_side: *left_side,
                             actual: left_type,
@@ -615,7 +627,7 @@ impl<'db> InferenceContext<'db> {
                 let left_inner = if let TypeKind::Reference(reference) = left_kind {
                     reference.inner
                 } else {
-                    if !left_type.is_err(self.db) {
+                    if !left_type.has_error(self.db) {
                         self.push_diagnostic(InferenceDiagnostic::AssignmentNotAReference {
                             left_side: *expression,
                             actual: left_type,
@@ -676,7 +688,7 @@ impl<'db> InferenceContext<'db> {
                     .loaded(self.db)
                     .concretize(self.db);
 
-                if !selector_type.kind(self.db).is_numeric_scalar() {
+                if !selector_type.is_numeric_scalar(self.db) {
                     self.push_diagnostic(InferenceDiagnostic::TypeMismatch {
                         expression: *expression,
                         expected: TypeExpectation::IntegerScalar,
@@ -696,7 +708,7 @@ impl<'db> InferenceContext<'db> {
                                 &mut self.result,
                             );
 
-                            if !case_selector_type.kind(self.db).is_numeric_scalar() {
+                            if !case_selector_type.is_numeric_scalar(self.db) {
                                 self.push_diagnostic(InferenceDiagnostic::TypeMismatch {
                                     expression: *case_selector_expression,
                                     expected: TypeExpectation::IntegerScalar,
@@ -724,9 +736,7 @@ impl<'db> InferenceContext<'db> {
                 }
 
                 if let Some(condition) = condition {
-                    let resolver = self
-                        .resolver_for_expression(*condition)
-                        .unwrap_or_else(|| self.resolver.clone());
+                    let resolver = self.resolver_for_expression(*condition);
                     inference.infer_expression_expect(
                         *condition,
                         &resolver,
@@ -786,8 +796,8 @@ impl<'db> InferenceContext<'db> {
 
     fn infer_var_statement(
         &mut self,
-        resolver: &Resolver<'_>,
-        inference: &ExpressionInferenceContext<'_>,
+        resolver: &Resolver<'db>,
+        inference: &ExpressionInferenceContext<'db>,
         type_ref: Option<TypeSpecifierId>,
         initializer: Option<ExpressionId>,
         template_parameters: &[ExpressionId],
@@ -805,13 +815,9 @@ impl<'db> InferenceContext<'db> {
             type_ref.map(|specifier| inference.lower_type(specifier, resolver, &mut self.result));
 
         // The store type is the effective-value-type of the variable's declaration.
-        let mut r#type = self.infer_initializer(
-            inference,
-            resolver,
-            initializer,
-            specified_type,
-            AbstractHandling::Concretize,
-        );
+        let mut r#type = self
+            .infer_initializer(inference, resolver, initializer, specified_type)
+            .concretize(self.db);
 
         // <https://www.w3.org/TR/WGSL/#effective-value-type> requires constructible types for var<function>
         if let Some(error_source) = type_ref
@@ -834,15 +840,376 @@ impl<'db> InferenceContext<'db> {
         make_ref(self.db, r#type, address_space, access_mode)
     }
 
+    // /// Each such declaration must have an explicitly specified type or an initializer.
+    // /// Both a type and an initializer may be specified.
+    // /// Each such declaration determines the type for the associated data value, known as the effective-value-type for the declaration.
+    // /// The effective-value-type of the declaration is:
+    // /// - The declared type, if explicitly specified.
+    // /// - Otherwise, if the initializer expression has type T:
+    // ///   - For a const declaration, the effective-value-type is T itself.
+    // ///   - For a override, let, or var declaration, the effective-value-type is the concretization of T.
+    // ///
+    // /// Each kind of value or variable declaration may place additional constraints on the form of the initializer expression, if present, and on the effective-value-type.
+    // fn infer_variable_or_value_declaration(
+    //     &mut self,
+    //     body: &Body,
+    //     scope: &Scope<'_>,
+    //     statement: StatementId,
+    //     declaration: VariableOrValueDeclaration,
+    //     resolver: &Resolver<'db>,
+    // ) -> Type {
+    //     let inference = ExpressionInferenceContext::new(self.db, resolver.file_id(), &body.store);
+    //     match (declaration, scope) {
+    //         // Concrete constructible or pointer type.
+    //         // Additionally, if the `texture_and_sampler_let` feature is supported, texture or sampler types.
+    //         (VariableOrValueDeclaration::Let(type_ref, initializer), Scope::Function(_)) => {
+    //             let type_in_signature =
+    //                 type_ref.map(|r#type| inference.lower_type(r#type, resolver, &mut self.result));
+    //             let r#type = self
+    //                 .infer_initializer(
+    //                     &inference,
+    //                     resolver,
+    //                     &body.store,
+    //                     initializer,
+    //                     type_in_signature,
+    //                 )
+    //                 .concretize(self.db);
+    //             let Some(initializer) = initializer else {
+    //                 self.push_diagnostic(InferenceDiagnostic::MissingInitializer { statement });
+    //                 return type_in_signature.unwrap_or_else(|| self.error_type());
+    //             };
+    //             // TODO: gate behind `texture_and_sampler_let` enable extension
+    //             let texture_and_sampler_let =
+    //                 || r#type.is_texture(self.db) || r#type.is_sampler(self.db);
+    //             if !r#type.has_error(self.db)
+    //                 && !r#type.is_pointer(self.db)
+    //                 && !r#type.is_constructible(self.db)
+    //                 || texture_and_sampler_let()
+    //             {
+    //                 self.push_diagnostic(InferenceDiagnostic::InvalidLetDeclaration {
+    //                     expression: initializer,
+    //                     r#type,
+    //                 });
+    //             }
+    //             r#type
+    //         },
+    //         (
+    //             VariableOrValueDeclaration::Variable(
+    //                 type_ref,
+    //                 initializer,
+    //                 AddressSpace::Storage,
+    //                 AccessMode::Read,
+    //             ),
+    //             Scope::Module(_),
+    //         ) => {
+    //             let type_in_signature =
+    //                 type_ref.map(|r#type| inference.lower_type(r#type, resolver, &mut self.result));
+    //             debug_assert!(type_in_signature.is_some());
+    //             let r#type = type_in_signature.unwrap();
+    //             debug_assert!(
+    //                 r#type.is_concrete(self.db),
+    //                 "{}",
+    //                 pretty_type(self.db, r#type)
+    //             );
+    //             debug_assert!(
+    //                 r#type.is_host_shareable(self.db),
+    //                 "{}",
+    //                 pretty_type(self.db, r#type)
+    //             );
+    //             debug_assert!(initializer.is_none());
+    //             r#type
+    //         },
+    //         (
+    //             VariableOrValueDeclaration::Variable(
+    //                 type_ref,
+    //                 initializer,
+    //                 AddressSpace::Storage,
+    //                 AccessMode::ReadWrite,
+    //             ),
+    //             Scope::Module(_),
+    //         ) => {
+    //             let type_in_signature =
+    //                 type_ref.map(|r#type| inference.lower_type(r#type, resolver, &mut self.result));
+    //             debug_assert!(type_in_signature.is_some());
+    //             let r#type = type_in_signature.unwrap();
+    //             debug_assert!(
+    //                 r#type.is_concrete(self.db),
+    //                 "{}",
+    //                 pretty_type(self.db, r#type)
+    //             );
+    //             debug_assert!(
+    //                 r#type.is_host_shareable(self.db),
+    //                 "{}",
+    //                 pretty_type(self.db, r#type)
+    //             );
+    //             debug_assert!(initializer.is_none());
+    //             r#type
+    //         },
+    //         (
+    //             VariableOrValueDeclaration::Variable(
+    //                 type_ref,
+    //                 initializer,
+    //                 AddressSpace::RayPayload,
+    //                 AccessMode::ReadWrite,
+    //             ),
+    //             Scope::Module(_),
+    //         ) => {
+    //             let type_in_signature =
+    //                 type_ref.map(|r#type| inference.lower_type(r#type, resolver, &mut self.result));
+    //             debug_assert!(type_in_signature.is_some());
+    //             let r#type = type_in_signature.unwrap();
+    //             debug_assert!(
+    //                 r#type.is_concrete(self.db),
+    //                 "{}",
+    //                 pretty_type(self.db, r#type)
+    //             );
+    //             debug_assert!(
+    //                 r#type.is_host_shareable(self.db),
+    //                 "{}",
+    //                 pretty_type(self.db, r#type)
+    //             );
+    //             debug_assert!(initializer.is_none());
+    //             r#type
+    //         },
+    //         (
+    //             VariableOrValueDeclaration::Variable(
+    //                 type_ref,
+    //                 initializer,
+    //                 AddressSpace::IncomingRayPayload,
+    //                 AccessMode::ReadWrite,
+    //             ),
+    //             Scope::Module(_),
+    //         ) => {
+    //             let type_in_signature =
+    //                 type_ref.map(|r#type| inference.lower_type(r#type, resolver, &mut self.result));
+    //             debug_assert!(type_in_signature.is_some());
+    //             let r#type = type_in_signature.unwrap();
+    //             debug_assert!(
+    //                 r#type.is_concrete(self.db),
+    //                 "{}",
+    //                 pretty_type(self.db, r#type)
+    //             );
+    //             debug_assert!(
+    //                 r#type.is_host_shareable(self.db),
+    //                 "{}",
+    //                 pretty_type(self.db, r#type)
+    //             );
+    //             debug_assert!(initializer.is_none());
+    //             r#type
+    //         },
+    //         (
+    //             VariableOrValueDeclaration::Variable(
+    //                 type_ref,
+    //                 initializer,
+    //                 AddressSpace::Uniform,
+    //                 AccessMode::Read,
+    //             ),
+    //             Scope::Module(_),
+    //         ) => {
+    //             let type_in_signature =
+    //                 type_ref.map(|r#type| inference.lower_type(r#type, resolver, &mut self.result));
+    //             let r#type = type_in_signature.unwrap();
+    //             let uniform = || {
+    //                 r#type.is_concrete(self.db)
+    //                     && r#type.is_constructible(self.db)
+    //                     && r#type.is_host_shareable(self.db)
+    //             };
+    //             let r#type = r#type.concretize(self.db);
+    //             debug_assert!(
+    //                 r#type.is_fixed_size_buffer(self.db) || uniform(),
+    //                 "{}",
+    //                 pretty_type(self.db, r#type)
+    //             );
+    //             debug_assert!(initializer.is_none());
+    //             r#type
+    //         },
+    //         (
+    //             VariableOrValueDeclaration::Variable(
+    //                 type_ref,
+    //                 initializer,
+    //                 AddressSpace::Immediate,
+    //                 AccessMode::Read,
+    //             ),
+    //             Scope::Module(_),
+    //         ) => {
+    //             let type_in_signature =
+    //                 type_ref.map(|r#type| inference.lower_type(r#type, resolver, &mut self.result));
+    //             debug_assert!(type_in_signature.is_some());
+    //             let r#type = type_in_signature.unwrap();
+    //             debug_assert!(
+    //                 r#type.is_concrete(self.db)
+    //                     && r#type.is_constructible(self.db)
+    //                     && r#type.is_host_shareable(self.db)
+    //                     && !r#type.is_or_contains_array(self.db)
+    //             );
+    //             debug_assert!(initializer.is_none());
+    //             r#type
+    //         },
+    //         (
+    //             VariableOrValueDeclaration::Variable(
+    //                 type_ref,
+    //                 initializer,
+    //                 AddressSpace::Handle,
+    //                 AccessMode::Read,
+    //             ),
+    //             Scope::Module(_),
+    //         ) if let Some(type_in_signature) =
+    //             type_ref.map(|r#type| inference.lower_type(r#type, resolver, &mut self.result))
+    //             && type_in_signature.is_texture(self.db) =>
+    //         {
+    //             debug_assert!(initializer.is_none());
+    //             type_in_signature
+    //         },
+    //         (
+    //             VariableOrValueDeclaration::Variable(
+    //                 type_ref,
+    //                 initializer,
+    //                 AddressSpace::Handle,
+    //                 AccessMode::Read,
+    //             ),
+    //             Scope::Module(_),
+    //         ) if let Some(type_in_signature) =
+    //             type_ref.map(|r#type| inference.lower_type(r#type, resolver, &mut self.result))
+    //             && type_in_signature.is_sampler(self.db) =>
+    //         {
+    //             debug_assert!(initializer.is_none());
+    //             r#type_in_signature
+    //         },
+    //         (
+    //             VariableOrValueDeclaration::Variable(
+    //                 type_ref,
+    //                 initializer,
+    //                 AddressSpace::Workgroup,
+    //                 AccessMode::ReadWrite,
+    //             ),
+    //             Scope::Module(_),
+    //         ) => {
+    //             let type_in_signature =
+    //                 type_ref.map(|r#type| inference.lower_type(r#type, resolver, &mut self.result));
+    //             debug_assert!(type_in_signature.is_some());
+    //             let r#type = type_in_signature.unwrap();
+    //             let r#type = r#type.concretize(self.db);
+    //             let cptwff = || {
+    //                 r#type.is_concrete(self.db)
+    //                     && r#type.is_plain(self.db)
+    //                     && self.is_fixed_footprint(body, r#type)
+    //             };
+    //             let fsb = || r#type.is_fixed_size_buffer(self.db);
+    //             debug_assert!(cptwff() || fsb(), "{}", pretty_type(self.db, r#type));
+    //             debug_assert!(initializer.is_none());
+    //             r#type
+    //         },
+    //         (
+    //             VariableOrValueDeclaration::Variable(
+    //                 type_ref,
+    //                 initializer,
+    //                 AddressSpace::Private,
+    //                 AccessMode::ReadWrite,
+    //             ),
+    //             Scope::Module(_),
+    //         ) => {
+    //             let type_in_signature =
+    //                 type_ref.map(|r#type| inference.lower_type(r#type, resolver, &mut self.result));
+    //             let r#type = self.infer_initializer(
+    //                 &inference,
+    //                 &resolver,
+    //                 &body.store,
+    //                 initializer,
+    //                 type_in_signature,
+    //             );
+    //             debug_assert!(type_in_signature.is_some());
+    //             let r#type = type_in_signature.unwrap().concretize(self.db);
+
+    //             if let Some(initializer) = initializer
+    //                 && !self.is_override_expression(body, initializer)
+    //             {
+    //                 self.push_diagnostic(InferenceDiagnostic::NotAnOverrideExpression {
+    //                     expression: initializer,
+    //                 });
+    //             }
+    //             debug_assert!(
+    //                 r#type.is_concrete(self.db) && r#type.is_constructible(self.db),
+    //                 "{}",
+    //                 pretty_type(self.db, r#type)
+    //             );
+    //             r#type
+    //         },
+    //         (
+    //             VariableOrValueDeclaration::Variable(
+    //                 type_ref,
+    //                 initializer,
+    //                 AddressSpace::Function,
+    //                 AccessMode::ReadWrite,
+    //             ),
+    //             Scope::Function(_),
+    //         ) => match (type_ref, initializer) {
+    //             (Some(type_ref), Some(initializer)) => {
+    //                 let type_in_signature =
+    //                     inference.lower_type(type_ref, resolver, &mut self.result);
+
+    //                 let _inferred_type = inference.infer_expression_expect(
+    //                     initializer,
+    //                     resolver,
+    //                     TypeExpectation::Exact(type_in_signature),
+    //                     &mut self.result,
+    //                 );
+    //                 if !type_in_signature.is_constructible(self.db) {
+    //                     self.push_diagnostic(InferenceDiagnostic::NotConstructible {
+    //                         expression: type_ref,
+    //                         r#type: type_in_signature,
+    //                     });
+    //                 }
+    //                 type_in_signature.concretize(self.db)
+    //             },
+    //             (Some(type_ref), None) => {
+    //                 let type_in_signature =
+    //                     inference.lower_type(type_ref, resolver, &mut self.result);
+    //                 if !type_in_signature.is_concrete(self.db) {
+    //                     self.push_diagnostic(InferenceDiagnostic::NotConcrete {
+    //                         expression: type_ref,
+    //                         r#type: type_in_signature,
+    //                     });
+    //                 }
+    //                 if !type_in_signature.is_constructible(self.db) {
+    //                     self.push_diagnostic(InferenceDiagnostic::NotConstructible {
+    //                         expression: type_ref,
+    //                         r#type: type_in_signature,
+    //                     });
+    //                 }
+    //                 type_in_signature
+    //             },
+    //             (None, Some(initializer)) => {
+    //                 let initializer_type = inference
+    //                     .infer_expression(initializer, resolver, &mut self.result)
+    //                     .concretize(self.db);
+    //                 if !initializer_type.is_constructible(self.db) {
+    //                     self.push_diagnostic(InferenceDiagnostic::NotConstructible {
+    //                         expression: initializer,
+    //                         r#type: initializer_type,
+    //                     });
+    //                 }
+    //                 initializer_type
+    //             },
+    //             (None, None) => self.error_type(),
+    //         },
+    //         (variable_or_value_declaration, _scope) => {
+    //             debug_assert!(
+    //                 false,
+    //                 "invalid var declaration: {variable_or_value_declaration:?}"
+    //             );
+    //             self.error_type()
+    //         },
+    //     }
+    // }
+
     fn infer_initializer(
         &mut self,
-        inference: &ExpressionInferenceContext<'_>,
-        resolver: &Resolver<'_>,
+        inference: &ExpressionInferenceContext<'db>,
+        resolver: &Resolver<'db>,
         initializer: Option<ExpressionId>,
-        r#type: Option<Type>,
-        abstract_handling: AbstractHandling,
+        expected_type: Option<Type>,
     ) -> Type {
-        match (r#type, initializer) {
+        match (expected_type, initializer) {
             (Some(r#type), Some(initializer)) => {
                 inference.infer_expression_expect(
                     initializer,
@@ -854,25 +1221,348 @@ impl<'db> InferenceContext<'db> {
             },
             (Some(r#type), None) => r#type,
             (None, Some(initializer)) => {
-                let r#type = inference
-                    .infer_expression(initializer, resolver, &mut self.result)
-                    .loaded(self.db);
-                if abstract_handling == AbstractHandling::Concretize {
-                    r#type.concretize(self.db)
-                } else {
-                    r#type
-                }
+                inference.infer_expression(initializer, resolver, &mut self.result)
             },
             (None, None) => TypeKind::Error.intern(self.db),
         }
     }
+
+    // fn validate_global_constant_declaration(
+    //     &mut self,
+    //     body: &Body,
+    //     statement: GlobalConstantId,
+    //     r#type: Option<Type>,
+    //     initializer: ExpressionId,
+    // ) -> Type {
+    //     let inferred_type = self
+    //         .infer_initializer(inference, resolver, store, initializer, expected_type)
+    //         .concretize(self.db);
+    //     if !inferred_type.is_constructible(self.db) {
+    //         self.push_diagnostic(InferenceDiagnostic::NotConstructible {
+    //             expression: initializer,
+    //             r#type: inferred_type,
+    //         });
+    //     }
+    //     if !inferred_type.has_error(self.db) && !inferred_type.is_constructible(self.db) {
+    //         self.push_diagnostic(InferenceDiagnostic::InvalidGlobalConstantDeclaration {
+    //             statement,
+    //             r#type: inferred_type,
+    //         });
+    //     }
+    //     if !self.is_constant_expression(body, initializer) {
+    //         self.push_diagnostic(InferenceDiagnostic::NotAConstantExpression {
+    //             expression: initializer,
+    //         });
+    //     }
+    //     inferred_type
+    // }
+
+    // fn infer_constant_statement(
+    //     &mut self,
+    //     body: &Body,
+    //     statement: StatementId,
+    //     r#type: Option<Type>,
+    //     initializer: ExpressionId,
+    // ) -> Type {
+    //     let inference =
+    //         ExpressionInferenceContext::new(self.db, self.resolver.file_id(), &body.store);
+    //     let inferred_type = self.infer_initializer(
+    //         &inference,
+    //         &self.resolver.clone(),
+    //         &body.store,
+    //         Some(initializer),
+    //         expected_type,
+    //     );
+    //     if !inferred_type.is_constructible(self.db) {
+    //         self.push_diagnostic(InferenceDiagnostic::NotConstructible {
+    //             expression: initializer,
+    //             r#type: inferred_type,
+    //         });
+    //     }
+    //     if !inferred_type.has_error(self.db) && !inferred_type.is_constructible(self.db) {
+    //         self.push_diagnostic(InferenceDiagnostic::InvalidConstantDeclaration {
+    //             statement,
+    //             r#type: inferred_type,
+    //         });
+    //     }
+    //     if !self.is_constant_expression(body, initializer) {
+    //         self.push_diagnostic(InferenceDiagnostic::NotAConstantExpression {
+    //             expression: initializer,
+    //         });
+    //     }
+    //     inferred_type
+    // }
+
+    // /// Expressions that can be evaluated at pipeline creation time are called override-expressions.
+    // /// An expression is an override-expression if all its identifiers resolve to:
+    // /// - override-declarations, or
+    // /// - const-declarations, or
+    // /// - const-functions, or
+    // /// - type aliases, or
+    // /// - structure names.
+    // fn is_override_expression(
+    //     &self,
+    //     store: &'db ExpressionStore,
+    //     expression: ExpressionId,
+    // ) -> bool {
+    //     self.is_constant_expression(store, expression)
+    //         || match &store[expression] {
+    //             Expression::UnaryOperator {
+    //                 expression,
+    //                 operator: _,
+    //             }
+    //             | Expression::Field {
+    //                 expression,
+    //                 name: _,
+    //             } => {
+    //                 self.is_constant_expression(store, *expression)
+    //                     || self.is_override_expression(store, *expression)
+    //             },
+    //             Expression::Call {
+    //                 identifier,
+    //                 arguments,
+    //             } => {
+    //                 let resolver = self.resolver_for_expression(expression);
+    //                 let path = store.idents[*identifier].path;
+    //                 let const_function = match resolver.resolve_path(self.db, &path) {
+    //                     Ok(ResolveKind::Function(function)) => {
+    //                         FunctionSignature::of(self.db, function)
+    //                             .attributes
+    //                             .get_by_name("const", store)
+    //                             .is_some()
+    //                     },
+    //                     Ok(
+    //                         // TODO: wgsl-types doesn't have constness info
+    //                         ResolveKind::BuiltinFunction(_)
+    //                         | ResolveKind::BuiltinType(_)
+    //                         | ResolveKind::BuiltinTypeConstructor(_)
+    //                         | ResolveKind::BuiltinTypeGenerator(_),
+    //                     )
+    //                     | Err(_) => true,
+    //                     _ => false,
+    //                 };
+    //                 const_function
+    //                     && arguments.iter().all(|expression| {
+    //                         self.is_constant_expression(store, *expression)
+    //                             || self.is_override_expression(store, *expression)
+    //                     })
+    //             },
+    //             Expression::BinaryOperation {
+    //                 left_side,
+    //                 right_side,
+    //                 operation: _,
+    //             }
+    //             | Expression::Index {
+    //                 left_side,
+    //                 index: right_side,
+    //             } => {
+    //                 (self.is_constant_expression(store, *left_side)
+    //                     || self.is_override_expression(store, *left_side))
+    //                     && (self.is_constant_expression(store, *right_side)
+    //                         || self.is_override_expression(store, *right_side))
+    //             },
+    //             Expression::Ident(identifier) => {
+    //                 let resolver = self.resolver_for_expression(expression);
+    //                 let inference =
+    //                     ExpressionInferenceContext::new(self.db, resolver.file_id(), store);
+    //                 let Ok(lowered) = inference.lower_expression(
+    //                     TypeContainer::Expression(expression),
+    //                     &identifier.path,
+    //                     &identifier.template_parameters,
+    //                 ) else {
+    //                     return true;
+    //                 };
+    //                 matches!(lowered, Lowered::GlobalConstant(_) | Lowered::Override(_))
+    //             },
+    //             Expression::Missing | Expression::Literal(_) => true,
+    //         }
+    // }
+
+    /// Expressions that can be evaluated at shader-creation time are called const-expressions.
+    /// An expression is a const-expression if all its identifiers resolve to:
+    /// - const-declarations, or
+    /// - const-functions, or
+    /// - type aliases, or
+    /// - structure names.
+    fn is_constant_expression(
+        &mut self,
+        store: &'db ExpressionStore,
+        expression: ExpressionId,
+    ) -> bool {
+        match &store[expression] {
+            Expression::UnaryOperator {
+                expression,
+                operator: _,
+            }
+            | Expression::Field {
+                expression,
+                name: _,
+            } => self.is_constant_expression(store, *expression),
+            Expression::Call {
+                identifier,
+                arguments,
+            } => {
+                let resolver = self.resolver_for_expression(expression);
+                let path = &store[*identifier].path;
+                let const_function = match resolver.resolve_path(self.db, path) {
+                    Ok(ResolveKind::Function(function)) => FunctionSignature::of(self.db, function)
+                        .attributes
+                        .get_by_name("const", store)
+                        .is_some(),
+                    Ok(
+                        // TODO: wgsl-types doesn't have constness info
+                        ResolveKind::BuiltinFunction(_)
+                        | ResolveKind::BuiltinType(_)
+                        | ResolveKind::BuiltinTypeConstructor(_)
+                        | ResolveKind::BuiltinTypeGenerator(_),
+                    )
+                    | Err(_) => true,
+                    _ => false,
+                };
+                const_function
+                    && arguments
+                        .iter()
+                        .all(|expression| self.is_constant_expression(store, *expression))
+            },
+            Expression::BinaryOperation {
+                left_side,
+                right_side,
+                operation: _,
+            }
+            | Expression::Index {
+                left_side,
+                index: right_side,
+            } => {
+                self.is_constant_expression(store, *left_side)
+                    && self.is_constant_expression(store, *right_side)
+            },
+            Expression::Missing | Expression::Literal(_) => true,
+            Expression::Ident(identifier) => {
+                let resolver = self.resolver_for_expression(expression);
+                let inference = ExpressionInferenceContext::new(self.db, resolver.file_id(), store);
+                let lowered = inference.lower_ident_or_type(
+                    IdentOrTypeId::Ident(*identifier),
+                    &resolver,
+                    &mut self.result,
+                );
+                matches!(lowered, Lowered::GlobalConstant(_))
+            },
+        }
+    }
+
+    #[expect(clippy::doc_paragraphs_missing_punctuation, reason = "false positive")]
+    /// A type has a creation-fixed footprint if its concretization has a size that is fully determined at shader creation time.
+    ///
+    /// <https://www.w3.org/TR/WGSL/#creation-fixed-footprint>
+    #[must_use]
+    pub fn is_creation_fixed_footprint(
+        &mut self,
+        store: &'db ExpressionStore,
+        r#type: Type,
+    ) -> bool {
+        match r#type.kind(self.db) {
+            TypeKind::Array(ArrayType {
+                inner: _,
+                binding_array: false,
+                size: ArraySize::Fixed(Either::Right(expression)),
+            }) if self.is_constant_expression(store, expression) => true,
+            TypeKind::Array(ArrayType {
+                inner: _,
+                binding_array: true,
+                size: ArraySize::Fixed(Either::Right(expression)),
+            }) if self.is_constant_expression(store, expression) => true,
+            TypeKind::Scalar(_)
+            | TypeKind::Vector(_)
+            | TypeKind::Matrix(_)
+            | TypeKind::Atomic(_)
+            | TypeKind::Array(ArrayType {
+                inner: _,
+                binding_array: false | true,
+                size: ArraySize::Fixed(Either::Left(_)),
+            })
+            | TypeKind::Error => true,
+            TypeKind::Struct(struct_id) => StructInference::of(self.db, struct_id)
+                .fields
+                .iter()
+                .all(|(_, field)| self.is_creation_fixed_footprint(store, *field)),
+            TypeKind::BuiltinStruct(builtin_struct) => builtin_struct
+                .fields
+                .iter()
+                .all(|(_, field)| self.is_creation_fixed_footprint(store, *field)),
+            TypeKind::Texture(_)
+            | TypeKind::Sampler(_)
+            | TypeKind::Reference(_)
+            | TypeKind::Pointer(_)
+            | TypeKind::SwizzleView(_)
+            | TypeKind::AccelerationStructure(_)
+            | TypeKind::RayQuery(_)
+            | TypeKind::Array(_) => false,
+        }
+    }
+
+    #[expect(clippy::doc_paragraphs_missing_punctuation, reason = "false positive")]
+    /// A type has a fixed footprint if its size is fully determined at pipeline creation time.
+    ///
+    /// <https://www.w3.org/TR/WGSL/#fixed-footprint>
+    #[must_use]
+    pub fn is_fixed_footprint(
+        &mut self,
+        store: &'db ExpressionStore,
+        r#type: Type,
+    ) -> bool {
+        self.is_creation_fixed_footprint(store, r#type)
+            || matches!(
+                r#type.kind(self.db),
+                TypeKind::Array(ArrayType {
+                    inner: _,
+                    binding_array: false | true,
+                    size: ArraySize::Fixed(_)
+                })
+            )
+    }
+
+    #[expect(
+        clippy::missing_const_for_fn,
+        clippy::unused_self,
+        unused,
+        reason = "TODO: override eval"
+    )]
+    fn infer_array_fixed_size(
+        &self,
+        fixed_size: Either<NonZeroU32, ExpressionId>,
+    ) -> Result<NonZeroU32, ()> {
+        match fixed_size {
+            Either::Left(literal) => Ok(literal),
+            Either::Right(expression) => Err(()),
+        }
+    }
 }
 
-fn infer_variable_template(
+impl InferenceContext<'_> {
+    fn make_ref(
+        &self,
+        r#type: Type,
+        address_space: AddressSpace,
+        access_mode: AccessMode,
+    ) -> Type {
+        debug_assert!(!matches!(
+            r#type.kind(self.db),
+            TypeKind::Reference(_) | TypeKind::Pointer(_)
+        ));
+        TypeKind::Reference(Reference {
+            address_space,
+            inner: r#type,
+            access_mode,
+        })
+        .intern(self.db)
+    }
+}
+
+fn infer_variable_template<'db>(
     template: &[ExpressionId],
-    inference: &ExpressionInferenceContext<'_>,
-    resolver: &Resolver<'_>,
-    result: &mut InferenceResult,
+    inference: &ExpressionInferenceContext<'db>,
+    resolver: &Resolver<'db>,
+    result: &mut InferenceResult<'db>,
 ) -> (AddressSpace, AccessMode) {
     let mut template_args = inference.eval_template_args(template, resolver, result);
 
@@ -932,12 +1622,6 @@ fn make_ref(
         access_mode,
     })
     .intern(db)
-}
-
-#[derive(PartialEq, Eq, Copy, Clone)]
-enum AbstractHandling {
-    Concretize,
-    Abstract,
 }
 
 impl InferenceContext<'_> {

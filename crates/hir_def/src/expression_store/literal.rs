@@ -1,18 +1,17 @@
-use base_db::EditionedFileId;
 use std::str::FromStr as _;
-use syntax::{FloatLiteralText, IntLiteralText, ast, pointer::AstPointer};
-use wgsl_types::inst::LiteralInstance;
 
-use crate::{InFile, expression_store::ExpressionStoreDiagnostic};
+use syntax::{FloatLiteralText, IntLiteralText};
+use wgsl_types::inst::LiteralInstance;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ParseLiteralError {
     Overflow,
+    #[expect(unused, reason = "TODO")]
     Inexact,
 }
 
 #[must_use]
-pub(crate) fn parse_int(mut text: &str) -> (LiteralInstance, Option<ParseLiteralError>) {
+pub(crate) fn parse_int(text: &str) -> (LiteralInstance, Option<ParseLiteralError>) {
     match IntLiteralText::parse_int(text) {
         IntLiteralText::I32(value) => match i32::from_str(value) {
             Ok(value) => (LiteralInstance::I32(value), None),
@@ -41,7 +40,7 @@ pub(crate) fn parse_int(mut text: &str) -> (LiteralInstance, Option<ParseLiteral
 }
 
 #[must_use]
-pub(crate) fn parse_hex_int(mut text: &str) -> (LiteralInstance, Option<ParseLiteralError>) {
+pub(crate) fn parse_hex_int(text: &str) -> (LiteralInstance, Option<ParseLiteralError>) {
     match IntLiteralText::parse_hex_int(text) {
         IntLiteralText::I32(value) => match i32::from_str_radix(value, 16) {
             Ok(value) => (LiteralInstance::I32(value), None),
@@ -70,7 +69,7 @@ pub(crate) fn parse_hex_int(mut text: &str) -> (LiteralInstance, Option<ParseLit
 }
 
 #[must_use]
-pub(crate) fn parse_float(mut text: &str) -> (LiteralInstance, Option<ParseLiteralError>) {
+pub(crate) fn parse_float(text: &str) -> (LiteralInstance, Option<ParseLiteralError>) {
     let value = match FloatLiteralText::parse_float(text) {
         FloatLiteralText::F16(value) => {
             let result = wgsl_types::f16::from_str(value).expect("Invalid decimal float");
@@ -111,7 +110,7 @@ pub(crate) fn parse_float(mut text: &str) -> (LiteralInstance, Option<ParseLiter
 }
 
 #[must_use]
-pub(crate) fn parse_hex_float(mut text: &str) -> (LiteralInstance, Option<ParseLiteralError>) {
+pub(crate) fn parse_hex_float(text: &str) -> (LiteralInstance, Option<ParseLiteralError>) {
     let value = match FloatLiteralText::parse_hex_float(text) {
         FloatLiteralText::F16(value) => {
             let result = parse_hex_float_str(value);

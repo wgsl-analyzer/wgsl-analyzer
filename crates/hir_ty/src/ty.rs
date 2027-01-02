@@ -3,7 +3,11 @@ pub mod pretty;
 use std::{borrow::Cow, fmt, hash, num::NonZeroU32};
 
 use base_db::{Intern as _, Lookup as _, impl_intern_key, impl_intern_lookup};
-use hir_def::{db::StructId, item_tree::Name};
+use either::Either;
+use hir_def::{
+    db::StructId, expression::ExpressionId, expression_store::ExpressionStore, item_tree::Name,
+    signature::StructSignature,
+};
 use wgsl_types::{
     inst::LiteralInstance,
     syntax::{AccessMode, AddressSpace, TexelFormat},
@@ -11,22 +15,23 @@ use wgsl_types::{
     ty::SamplerType,
 };
 
-use crate::{db::HirDatabase, infer::StructInference, layout::StructLayout};
-
+use crate::{
+    db::HirDatabase, infer::StructInference, layout::StructLayout, ty::pretty::pretty_type,
+};
 impl_intern_key!(Type, TypeKind);
 impl_intern_lookup!(Type, TypeKind);
 
-impl Type {
+impl<'db> Type {
     pub fn kind(
         self,
-        db: &dyn HirDatabase,
+        db: &'db dyn HirDatabase,
     ) -> TypeKind {
         self.lookup(db).clone()
     }
 
-    pub fn is_err(
+    pub fn has_error(
         self,
-        db: &dyn HirDatabase,
+        db: &'db dyn HirDatabase,
     ) -> bool {
         match self.lookup(db) {
             TypeKind::Error => true,
@@ -38,21 +43,21 @@ impl Type {
             | TypeKind::AccelerationStructure(_)
             | TypeKind::SwizzleView(_)
             | TypeKind::Sampler(_) => false,
-            TypeKind::Atomic(atomic_type) => atomic_type.inner.is_err(db),
-            TypeKind::Vector(vector_type) => vector_type.component_type.is_err(db),
-            TypeKind::Matrix(matrix_type) => matrix_type.inner.is_err(db),
-            TypeKind::Array(array_type) => array_type.inner.is_err(db),
-            TypeKind::Reference(reference) => reference.inner.is_err(db),
-            TypeKind::Pointer(pointer) => pointer.inner.is_err(db),
+            TypeKind::Atomic(atomic_type) => atomic_type.inner.has_error(db),
+            TypeKind::Vector(vector_type) => vector_type.component_type.has_error(db),
+            TypeKind::Matrix(matrix_type) => matrix_type.inner.has_error(db),
+            TypeKind::Array(array_type) => array_type.inner.has_error(db),
+            TypeKind::Reference(reference) => reference.inner.has_error(db),
+            TypeKind::Pointer(pointer) => pointer.inner.has_error(db),
         }
     }
 
     pub fn is_convertible_to(
         self,
         r#type: Self,
-        db: &dyn HirDatabase,
+        db: &'db dyn HirDatabase,
     ) -> bool {
-        self.kind(db).is_convertible_to(&r#type.kind(db), db)
+        conversion_rank(&self.kind(db), &r#type.kind(db), db).is_some()
     }
 
     #[expect(clippy::doc_paragraphs_missing_punctuation, reason = "false positive")]
@@ -69,12 +74,89 @@ impl Type {
     #[must_use]
     pub fn concretize(
         self,
-        db: &dyn HirDatabase,
+        db: &'db dyn HirDatabase,
     ) -> Self {
-        match self.kind(db).concretize(db) {
-            Some(type_kind) => type_kind.intern(db),
-            None => self,
-        }
+        self.concretize_inner(db).unwrap_or(self)
+    }
+
+    /// Abstract types will be mapped to the corresponding default concrete type.
+    fn concretize_inner(
+        self,
+        db: &'db dyn HirDatabase,
+    ) -> Option<Self> {
+        Some(match self.kind(db) {
+            TypeKind::Scalar(ScalarType::AbstractInt) => {
+                TypeKind::Scalar(ScalarType::I32).intern(db)
+            },
+            TypeKind::Scalar(ScalarType::AbstractFloat) => {
+                TypeKind::Scalar(ScalarType::F32).intern(db)
+            },
+            TypeKind::Array(ArrayType {
+                inner,
+                binding_array,
+                size,
+            }) => TypeKind::Array(ArrayType {
+                inner: inner.concretize_inner(db)?,
+                binding_array,
+                size,
+            })
+            .intern(db),
+            TypeKind::Vector(VectorType {
+                size,
+                component_type,
+            }) => TypeKind::Vector(VectorType {
+                size,
+                component_type: component_type.concretize_inner(db)?,
+            })
+            .intern(db),
+            TypeKind::SwizzleView(swizzle_view) => {
+                // `S` is a concrete scalar type
+                debug_assert!(
+                    swizzle_view.component_type.is_scalar(db),
+                    "{}",
+                    pretty_type(db, swizzle_view.component_type)
+                );
+                debug_assert!(
+                    swizzle_view.component_type.is_concrete(db),
+                    "{}",
+                    pretty_type(db, swizzle_view.component_type)
+                );
+                TypeKind::Vector(VectorType {
+                    size: swizzle_view.index_list.length,
+                    component_type: swizzle_view.component_type,
+                })
+                .intern(db)
+            },
+            TypeKind::Matrix(MatrixType {
+                columns,
+                rows,
+                inner,
+            }) => TypeKind::Matrix(MatrixType {
+                columns,
+                rows,
+                inner: inner.concretize_inner(db)?,
+            })
+            .intern(db),
+            TypeKind::Reference(Reference {
+                address_space: _,
+                inner,
+                access_mode: _,
+            }) => {
+                debug_assert!(inner.is_storable(db), "{}", pretty_type(db, inner));
+                debug_assert!(inner.is_concrete(db), "{}", pretty_type(db, inner));
+                return Some(inner);
+            },
+            TypeKind::Error
+            | TypeKind::Scalar(_)
+            | TypeKind::Atomic(_)
+            | TypeKind::Struct(_)
+            | TypeKind::BuiltinStruct(_)
+            | TypeKind::Texture(_)
+            | TypeKind::Sampler(_)
+            | TypeKind::AccelerationStructure(_)
+            | TypeKind::RayQuery(_)
+            | TypeKind::Pointer(_) => return None,
+        })
     }
 
     #[expect(clippy::doc_paragraphs_missing_punctuation, reason = "false positive")]
@@ -84,7 +166,7 @@ impl Type {
     #[must_use]
     pub fn loaded(
         self,
-        db: &dyn HirDatabase,
+        db: &'db dyn HirDatabase,
     ) -> Self {
         if let TypeKind::Reference(Reference {
             address_space: _,
@@ -98,27 +180,464 @@ impl Type {
             self
         }
     }
+}
+#[salsa::tracked]
+impl<'db> Type {
+    #[salsa::tracked(returns(copy), cycle_result = |_, _, _| false)]
+    pub fn is_constructible(
+        self,
+        db: &'db dyn HirDatabase,
+    ) -> bool {
+        #[expect(clippy::match_same_arms, reason = "document naga behavior")]
+        match self.kind(db) {
+            TypeKind::Error | TypeKind::Scalar(_) | TypeKind::Vector(_) | TypeKind::Matrix(_) => {
+                true
+            },
+            TypeKind::Struct(struct_id) => StructInference::of(db, struct_id)
+                .fields
+                .iter()
+                .all(|(_, field_type)| field_type.is_constructible(db)),
+            TypeKind::BuiltinStruct(builtin_struct) => {
+                // This implementation matches naga.
+                // Builtin structs like __atomic_compare_exchange_result are "not constructible" because they are impossible to write in source code.
+                // The reason is that two underscores "__" may not begin an identifier.
+                builtin_struct
+                    .fields
+                    .iter()
+                    .all(|(_, field_type)| field_type.is_constructible(db))
+            },
+            TypeKind::Array(array_type) => array_type.is_constructible(db),
+
+            // Apparently naga says this is a constructible type. Which is cursed.
+            // https://github.com/gfx-rs/wgpu/blob/96878e1bcb9f409bd60ef4bebe52e9018a1861aa/naga/src/valid/type.rs#L979-L991
+            TypeKind::RayQuery(_) => true,
+            TypeKind::Atomic(_)
+            | TypeKind::Texture(_)
+            | TypeKind::Sampler(_)
+            | TypeKind::Reference(_)
+            | TypeKind::Pointer(_)
+            | TypeKind::SwizzleView(_)
+            | TypeKind::AccelerationStructure(_) => false,
+        }
+    }
+
+    pub fn is_fixed_size_buffer(
+        self,
+        db: &'db dyn HirDatabase,
+    ) -> bool {
+        matches!(
+            self.kind(db),
+            TypeKind::Array(ArrayType {
+                inner: _,
+                binding_array: true,
+                size: ArraySize::Fixed(_)
+            })
+        )
+    }
+
+    pub fn is_or_contains_array(
+        self,
+        db: &'db dyn HirDatabase,
+    ) -> bool {
+        match self.kind(db) {
+            TypeKind::Array(_) => true,
+            TypeKind::Struct(r#struct) => StructInference::of(db, r#struct)
+                .fields
+                .iter()
+                .any(|(_, r#type)| r#type.is_or_contains_array(db)),
+            TypeKind::BuiltinStruct(builtin_struct) => builtin_struct
+                .fields
+                .iter()
+                .any(|(_, r#type)| r#type.is_or_contains_array(db)),
+            TypeKind::Error
+            | TypeKind::Scalar(_)
+            | TypeKind::Atomic(_)
+            | TypeKind::Vector(_)
+            | TypeKind::SwizzleView(_)
+            | TypeKind::Matrix(_)
+            | TypeKind::Texture(_)
+            | TypeKind::Sampler(_)
+            | TypeKind::Reference(_)
+            | TypeKind::AccelerationStructure(_)
+            | TypeKind::RayQuery(_)
+            | TypeKind::Pointer(_) => false,
+        }
+    }
+
+    pub fn is_host_shareable(
+        self,
+        db: &'db dyn HirDatabase,
+    ) -> bool {
+        match self.kind(db) {
+            TypeKind::Scalar(scalar) => scalar.is_numeric(),
+            TypeKind::Vector(vec) => vec.component_type.is_numeric_scalar(db),
+            // Error types are treated as optimistically compatible to avoid
+            // irrelevant diagnostics (for example, when a struct is not yet defined).
+            TypeKind::Matrix(_) | TypeKind::Atomic(_) | TypeKind::Error => true,
+            TypeKind::Array(array) => array.inner.is_host_shareable(db),
+            TypeKind::Struct(r#struct) => StructInference::of(db, r#struct)
+                .fields
+                .iter()
+                .all(|(_, r#type)| r#type.is_host_shareable(db)),
+            TypeKind::BuiltinStruct(_)
+            | TypeKind::Texture(_)
+            | TypeKind::Sampler(_)
+            | TypeKind::Reference(_)
+            | TypeKind::Pointer(_)
+            | TypeKind::SwizzleView(_)
+            | TypeKind::AccelerationStructure(_)
+            | TypeKind::RayQuery(_) => false,
+        }
+    }
+
+    /// Checks if arrays and struct members are 16 byte aligned.
+    /// Used when `uniform_buffer_standard_layout` is not supported <https://www.w3.org/TR/WGSL/#language_extension-uniform_buffer_standard_layout>.
+    pub fn is_uniform_buffer_aligned(
+        self,
+        db: &'db dyn HirDatabase,
+    ) -> bool {
+        match self.kind(db) {
+            TypeKind::Array(array) => {
+                let Some(inner_alignment) = array.inner.align_of(db) else {
+                    return false;
+                };
+                let is_aligned = inner_alignment % 16 == 0;
+                is_aligned && array.inner.is_uniform_buffer_aligned(db)
+            },
+            TypeKind::Struct(r#struct) => {
+                let Some(layout) = StructLayout::of(db, r#struct) else {
+                    return false;
+                };
+
+                let inner = StructInference::of(db, r#struct);
+                inner.fields.iter().all(|(field_id, r#type)| {
+                    let has_required_align_of = match r#type.kind(db) {
+                        TypeKind::Array(_) | TypeKind::Struct(_) => {
+                            layout.fields[field_id].align % 16 == 0
+                        },
+                        TypeKind::Scalar(_)
+                        | TypeKind::Vector(_)
+                        | TypeKind::Matrix(_)
+                        | TypeKind::Atomic(_)
+                        | TypeKind::Error
+                        | TypeKind::BuiltinStruct(_)
+                        | TypeKind::Texture(_)
+                        | TypeKind::Sampler(_)
+                        | TypeKind::Reference(_)
+                        | TypeKind::Pointer(_)
+                        | TypeKind::SwizzleView(_)
+                        | TypeKind::RayQuery(_)
+                        | TypeKind::AccelerationStructure(_) => true,
+                    };
+
+                    // When all structs are 16 byte aligned, then their size is also a multiple of 16
+                    // Struct size is defined as `roundUp(AlignOf(S), justPastLastMember)`
+                    // Therefore, the element after a struct will have an offset that is a multiple of 16
+
+                    has_required_align_of && r#type.is_uniform_buffer_aligned(db)
+                })
+            },
+            TypeKind::Scalar(_)
+            | TypeKind::Vector(_)
+            | TypeKind::Matrix(_)
+            | TypeKind::Atomic(_)
+            | TypeKind::Error
+            | TypeKind::BuiltinStruct(_)
+            | TypeKind::Texture(_)
+            | TypeKind::Sampler(_)
+            | TypeKind::Reference(_)
+            | TypeKind::Pointer(_)
+            | TypeKind::SwizzleView(_)
+            | TypeKind::RayQuery(_)
+            | TypeKind::AccelerationStructure(_) => true,
+        }
+    }
+
+    #[must_use]
+    pub fn is_scalar(
+        self,
+        db: &'db dyn HirDatabase,
+    ) -> bool {
+        matches!(self.kind(db), TypeKind::Scalar(_))
+    }
+
+    #[must_use]
+    pub fn is_integer_scalar(
+        self,
+        db: &'db dyn HirDatabase,
+    ) -> bool {
+        matches!(
+            self.kind(db),
+            TypeKind::Scalar(ScalarType::I32 | ScalarType::U32 | ScalarType::I64 | ScalarType::U64)
+        )
+    }
+
+    #[must_use]
+    pub fn is_integer_index(
+        self,
+        db: &'db dyn HirDatabase,
+    ) -> bool {
+        matches!(
+            self.kind(db),
+            TypeKind::Scalar(ScalarType::I32 | ScalarType::U32 | ScalarType::AbstractInt)
+        )
+    }
+
+    #[must_use]
+    pub fn is_handle(
+        self,
+        db: &'db dyn HirDatabase,
+    ) -> bool {
+        matches!(
+            self.kind(db),
+            TypeKind::Texture(_)
+                | TypeKind::Sampler(_)
+                | TypeKind::RayQuery(_)
+                | TypeKind::AccelerationStructure(_)
+        )
+    }
+
+    #[must_use]
+    pub fn is_storable(
+        self,
+        db: &'db dyn HirDatabase,
+    ) -> bool {
+        matches!(
+            self.kind(db),
+            TypeKind::Scalar(_)
+                | TypeKind::Vector(_)
+                | TypeKind::Matrix(_)
+                | TypeKind::Atomic(_)
+                | TypeKind::Array(_)
+                | TypeKind::Struct(_)
+                | TypeKind::BuiltinStruct(_)
+                | TypeKind::Texture(_)
+                | TypeKind::Sampler(_)
+                | TypeKind::RayQuery(_)
+                | TypeKind::AccelerationStructure(_)
+                | TypeKind::Error
+        )
+    }
+
+    #[must_use]
+    pub fn is_concrete(
+        self,
+        db: &'db dyn HirDatabase,
+    ) -> bool {
+        !self.is_abstract(db)
+    }
+
+    pub fn unref(
+        &self,
+        db: &'db dyn HirDatabase,
+    ) -> Cow<'_, Self> {
+        match self.kind(db) {
+            TypeKind::Reference(reference) => Cow::Owned(reference.inner),
+            TypeKind::Error
+            | TypeKind::Scalar(_)
+            | TypeKind::Atomic(_)
+            | TypeKind::Vector(_)
+            | TypeKind::SwizzleView(_)
+            | TypeKind::Matrix(_)
+            | TypeKind::Struct(_)
+            | TypeKind::BuiltinStruct(_)
+            | TypeKind::Array(_)
+            | TypeKind::Texture(_)
+            | TypeKind::AccelerationStructure(_)
+            | TypeKind::RayQuery(_)
+            | TypeKind::Sampler(_)
+            | TypeKind::Pointer(_) => Cow::Borrowed(self),
+        }
+    }
+
+    #[must_use]
+    pub fn is_numeric_scalar(
+        self,
+        db: &'db dyn HirDatabase,
+    ) -> bool {
+        match self.kind(db) {
+            TypeKind::Scalar(scalar) => scalar.is_numeric(),
+            // be optimistic about errors
+            TypeKind::Error => true,
+            TypeKind::Atomic(_)
+            | TypeKind::Vector(_)
+            | TypeKind::SwizzleView(_)
+            | TypeKind::Matrix(_)
+            | TypeKind::Struct(_)
+            | TypeKind::BuiltinStruct(_)
+            | TypeKind::Array(_)
+            | TypeKind::Texture(_)
+            | TypeKind::Sampler(_)
+            | TypeKind::Reference(_)
+            | TypeKind::AccelerationStructure(_)
+            | TypeKind::RayQuery(_)
+            | TypeKind::Pointer(_) => false,
+        }
+    }
+
+    /// The index expression must be of integer scalar type.
+    #[must_use]
+    pub fn is_index(
+        self,
+        db: &'db dyn HirDatabase,
+    ) -> bool {
+        match self.kind(db) {
+            TypeKind::Scalar(scalar) => scalar.is_index(),
+            // be optimistic about errors
+            TypeKind::Error => true,
+            TypeKind::Atomic(_)
+            | TypeKind::BuiltinStruct(_)
+            | TypeKind::Vector(_)
+            | TypeKind::SwizzleView(_)
+            | TypeKind::Matrix(_)
+            | TypeKind::Struct(_)
+            | TypeKind::Array(_)
+            | TypeKind::Texture(_)
+            | TypeKind::Sampler(_)
+            | TypeKind::Reference(_)
+            | TypeKind::AccelerationStructure(_)
+            | TypeKind::RayQuery(_)
+            | TypeKind::Pointer(_) => false,
+        }
+    }
+
+    #[must_use]
+    pub fn is_abstract(
+        self,
+        db: &'db dyn HirDatabase,
+    ) -> bool {
+        match self.kind(db) {
+            TypeKind::Scalar(ScalarType::AbstractInt | ScalarType::AbstractFloat) => true,
+            TypeKind::Array(ArrayType {
+                inner,
+                binding_array: _,
+                size: _,
+            })
+            | TypeKind::Vector(VectorType {
+                component_type: inner,
+                size: _,
+            })
+            | TypeKind::Matrix(MatrixType {
+                inner,
+                columns: _,
+                rows: _,
+            }) => inner.is_abstract(db),
+            TypeKind::Scalar(_)
+            | TypeKind::Atomic(_)
+            | TypeKind::Struct(_)
+            | TypeKind::BuiltinStruct(_)
+            | TypeKind::Texture(_)
+            | TypeKind::Sampler(_)
+            | TypeKind::Reference(_)
+            | TypeKind::Pointer(_)
+            | TypeKind::SwizzleView(_) // S is a concrete scalar type
+            | TypeKind::AccelerationStructure(_)
+            | TypeKind::RayQuery(_)
+            | TypeKind::Error => false,
+        }
+    }
+
+    #[must_use]
+    pub fn is_plain(
+        self,
+        db: &'db dyn HirDatabase,
+    ) -> bool {
+        matches!(
+            self.kind(db),
+            TypeKind::Scalar(_)
+                | TypeKind::Vector(_)
+                | TypeKind::Matrix(_)
+                | TypeKind::Atomic(_)
+                | TypeKind::Array(_)
+                | TypeKind::Struct(_)
+                | TypeKind::BuiltinStruct(_)
+        )
+    }
+
+    pub fn is_texture(
+        self,
+        db: &'db dyn HirDatabase,
+    ) -> bool {
+        matches!(self.kind(db), TypeKind::Texture(_))
+    }
+
+    pub fn is_sampler(
+        self,
+        db: &'db dyn HirDatabase,
+    ) -> bool {
+        matches!(self.kind(db), TypeKind::Sampler(_))
+    }
+
+    pub fn is_pointer(
+        self,
+        db: &'db dyn HirDatabase,
+    ) -> bool {
+        matches!(self.kind(db), TypeKind::Pointer(_))
+    }
+
+    pub fn contains_runtime_sized_array(
+        self,
+        db: &'db dyn HirDatabase,
+    ) -> bool {
+        match self.kind(db) {
+            TypeKind::Array(ArrayType {
+                size: ArraySize::Dynamic,
+                inner: _,
+                binding_array: _,
+            }) => true,
+            TypeKind::Struct(r#struct) => StructInference::of(db, r#struct)
+                .fields
+                .iter()
+                .any(|(_, r#type)| r#type.contains_runtime_sized_array(db)),
+            TypeKind::Error
+            | TypeKind::Scalar(_)
+            | TypeKind::Atomic(_)
+            | TypeKind::Vector(_)
+            | TypeKind::SwizzleView(_)
+            | TypeKind::Matrix(_)
+            | TypeKind::Array(_)
+            | TypeKind::BuiltinStruct(_)
+            | TypeKind::Texture(_)
+            | TypeKind::Sampler(_)
+            | TypeKind::Reference(_)
+            | TypeKind::Pointer(_)
+            | TypeKind::RayQuery(_)
+            | TypeKind::AccelerationStructure(_) => false,
+        }
+    }
 
     pub fn contains_struct(
         self,
-        db: &dyn HirDatabase,
+        db: &'db dyn HirDatabase,
         r#struct: StructId,
     ) -> bool {
-        self.kind(db).contains_struct(db, r#struct)
-    }
-}
-
-#[salsa::tracked]
-impl Type {
-    /// Apply the load rule.
-    ///
-    /// Reference: <https://www.w3.org/TR/WGSL/#load-rule>
-    #[salsa::tracked(returns(copy),cycle_result = |_, _, _| false)]
-    pub fn is_constructible(
-        self,
-        db: &dyn HirDatabase,
-    ) -> bool {
-        self.kind(db).is_constructible(db)
+        match self.kind(db) {
+            TypeKind::Atomic(atomic) => atomic.inner.contains_struct(db, r#struct),
+            TypeKind::Struct(id) => {
+                if id == r#struct {
+                    return true;
+                }
+                StructInference::of(db, id)
+                    .fields
+                    .values()
+                    .any(|r#type| r#type.contains_struct(db, r#struct))
+            },
+            TypeKind::BuiltinStruct(BuiltinStruct { name: _, fields }) => fields
+                .iter()
+                .any(|(_, r#type)| r#type.contains_struct(db, r#struct)),
+            TypeKind::Array(array) => array.inner.contains_struct(db, r#struct),
+            TypeKind::Reference(reference) => reference.inner.contains_struct(db, r#struct),
+            TypeKind::Pointer(pointer) => pointer.inner.contains_struct(db, r#struct),
+            TypeKind::Error
+            | TypeKind::Scalar(_)
+            | TypeKind::Vector(_)
+            | TypeKind::SwizzleView(_)
+            | TypeKind::Matrix(_)
+            | TypeKind::Sampler(_)
+            | TypeKind::Texture(_)
+            | TypeKind::AccelerationStructure(_)
+            | TypeKind::RayQuery(_) => false,
+        }
     }
 }
 
@@ -129,30 +648,25 @@ pub struct BuiltinStruct {
     pub fields: Vec<(String, Type)>,
 }
 
-#[expect(clippy::doc_paragraphs_missing_punctuation, reason = "false positive")]
-/// <https://www.w3.org/TR/WGSL/#types>
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TypeKind {
-    #[expect(clippy::doc_paragraphs_missing_punctuation, reason = "false positive")]
-    /// <https://www.w3.org/TR/WGSL/#scalar-types>
+    Error,
     Scalar(ScalarType),
+    Atomic(AtomicType),
     #[expect(clippy::doc_paragraphs_missing_punctuation, reason = "false positive")]
     /// <https://www.w3.org/TR/WGSL/#vector-types>
     Vector(VectorType),
     Matrix(MatrixType),
-    Atomic(AtomicType),
-    Array(ArrayType),
     Struct(StructId),
     BuiltinStruct(BuiltinStruct),
+    Array(ArrayType),
     Texture(TextureType),
     Sampler(SamplerType),
     Reference(Reference),
     Pointer(Pointer),
     SwizzleView(SwizzleView),
-    RayQuery(Option<AccelerationStructureTags>),
     AccelerationStructure(Option<AccelerationStructureTags>),
-    // internal
-    Error,
+    RayQuery(Option<AccelerationStructureTags>),
 }
 
 impl hash::Hash for TypeKind {
@@ -163,436 +677,6 @@ impl hash::Hash for TypeKind {
         Hasher: hash::Hasher,
     {
         core::mem::discriminant(self).hash(state);
-    }
-}
-
-impl TypeKind {
-    pub fn is_convertible_to(
-        &self,
-        r#type: &Self,
-        db: &dyn HirDatabase,
-    ) -> bool {
-        conversion_rank(self, r#type, db).is_some()
-    }
-
-    pub fn unref(
-        &self,
-        db: &dyn HirDatabase,
-    ) -> Cow<'_, Self> {
-        match self {
-            Self::Reference(reference) => Cow::Owned(reference.inner.kind(db)),
-            Self::Error
-            | Self::Scalar(_)
-            | Self::Atomic(_)
-            | Self::Vector(_)
-            | Self::SwizzleView(_)
-            | Self::Matrix(_)
-            | Self::Struct(_)
-            | Self::BuiltinStruct(_)
-            | Self::Array(_)
-            | Self::Texture(_)
-            | Self::RayQuery(_)
-            | Self::AccelerationStructure(_)
-            | Self::Sampler(_)
-            | Self::Pointer(_) => Cow::Borrowed(self),
-        }
-    }
-
-    /// Abstract types will be mapped to the corresponding default concrete type.
-    pub fn concretize(
-        &self,
-        db: &dyn HirDatabase,
-    ) -> Option<Self> {
-        Some(match self {
-            Self::Scalar(ScalarType::AbstractInt) => Self::Scalar(ScalarType::I32),
-            Self::Scalar(ScalarType::AbstractFloat) => Self::Scalar(ScalarType::F32),
-            Self::Array(ArrayType {
-                inner,
-                binding_array,
-                size,
-            }) => Self::Array(ArrayType {
-                inner: inner.kind(db).concretize(db)?.intern(db),
-                binding_array: *binding_array,
-                size: size.clone(),
-            }),
-            Self::Vector(VectorType {
-                size,
-                component_type,
-            }) => Self::Vector(VectorType {
-                size: *size,
-                component_type: component_type.kind(db).concretize(db)?.intern(db),
-            }),
-            Self::Matrix(MatrixType {
-                columns,
-                rows,
-                inner,
-            }) => Self::Matrix(MatrixType {
-                columns: *columns,
-                rows: *rows,
-                inner: inner.kind(db).concretize(db)?.intern(db),
-            }),
-            Self::SwizzleView(swizzle_view) => swizzle_view.loaded(),
-            Self::Error
-            | Self::Scalar(_)
-            | Self::Atomic(_)
-            | Self::Struct(_)
-            | Self::BuiltinStruct(_)
-            | Self::Texture(_)
-            | Self::Sampler(_)
-            | Self::Reference(_)
-            | Self::Pointer(_)
-            | Self::RayQuery(_)
-            | Self::AccelerationStructure(_) => return None,
-        })
-    }
-
-    #[must_use]
-    pub const fn is_numeric_scalar(&self) -> bool {
-        match self {
-            Self::Scalar(scalar) => scalar.is_numeric(),
-            // be optimistic about errors
-            Self::Error => true,
-            Self::Atomic(_)
-            | Self::Vector(_)
-            | Self::SwizzleView(_)
-            | Self::Matrix(_)
-            | Self::Struct(_)
-            | Self::BuiltinStruct(_)
-            | Self::Array(_)
-            | Self::Texture(_)
-            | Self::Sampler(_)
-            | Self::Reference(_)
-            | Self::Pointer(_)
-            | Self::RayQuery(_)
-            | Self::AccelerationStructure(_) => false,
-        }
-    }
-
-    /// The index expression must be of integer scalar type.
-    #[must_use]
-    pub const fn is_index(&self) -> bool {
-        match self {
-            Self::Scalar(scalar) => scalar.is_index(),
-            // be optimistic about errors
-            Self::Error => true,
-            Self::Pointer(_)
-            | Self::Atomic(_)
-            | Self::BuiltinStruct(_)
-            | Self::Vector(_)
-            | Self::SwizzleView(_)
-            | Self::Matrix(_)
-            | Self::Struct(_)
-            | Self::Array(_)
-            | Self::Texture(_)
-            | Self::Sampler(_)
-            | Self::Reference(_)
-            | Self::RayQuery(_)
-            | Self::AccelerationStructure(_) => false,
-        }
-    }
-
-    #[must_use]
-    pub fn is_abstract(
-        &self,
-        db: &dyn HirDatabase,
-    ) -> bool {
-        match self {
-            Self::Scalar(ScalarType::AbstractInt | ScalarType::AbstractFloat) => true,
-            Self::Array(ArrayType {
-                inner,
-                binding_array: _,
-                size: _,
-            })
-            | Self::Vector(VectorType {
-                component_type: inner,
-                size: _,
-            })
-            | Self::Matrix(MatrixType {
-                inner,
-                columns: _,
-                rows: _,
-            }) => inner.kind(db).is_abstract(db),
-            Self::Scalar(_)
-            | Self::Atomic(_)
-            | Self::Struct(_)
-            | Self::BuiltinStruct(_)
-            | Self::Texture(_)
-            | Self::Sampler(_)
-            | Self::Reference(_)
-            | Self::Pointer(_)
-            | Self::RayQuery(_)
-            | Self::SwizzleView(_)
-            | Self::AccelerationStructure(_)
-            | Self::Error => false,
-        }
-    }
-
-    #[must_use]
-    pub const fn is_error(&self) -> bool {
-        matches!(self, Self::Error)
-    }
-
-    #[must_use]
-    pub const fn is_plain(&self) -> bool {
-        matches!(
-            self,
-            Self::Scalar(_)
-                | Self::Vector(_)
-                | Self::Matrix(_)
-                | Self::Atomic(_)
-                | Self::Array(_)
-                | Self::Struct(_)
-                | Self::BuiltinStruct(_)
-        )
-    }
-
-    #[must_use]
-    pub fn is_constructible(
-        &self,
-        db: &dyn HirDatabase,
-    ) -> bool {
-        #[expect(clippy::match_same_arms, reason = "document naga behavior")]
-        match self {
-            Self::Error | Self::Scalar(_) | Self::Vector(_) | Self::Matrix(_) => true,
-            Self::Struct(struct_id) => StructInference::of(db, *struct_id)
-                .fields
-                .iter()
-                .all(|(_, field_type)| field_type.is_constructible(db)),
-            Self::BuiltinStruct(builtin_struct) => {
-                // This implementation matches naga.
-                // Builtin structs like __atomic_compare_exchange_result are "not constructible" because they are impossible to write in source code.
-                // The reason is that two underscores "__" may not begin an identifier.
-                builtin_struct
-                    .fields
-                    .iter()
-                    .all(|(_, field_type)| field_type.is_constructible(db))
-            },
-            Self::Array(array_type) => array_type.is_constructible(db),
-
-            // Apparently naga says this is a constructible type. Which is cursed.
-            // https://github.com/gfx-rs/wgpu/blob/96878e1bcb9f409bd60ef4bebe52e9018a1861aa/naga/src/valid/type.rs#L979-L991
-            Self::RayQuery(_) => true,
-            Self::Atomic(_)
-            | Self::Texture(_)
-            | Self::Sampler(_)
-            | Self::Reference(_)
-            | Self::Pointer(_)
-            | Self::SwizzleView(_)
-            | Self::AccelerationStructure(_) => false,
-        }
-    }
-
-    #[must_use]
-    pub const fn is_storable(&self) -> bool {
-        matches!(
-            self,
-            Self::Scalar(_)
-                | Self::Vector(_)
-                | Self::Matrix(_)
-                | Self::Atomic(_)
-                | Self::Array(_)
-                | Self::Struct(_)
-                | Self::BuiltinStruct(_)
-                | Self::Texture(_)
-                | Self::Sampler(_)
-                | Self::RayQuery(_)
-                | Self::AccelerationStructure(_)
-        )
-    }
-
-    pub fn is_host_shareable(
-        &self,
-        db: &dyn HirDatabase,
-    ) -> bool {
-        match self {
-            Self::Scalar(scalar) => scalar.is_numeric(),
-            Self::Vector(vec) => vec.component_type.kind(db).is_numeric_scalar(),
-            // Error types are treated as optimistically compatible to avoid
-            // irrelevant diagnostics (for example, when a struct is not yet defined).
-            Self::Matrix(_) | Self::Atomic(_) | Self::Error => true,
-            Self::Array(array) => array.inner.kind(db).is_host_shareable(db),
-            Self::Struct(r#struct) => StructInference::of(db, *r#struct)
-                .fields
-                .iter()
-                .all(|(_, r#type)| r#type.kind(db).is_host_shareable(db)),
-            Self::BuiltinStruct(_)
-            | Self::Texture(_)
-            | Self::Sampler(_)
-            | Self::Reference(_)
-            | Self::Pointer(_)
-            | Self::SwizzleView(_)
-            | Self::RayQuery(_)
-            | Self::AccelerationStructure(_) => false,
-        }
-    }
-
-    /// Checks if arrays and struct members are 16 byte aligned.
-    /// Used when `uniform_buffer_standard_layout` is not supported <https://www.w3.org/TR/WGSL/#language_extension-uniform_buffer_standard_layout>.
-    pub fn is_uniform_buffer_aligned(
-        &self,
-        db: &dyn HirDatabase,
-    ) -> bool {
-        match self {
-            Self::Array(array) => {
-                let inner = array.inner.kind(db);
-                let Some(inner_alignment) = inner.align_of(db) else {
-                    return false;
-                };
-                let is_aligned = inner_alignment % 16 == 0;
-                is_aligned && inner.is_uniform_buffer_aligned(db)
-            },
-            Self::Struct(r#struct) => {
-                let Some(layout) = StructLayout::of(db, *r#struct) else {
-                    return false;
-                };
-
-                let inner = StructInference::of(db, *r#struct);
-                inner.fields.iter().all(|(field_id, r#type)| {
-                    let has_required_align_of = match r#type.kind(db) {
-                        Self::Array(_) | Self::Struct(_) => layout.fields[field_id].align % 16 == 0,
-                        Self::Scalar(_)
-                        | Self::Vector(_)
-                        | Self::Matrix(_)
-                        | Self::Atomic(_)
-                        | Self::Error
-                        | Self::BuiltinStruct(_)
-                        | Self::Texture(_)
-                        | Self::Sampler(_)
-                        | Self::Reference(_)
-                        | Self::Pointer(_)
-                        | Self::SwizzleView(_)
-                        | Self::RayQuery(_)
-                        | Self::AccelerationStructure(_) => true,
-                    };
-
-                    // When all structs are 16 byte aligned, then their size is also a multiple of 16
-                    // Struct size is defined as `roundUp(AlignOf(S), justPastLastMember)`
-                    // Therefore, the element after a struct will have an offset that is a multiple of 16
-
-                    has_required_align_of && r#type.kind(db).is_uniform_buffer_aligned(db)
-                })
-            },
-            Self::Scalar(_)
-            | Self::Vector(_)
-            | Self::Matrix(_)
-            | Self::Atomic(_)
-            | Self::Error
-            | Self::BuiltinStruct(_)
-            | Self::Texture(_)
-            | Self::Sampler(_)
-            | Self::Reference(_)
-            | Self::Pointer(_)
-            | Self::SwizzleView(_)
-            | Self::RayQuery(_)
-            | Self::AccelerationStructure(_) => true,
-        }
-    }
-
-    pub fn is_or_contains_array(
-        &self,
-        db: &dyn HirDatabase,
-    ) -> bool {
-        match self {
-            Self::Array(_) => true,
-            Self::Struct(r#struct) => StructInference::of(db, *r#struct)
-                .fields
-                .iter()
-                .any(|(_, r#type)| r#type.kind(db).is_or_contains_array(db)),
-            Self::BuiltinStruct(r#struct) => r#struct
-                .fields
-                .iter()
-                .any(|(_, r#type)| r#type.kind(db).is_or_contains_array(db)),
-            Self::Scalar(_)
-            | Self::Vector(_)
-            | Self::Matrix(_)
-            | Self::Atomic(_)
-            | Self::Texture(_)
-            | Self::Sampler(_)
-            | Self::Reference(_)
-            | Self::Pointer(_)
-            | Self::SwizzleView(_)
-            | Self::RayQuery(_)
-            | Self::AccelerationStructure(_)
-            | Self::Error => false,
-        }
-    }
-
-    pub fn contains_runtime_sized_array(
-        &self,
-        db: &dyn HirDatabase,
-    ) -> bool {
-        match self {
-            Self::Array(ArrayType {
-                size: ArraySize::Dynamic,
-                inner: _,
-                binding_array: _,
-            }) => true,
-            Self::Struct(r#struct) => StructInference::of(db, *r#struct)
-                .fields
-                .iter()
-                .any(|(_, r#type)| r#type.kind(db).contains_runtime_sized_array(db)),
-
-            Self::Scalar(_)
-            | Self::Atomic(_)
-            | Self::Vector(_)
-            | Self::SwizzleView(_)
-            | Self::Matrix(_)
-            | Self::Array(_)
-            | Self::BuiltinStruct(_)
-            | Self::Texture(_)
-            | Self::Sampler(_)
-            | Self::Reference(_)
-            | Self::Pointer(_)
-            | Self::RayQuery(_)
-            | Self::AccelerationStructure(_)
-            | Self::Error => false,
-        }
-    }
-
-    pub fn contains_struct(
-        &self,
-        db: &dyn HirDatabase,
-        r#struct: StructId,
-    ) -> bool {
-        match self {
-            Self::Atomic(atomic) => atomic.inner.contains_struct(db, r#struct),
-            Self::BuiltinStruct(BuiltinStruct { name: _, fields }) => fields
-                .iter()
-                .any(|(_, r#type)| r#type.contains_struct(db, r#struct)),
-            Self::Struct(id) => {
-                if *id == r#struct {
-                    return true;
-                }
-                StructInference::of(db, *id)
-                    .fields
-                    .values()
-                    .any(|r#type| r#type.contains_struct(db, r#struct))
-            },
-            Self::Array(ArrayType {
-                inner,
-                binding_array: _,
-                size: _,
-            })
-            | Self::Reference(Reference {
-                address_space: _,
-                inner,
-                access_mode: _,
-            })
-            | Self::Pointer(Pointer {
-                address_space: _,
-                inner,
-                access_mode: _,
-            }) => inner.contains_struct(db, r#struct),
-            Self::Scalar(_)
-            | Self::Vector(_)
-            | Self::SwizzleView(_)
-            | Self::Matrix(_)
-            | Self::Sampler(_)
-            | Self::Texture(_)
-            | Self::RayQuery(_)
-            | Self::AccelerationStructure(_)
-            | Self::Error => false,
-        }
     }
 }
 
@@ -921,7 +1005,7 @@ pub struct ArrayType {
     pub size: ArraySize,
 }
 
-impl ArrayType {
+impl<'db> ArrayType {
     #[expect(clippy::unused_self, reason = "intended API")]
     #[must_use]
     pub const fn name(&self) -> &'static str {
@@ -930,7 +1014,7 @@ impl ArrayType {
 
     pub fn is_constructible(
         &self,
-        db: &dyn HirDatabase,
+        db: &'db dyn HirDatabase,
     ) -> bool {
         self.size != ArraySize::Dynamic && self.inner.is_constructible(db)
     }
@@ -938,7 +1022,7 @@ impl ArrayType {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum ArraySize {
-    Constant(NonZeroU32),
+    Fixed(Either<NonZeroU32, ExpressionId>),
     Dynamic,
 }
 
@@ -954,21 +1038,25 @@ impl TryFrom<LiteralInstance> for ArraySize {
             LiteralInstance::I32(number) => u32::try_from(number)
                 .and_then(NonZeroU32::try_from)
                 .map_err(|_error| ())
-                .map(ArraySize::Constant),
+                .map(Either::Left)
+                .map(ArraySize::Fixed),
             LiteralInstance::U32(number) => NonZeroU32::try_from(number)
                 .map_err(|_error| ())
-                .map(ArraySize::Constant),
+                .map(Either::Left)
+                .map(ArraySize::Fixed),
             LiteralInstance::AbstractInt(number) | LiteralInstance::I64(number) => {
                 // skips handling array<E, 1li>() or array<E, 99999999999999999999999999>()
                 u32::try_from(number)
                     .and_then(NonZeroU32::try_from)
                     .map_err(|_error| ())
-                    .map(ArraySize::Constant)
+                    .map(Either::Left)
+                    .map(ArraySize::Fixed)
             },
             LiteralInstance::U64(number) => u32::try_from(number)
                 .and_then(NonZeroU32::try_from)
                 .map_err(|_error| ())
-                .map(ArraySize::Constant),
+                .map(Either::Left)
+                .map(ArraySize::Fixed),
             LiteralInstance::Bool(_)
             | LiteralInstance::AbstractFloat(_)
             | LiteralInstance::F32(_)
@@ -1008,10 +1096,10 @@ pub enum TextureKind {
     External,
 }
 
-impl TextureKind {
+impl<'db> TextureKind {
     pub fn from_sampled(
         sampled: wgsl_types::syntax::SampledType,
-        db: &dyn HirDatabase,
+        db: &'db dyn HirDatabase,
     ) -> Self {
         match sampled {
             wgsl_types::syntax::SampledType::I32 => {

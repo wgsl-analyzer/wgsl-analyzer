@@ -263,6 +263,7 @@ impl<'source> Checkpoint<'source> {
     const fn new(text: &'source str) -> Self {
         Self { text }
     }
+
     fn until(
         self,
         other: &str,

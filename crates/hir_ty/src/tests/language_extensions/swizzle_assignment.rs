@@ -206,8 +206,8 @@ fn this_races(@builtin(local_invocation_index) gid: u32) {
             33..57 'w': ref<workgroup, vec4<u32>, read_write>
             84..85 '2': integer
             134..137 'gid': u32
+            153..163 '(gid == 0)': bool
             154..157 'gid': u32
-            154..162 'gid == 0': bool
             161..162 '0': integer
             170..171 'w': ref<workgroup, vec4<u32>, read_write>
             170..174 'w.xy': swizzle<workgroup, u32, 4, 2>

@@ -1,6 +1,7 @@
 use std::num::NonZeroU32;
 
 use base_db::{EditionedFileId, Intern as _, Lookup as _};
+use either::Either;
 use hir_def::{
     attributes::AttributeList,
     body::BindingId,
@@ -67,8 +68,8 @@ impl<'db> ExpressionInferenceContext<'db> {
     pub(crate) fn infer_expression(
         &self,
         expression: ExpressionId,
-        resolver: &Resolver<'_>,
-        result: &mut InferenceResult,
+        resolver: &Resolver<'db>,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         let r#type = match &self.store[expression] {
             Expression::Missing => self.error_type(), // this would be a parser error
@@ -113,9 +114,8 @@ impl<'db> ExpressionInferenceContext<'db> {
                 let index_type = self
                     .infer_expression(*index, resolver, result)
                     .loaded(self.db);
-                let index_kind = index_type.kind(self.db);
-                let index_inner = index_kind.unref(self.db);
-                if !index_inner.is_index() {
+                let index_inner = index_type.unref(self.db);
+                if !index_inner.is_index(self.db) {
                     result.push_diagnostic(InferenceDiagnostic::TypeMismatch {
                         expression: *index,
                         expected: TypeExpectation::IntegerIndex,
@@ -253,9 +253,9 @@ impl<'db> ExpressionInferenceContext<'db> {
     pub(crate) fn infer_expression_expect(
         &self,
         expression: ExpressionId,
-        resolver: &Resolver<'_>,
+        resolver: &Resolver<'db>,
         expected: TypeExpectation,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         let r#type = self.infer_expression(expression, resolver, result);
         if !expected.matches(self.db, r#type) {
@@ -273,11 +273,11 @@ impl<'db> ExpressionInferenceContext<'db> {
         expression: ExpressionId,
         field_expression: ExpressionId,
         name: &Name,
-        resolver: &Resolver<'_>,
-        result: &mut InferenceResult,
+        resolver: &Resolver<'db>,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         let expression_type = self.infer_expression(field_expression, resolver, result);
-        if expression_type.is_err(self.db) {
+        if expression_type.has_error(self.db) {
             // the problem is upstream, so do not push a superfluous diagnostic
             // no more useful type to return here
             return self.error_type();
@@ -376,7 +376,7 @@ impl<'db> ExpressionInferenceContext<'db> {
         function: &FunctionDetails,
         arguments: &[(ExpressionId, Type)],
         callee: IdentExpressionId,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Option<Type> {
         if function.parameters.len() == arguments.len() {
             for (expected, (actual_expression, actual_type)) in
@@ -406,11 +406,11 @@ impl<'db> ExpressionInferenceContext<'db> {
         expression: ExpressionId,
         operand: ExpressionId,
         operator: UnaryOperator,
-        resolver: &Resolver<'_>,
-        result: &mut InferenceResult,
+        resolver: &Resolver<'db>,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         let operand_type = self.infer_expression(operand, resolver, result);
-        if operand_type.is_err(self.db) {
+        if operand_type.has_error(self.db) {
             return self.error_type();
         }
         if self.is_address_of_vector_component(operand, operator, resolver, result) {
@@ -445,13 +445,13 @@ impl<'db> ExpressionInferenceContext<'db> {
         left_side: ExpressionId,
         right_side: ExpressionId,
         operation: BinaryOperation,
-        resolver: &Resolver<'_>,
-        result: &mut InferenceResult,
+        resolver: &Resolver<'db>,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         let left_type = self.infer_expression(left_side, resolver, result);
         let right_type = self.infer_expression(right_side, resolver, result);
 
-        if left_type.is_err(self.db) || right_type.is_err(self.db) {
+        if left_type.has_error(self.db) || right_type.has_error(self.db) {
             // no more useful type to return here
             return self.error_type();
         }
@@ -471,11 +471,12 @@ impl<'db> ExpressionInferenceContext<'db> {
             },
         }
     }
+
     fn infer_identifier_expression(
         &self,
         ident_expression: IdentExpressionId,
-        resolver: &Resolver<'_>,
-        result: &mut InferenceResult,
+        resolver: &Resolver<'db>,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         let lowered =
             self.lower_ident_or_type(IdentOrTypeId::Ident(ident_expression), resolver, result);
@@ -505,6 +506,7 @@ impl<'db> ExpressionInferenceContext<'db> {
             Lowered::Error => self.error_type(),
         }
     }
+
     fn infer_vector_access_expression(
         &self,
         field_expression: ExpressionId,
@@ -512,7 +514,7 @@ impl<'db> ExpressionInferenceContext<'db> {
         expression_type: Type,
         vector_type: &VectorType,
         is_ref: Option<(AddressSpace, AccessMode)>,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         let index_out_of_bounds = |index: VecIndex| index.as_u8() > vector_type.size.as_u8();
         let mut error = || {
@@ -567,7 +569,7 @@ impl<'db> ExpressionInferenceContext<'db> {
         name: &Name,
         expression_type: Type,
         swizzle_view: &SwizzleView,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         let index_out_of_bounds =
             |index: VecIndex| index.as_u8() > swizzle_view.vector_size.as_u8();
@@ -621,7 +623,7 @@ impl<'db> ExpressionInferenceContext<'db> {
         name: &Name,
         expression_type: Type,
         r#struct: StructId,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         let struct_data = StructSignature::of(self.db, r#struct);
         let field_types = &StructInference::of(self.db, r#struct).fields;
@@ -645,7 +647,7 @@ impl<'db> ExpressionInferenceContext<'db> {
         name: &Name,
         expression_type: Type,
         builtin_struct: BuiltinStruct,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         if let Some((_, field_type)) = builtin_struct
             .fields
@@ -670,8 +672,8 @@ impl<'db> ExpressionInferenceContext<'db> {
         // https://www.w3.org/TR/WGSL/#callee
         callee: IdentExpressionId,
         arguments: &[ExpressionId],
-        resolver: &Resolver<'_>,
-        result: &mut InferenceResult,
+        resolver: &Resolver<'db>,
+        result: &mut InferenceResult<'db>,
     ) -> Option<Type> {
         let arguments: Vec<_> = arguments
             .iter()
@@ -696,7 +698,7 @@ impl<'db> ExpressionInferenceContext<'db> {
             // Lowered::BuiltinConstructor(name, template) => {
             //     if argument_types
             //         .iter()
-            //         .any(|r#type| r#type.is_err(self.db))
+            //         .any(|r#type| r#type.has_error(self.db))
             //     {
             //         // cancel inference if an error is already known
             //         return self.error_type();
@@ -716,7 +718,10 @@ impl<'db> ExpressionInferenceContext<'db> {
                     .map(|(_, r#type)| -> Type { *r#type })
                     .collect::<Vec<_>>();
 
-                if argument_types.iter().any(|r#type| r#type.is_err(self.db)) {
+                if argument_types
+                    .iter()
+                    .any(|r#type| r#type.has_error(self.db))
+                {
                     return Some(self.error_type());
                 }
                 self.infer_builtin_function_call(
@@ -752,9 +757,9 @@ impl<'db> ExpressionInferenceContext<'db> {
         callee: IdentExpressionId,
         r#type: Type,
         arguments: &[(ExpressionId, Type)],
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
-        if !r#type.is_constructible(self.db) && !r#type.is_err(self.db) {
+        if !r#type.is_constructible(self.db) && !r#type.has_error(self.db) {
             result.push_diagnostic(InferenceDiagnostic::TypeMismatch {
                 expression,
                 expected: TypeExpectation::Constructible,
@@ -811,7 +816,7 @@ impl<'db> ExpressionInferenceContext<'db> {
         r#type: Type,
         arguments: &[(ExpressionId, Type)],
         array_type: &ArrayType,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         if arguments.is_empty() {
             return r#type;
@@ -831,7 +836,7 @@ impl<'db> ExpressionInferenceContext<'db> {
             clippy::as_conversions,
             reason = "constructing an array with too many parameters is an error anyway"
         )]
-        if let ArraySize::Constant(size) = array_type.size
+        if let ArraySize::Fixed(Either::Left(size)) = array_type.size
             && arguments.len() != size.get() as usize
         {
             result.push_diagnostic(InferenceDiagnostic::FunctionCallArgCountMismatch {
@@ -849,7 +854,7 @@ impl<'db> ExpressionInferenceContext<'db> {
         r#type: Type,
         arguments: &[(ExpressionId, Type)],
         vec: &VectorType,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         let mut converter = WgslTypeConverter::new(self.db);
         let template = &[TpltParam::Type(converter.to_wgsl_types(vec.component_type))];
@@ -857,7 +862,10 @@ impl<'db> ExpressionInferenceContext<'db> {
             .iter()
             .map(|(_, r#type)| *r#type)
             .collect::<Vec<_>>();
-        if argument_types.iter().any(|r#type| r#type.is_err(self.db)) {
+        if argument_types
+            .iter()
+            .any(|r#type| r#type.has_error(self.db))
+        {
             return r#type;
         }
         let wgsl_arguments = converter.to_wt_vec(&argument_types);
@@ -880,7 +888,7 @@ impl<'db> ExpressionInferenceContext<'db> {
         r#type: Type,
         arguments: &[(ExpressionId, Type)],
         matrix: &MatrixType,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         // https://www.w3.org/TR/WGSL/#zero-value-builtin-function
         if arguments.is_empty() {
@@ -892,7 +900,10 @@ impl<'db> ExpressionInferenceContext<'db> {
             .iter()
             .map(|(_, r#type)| *r#type)
             .collect::<Vec<_>>();
-        if argument_types.iter().any(|r#type| r#type.is_err(self.db)) {
+        if argument_types
+            .iter()
+            .any(|r#type| r#type.has_error(self.db))
+        {
             return r#type;
         }
         let wgsl_arguments = converter.to_wt_vec(&argument_types);
@@ -914,7 +925,7 @@ impl<'db> ExpressionInferenceContext<'db> {
         expression: IdentExpressionId,
         generator: ConstructibleTypeGenerator,
         arguments: &[(ExpressionId, Type)],
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         match generator {
             ConstructibleTypeGenerator::Array(array) => {
@@ -934,9 +945,17 @@ impl<'db> ExpressionInferenceContext<'db> {
         expression: IdentExpressionId,
         arguments: &[(ExpressionId, Type)],
         array_type: &ArrayType,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
-        let incomplete_type = || TypeKind::Array(array_type.clone()).intern(self.db);
+        let incomplete_type = || {
+            // returning dynamic size hurts diagnostics
+            TypeKind::Array(ArrayType {
+                inner: array_type.inner,
+                binding_array: array_type.binding_array,
+                size: ArraySize::Fixed(Either::Left(NonZeroU32::new(1).unwrap())),
+            })
+            .intern(self.db)
+        };
         let Some((_, mut first_argument_type)) = arguments.first().copied() else {
             result.push_diagnostic(InferenceDiagnostic::NoOverload {
                 expression,
@@ -967,7 +986,7 @@ impl<'db> ExpressionInferenceContext<'db> {
             TypeKind::Array(ArrayType {
                 inner: first_argument_type,
                 binding_array: false,
-                size: ArraySize::Constant(array_size),
+                size: ArraySize::Fixed(Either::Left(array_size)),
             })
             .intern(self.db)
         } else {
@@ -980,7 +999,7 @@ impl<'db> ExpressionInferenceContext<'db> {
             TypeKind::Array(ArrayType {
                 inner: first_argument_type,
                 binding_array: false,
-                size: ArraySize::Constant(ArraySize::MAX),
+                size: ArraySize::Fixed(Either::Left(ArraySize::MAX)),
             })
             .intern(self.db)
         }
@@ -991,7 +1010,7 @@ impl<'db> ExpressionInferenceContext<'db> {
         expression: IdentExpressionId,
         arguments: &[(ExpressionId, Type)],
         vector_type: &VectorType,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         let incomplete_type = || TypeKind::Vector(vector_type.clone()).intern(self.db);
         // See note in WGSL reference:
@@ -1008,7 +1027,10 @@ impl<'db> ExpressionInferenceContext<'db> {
             .iter()
             .map(|(_, r#type)| *r#type)
             .collect::<Vec<_>>();
-        if argument_types.iter().any(|r#type| r#type.is_err(self.db)) {
+        if argument_types
+            .iter()
+            .any(|r#type| r#type.has_error(self.db))
+        {
             return incomplete_type();
         }
         let mut converter = WgslTypeConverter::new(self.db);
@@ -1032,7 +1054,7 @@ impl<'db> ExpressionInferenceContext<'db> {
         expression: IdentExpressionId,
         arguments: &[(ExpressionId, Type)],
         matrix_type: &MatrixType,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         let incomplete_type = || TypeKind::Matrix(matrix_type.clone()).intern(self.db);
         // using the zero-value constructor is impossible because the template wasn't written
@@ -1049,7 +1071,10 @@ impl<'db> ExpressionInferenceContext<'db> {
             .iter()
             .map(|(_, r#type)| *r#type)
             .collect::<Vec<_>>();
-        if argument_types.iter().any(|r#type| r#type.is_err(self.db)) {
+        if argument_types
+            .iter()
+            .any(|r#type| r#type.has_error(self.db))
+        {
             return incomplete_type();
         }
         let mut converter = WgslTypeConverter::new(self.db);
@@ -1072,7 +1097,7 @@ impl<'db> ExpressionInferenceContext<'db> {
         r#type: Type,
         arguments: &[(ExpressionId, Type)],
         scalar_type: ScalarType,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         // https://www.w3.org/TR/WGSL/#zero-value-builtin-function
         if arguments.is_empty() {
@@ -1082,7 +1107,10 @@ impl<'db> ExpressionInferenceContext<'db> {
             .iter()
             .map(|(_, r#type)| *r#type)
             .collect::<Vec<_>>();
-        if argument_types.iter().any(|r#type| r#type.is_err(self.db)) {
+        if argument_types
+            .iter()
+            .any(|r#type| r#type.has_error(self.db))
+        {
             return r#type;
         }
         let mut converter = WgslTypeConverter::new(self.db);
@@ -1107,7 +1135,7 @@ impl<'db> ExpressionInferenceContext<'db> {
         r#type: Type,
         arguments: &[(ExpressionId, Type)],
         struct_id: StructId,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         // https://www.w3.org/TR/WGSL/#zero-value-builtin-function
         if arguments.is_empty() {
@@ -1126,7 +1154,10 @@ impl<'db> ExpressionInferenceContext<'db> {
             .iter()
             .map(|(_, r#type)| *r#type)
             .collect::<Vec<_>>();
-        if argument_types.iter().any(|r#type| r#type.is_err(self.db)) {
+        if argument_types
+            .iter()
+            .any(|r#type| r#type.has_error(self.db))
+        {
             return r#type;
         }
 
@@ -1158,7 +1189,7 @@ impl<'db> ExpressionInferenceContext<'db> {
         r#type: Type,
         arguments: &[(ExpressionId, Type)],
         builtin_struct: &BuiltinStruct,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         // https://www.w3.org/TR/WGSL/#zero-value-builtin-function
         if arguments.is_empty() {
@@ -1176,7 +1207,10 @@ impl<'db> ExpressionInferenceContext<'db> {
             .iter()
             .map(|(_, r#type)| *r#type)
             .collect::<Vec<_>>();
-        if argument_types.iter().any(|r#type| r#type.is_err(self.db)) {
+        if argument_types
+            .iter()
+            .any(|r#type| r#type.has_error(self.db))
+        {
             return r#type;
         }
 
@@ -1204,8 +1238,8 @@ impl<'db> ExpressionInferenceContext<'db> {
     pub fn infer_attributes(
         &self,
         attributes: AttributeList,
-        resolver: &Resolver<'_>,
-        result: &mut InferenceResult,
+        resolver: &Resolver<'db>,
+        result: &mut InferenceResult<'db>,
     ) {
         for attribute_id in attributes.iter() {
             let attribute = &self.store[attribute_id];
@@ -1219,8 +1253,8 @@ impl<'db> ExpressionInferenceContext<'db> {
         &self,
         expression: ExpressionId,
         operator: UnaryOperator,
-        resolver: &Resolver<'_>,
-        result: &mut InferenceResult,
+        resolver: &Resolver<'db>,
+        result: &mut InferenceResult<'db>,
     ) -> bool {
         if operator != UnaryOperator::AddressOf {
             return false;
@@ -1277,12 +1311,12 @@ impl<'db> ExpressionInferenceContext<'db> {
     }
 }
 
-impl ExpressionInferenceContext<'_> {
+impl<'db> ExpressionInferenceContext<'db> {
     pub fn lower_ident_or_type(
         &self,
         expression: IdentOrTypeId,
-        resolver: &Resolver<'_>,
-        result: &mut InferenceResult,
+        resolver: &Resolver<'db>,
+        result: &mut InferenceResult<'db>,
     ) -> Lowered {
         let path = match expression {
             IdentOrTypeId::Ident(index) => &self.store[index].path,
@@ -1365,8 +1399,8 @@ impl ExpressionInferenceContext<'_> {
     pub fn lower_type(
         &self,
         type_specifier_id: TypeSpecifierId,
-        resolver: &Resolver<'_>,
-        result: &mut InferenceResult,
+        resolver: &Resolver<'db>,
+        result: &mut InferenceResult<'db>,
     ) -> Type {
         let lowered =
             self.lower_ident_or_type(IdentOrTypeId::Type(type_specifier_id), resolver, result);

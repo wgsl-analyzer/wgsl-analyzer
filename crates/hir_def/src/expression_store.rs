@@ -8,7 +8,7 @@ use std::ops::Index;
 use base_db::SourceDatabase;
 use either::Either;
 use la_arena::{Arena, ArenaMap};
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 use syntax::{
     ast,
     pointer::{AstPointer, SyntaxNodePointer},
@@ -55,10 +55,22 @@ pub enum ExpressionStoreSource {
 
 /// Owner of an expression store - either a body or a signature.
 // NOTE: This type cannot be `salsa::Supertype` as its variants are overlapping.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash /* !salsa::Supertype */)]
 pub enum ExpressionStoreOwnerId {
     Signature(ModuleDefinitionId),
     Body(DefinitionWithBodyId),
+}
+
+impl From<ModuleDefinitionId> for ExpressionStoreOwnerId {
+    fn from(id: ModuleDefinitionId) -> Self {
+        Self::Signature(id)
+    }
+}
+
+impl From<DefinitionWithBodyId> for ExpressionStoreOwnerId {
+    fn from(id: DefinitionWithBodyId) -> Self {
+        Self::Body(id)
+    }
 }
 
 impl Index<ExpressionId> for ExpressionStore {
@@ -183,15 +195,12 @@ impl ExpressionStore {
 
 #[derive(Default, Debug, Eq)]
 pub struct ExpressionSourceMap {
-    expression_map: FxHashMap<AstPointer<ast::Expression>, ExpressionId>,
-    expression_map_back:
-        ArenaMap<ExpressionId, Result<AstPointer<ast::Expression>, SyntheticSyntax>>,
-    type_map: FxHashMap<AstPointer<ast::TypeSpecifier>, TypeSpecifierId>,
-    type_map_back:
-        ArenaMap<TypeSpecifierId, Result<AstPointer<ast::TypeSpecifier>, SyntheticSyntax>>,
-    ident_map: FxHashMap<AstPointer<ast::IdentExpression>, IdentExpressionId>,
-    ident_map_back:
-        ArenaMap<IdentExpressionId, Result<AstPointer<ast::IdentExpression>, SyntheticSyntax>>,
+    expression_map: FxHashMap<InFile<AstPointer<ast::Expression>>, ExpressionId>,
+    expression_map_back: ArenaMap<ExpressionId, InFile<AstPointer<ast::Expression>>>,
+    type_map: FxHashMap<InFile<AstPointer<ast::TypeSpecifier>>, TypeSpecifierId>,
+    type_map_back: ArenaMap<TypeSpecifierId, InFile<AstPointer<ast::TypeSpecifier>>>,
+    ident_map: FxHashMap<InFile<AstPointer<ast::IdentExpression>>, IdentExpressionId>,
+    ident_map_back: ArenaMap<IdentExpressionId, InFile<AstPointer<ast::IdentExpression>>>,
 
     /// Diagnostics accumulated during lowering. These contain `AstPtr`s and so are stored in
     /// the source map (since they're just as volatile).
@@ -233,17 +242,22 @@ pub struct ExpressionStoreBuilder {
 
     store_source: ExpressionStoreSource,
 
-    expression_map: FxHashMap<AstPointer<ast::Expression>, ExpressionId>,
-    expression_map_back:
-        ArenaMap<ExpressionId, Result<AstPointer<ast::Expression>, SyntheticSyntax>>,
-    type_map: FxHashMap<AstPointer<ast::TypeSpecifier>, TypeSpecifierId>,
-    type_map_back:
-        ArenaMap<TypeSpecifierId, Result<AstPointer<ast::TypeSpecifier>, SyntheticSyntax>>,
-    ident_map: FxHashMap<AstPointer<ast::IdentExpression>, IdentExpressionId>,
-    ident_map_back:
-        ArenaMap<IdentExpressionId, Result<AstPointer<ast::IdentExpression>, SyntheticSyntax>>,
+    expression_map: FxHashMap<InFile<AstPointer<ast::Expression>>, ExpressionId>,
+    expression_map_back: ArenaMap<ExpressionId, InFile<AstPointer<ast::Expression>>>,
+    type_map: FxHashMap<InFile<AstPointer<ast::TypeSpecifier>>, TypeSpecifierId>,
+    type_map_back: ArenaMap<TypeSpecifierId, InFile<AstPointer<ast::TypeSpecifier>>>,
+    ident_map: FxHashMap<InFile<AstPointer<ast::IdentExpression>>, IdentExpressionId>,
+    ident_map_back: ArenaMap<IdentExpressionId, InFile<AstPointer<ast::IdentExpression>>>,
 
-    diagnostics: Vec<ExpressionStoreDiagnostic>,
+    pub(crate) diagnostics: Vec<ExpressionStoreDiagnostic>,
+}
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy, Hash)]
+pub enum MissingBodyItemKind {
+    Constant,
+    Variable,
+    TypeAlias,
+    Assert,
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -267,6 +281,10 @@ pub enum ExpressionStoreDiagnostic {
         expression: InFile<AstPointer<ast::Expression>>,
         operation_a: ast::operators::BinaryOperation,
         operation_b: ast::operators::BinaryOperation,
+    },
+    MissingBody {
+        node: InFile<SyntaxNodePointer>,
+        kind: MissingBodyItemKind,
     },
 }
 impl ExpressionStoreDiagnostic {
@@ -332,39 +350,46 @@ impl ExpressionStoreBuilder {
 
 impl ExpressionSourceMap {
     #[must_use]
-    pub fn lookup_expression(
+    pub fn node_expression(
         &self,
-        source: &AstPointer<ast::Expression>,
+        node: InFile<&ast::Expression>,
     ) -> Option<ExpressionId> {
-        self.expression_map.get(source).copied()
+        let source = node.map(AstPointer::new);
+        self.expression_map.get(&source).copied()
     }
 
     pub fn expression_to_source(
         &self,
         expression: ExpressionId,
-    ) -> Result<&AstPointer<ast::Expression>, &SyntheticSyntax> {
-        self.expression_map_back[expression].as_ref()
+    ) -> Result<InFile<AstPointer<ast::Expression>>, SyntheticSyntax> {
+        self.expression_map_back
+            .get(expression)
+            .cloned()
+            .ok_or(SyntheticSyntax)
     }
 
     #[must_use]
     pub fn lookup_type_specifier(
         &self,
-        source: &AstPointer<ast::TypeSpecifier>,
+        source: &InFile<AstPointer<ast::TypeSpecifier>>,
     ) -> Option<TypeSpecifierId> {
         self.type_map.get(source).copied()
     }
 
     pub fn type_specifier_to_source(
         &self,
-        expression: TypeSpecifierId,
-    ) -> Result<&AstPointer<ast::TypeSpecifier>, &SyntheticSyntax> {
-        self.type_map_back[expression].as_ref()
+        type_ref: TypeSpecifierId,
+    ) -> Result<InFile<AstPointer<ast::TypeSpecifier>>, SyntheticSyntax> {
+        self.type_map_back
+            .get(type_ref)
+            .cloned()
+            .ok_or(SyntheticSyntax)
     }
 
     #[must_use]
     pub fn lookup_ident_expression(
         &self,
-        source: &AstPointer<ast::IdentExpression>,
+        source: &InFile<AstPointer<ast::IdentExpression>>,
     ) -> Option<IdentExpressionId> {
         self.ident_map.get(source).copied()
     }
@@ -372,22 +397,25 @@ impl ExpressionSourceMap {
     pub fn ident_expression_to_source(
         &self,
         expression: IdentExpressionId,
-    ) -> Result<&AstPointer<ast::IdentExpression>, &SyntheticSyntax> {
-        self.ident_map_back[expression].as_ref()
+    ) -> Result<InFile<AstPointer<ast::IdentExpression>>, SyntheticSyntax> {
+        self.ident_map_back
+            .get(expression)
+            .cloned()
+            .ok_or(SyntheticSyntax)
     }
 
     pub fn ident_or_type_to_source(
         &self,
         ident_or_type: IdentOrTypeId,
-    ) -> Result<AstPointer<Either<ast::IdentExpression, ast::TypeSpecifier>>, &SyntheticSyntax>
+    ) -> Result<InFile<AstPointer<Either<ast::IdentExpression, ast::TypeSpecifier>>>, SyntheticSyntax>
     {
         match ident_or_type {
             IdentOrTypeId::Ident(id) => self
                 .ident_expression_to_source(id)
-                .map(|value| value.clone().wrap_left()),
+                .map(|value| value.clone().with_value(value.value.wrap_left())),
             IdentOrTypeId::Type(id) => self
                 .type_specifier_to_source(id)
-                .map(|value| value.clone().wrap_right()),
+                .map(|value| value.clone().with_value(value.value.wrap_right())),
         }
     }
 

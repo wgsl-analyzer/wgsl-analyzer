@@ -4,6 +4,7 @@ use hir_def::{
     resolver::Resolver,
     signature::OverrideSignature,
 };
+use salsa::SalsaValue;
 
 use crate::{
     db::HirDatabase,
@@ -11,17 +12,17 @@ use crate::{
     ty::{Type, TypeKind},
 };
 
-#[derive(PartialEq, Eq, Debug)]
-pub struct OverrideInference {
-    pub inference: InferenceResult,
+#[derive(PartialEq, Eq, Debug, SalsaValue)]
+pub struct OverrideInference<'db> {
+    pub inference: InferenceResult<'db>,
     pub return_type: Type,
 }
 
 #[salsa::tracked]
-impl OverrideInference {
+impl<'db> OverrideInference<'db> {
     #[salsa::tracked(returns(ref), cycle_result = override_infer_cycle)]
     pub fn of(
-        db: &dyn HirDatabase,
+        db: &'db dyn HirDatabase,
         id: OverrideId,
     ) -> Self {
         override_infer(db, id)
@@ -31,11 +32,11 @@ impl OverrideInference {
 fn override_infer(
     db: &dyn HirDatabase,
     id: OverrideId,
-) -> OverrideInference {
+) -> OverrideInference<'_> {
     let signature_inference = override_signature_infer_query(db, id);
     let mut result = signature_inference.inference.clone();
 
-    let resolver = Resolver::new(db, id.lookup(db).file_id);
+    let resolver = Resolver::module(db, id.lookup(db).file_id);
     let signature = OverrideSignature::of(db, id);
     let inference = ExpressionInferenceContext::new(db, resolver.file_id(), &signature.store);
     inference.infer_attributes(signature.attributes, &resolver, &mut result);
@@ -59,16 +60,16 @@ fn override_infer_cycle(
     db: &dyn HirDatabase,
     _: salsa::Id,
     id: OverrideId,
-) -> OverrideInference {
+) -> OverrideInference<'_> {
     OverrideInference {
         inference: InferenceResult::new_signature_cycle(db, ModuleDefinitionId::Override(id)),
         return_type: TypeKind::Error.intern(db),
     }
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub(crate) struct OverrideSignatureInference {
-    pub(crate) inference: InferenceResult,
+#[derive(Clone, PartialEq, Eq, Debug, SalsaValue)]
+pub(crate) struct OverrideSignatureInference<'db> {
+    pub(crate) inference: InferenceResult<'db>,
     pub(crate) return_type: Option<Type>,
 }
 
@@ -77,8 +78,8 @@ pub(crate) struct OverrideSignatureInference {
 pub(crate) fn override_signature_infer_query(
     db: &dyn HirDatabase,
     id: OverrideId,
-) -> OverrideSignatureInference {
-    let resolver = Resolver::new(db, id.lookup(db).file_id);
+) -> OverrideSignatureInference<'_> {
+    let resolver = Resolver::module(db, id.lookup(db).file_id);
     let signature = OverrideSignature::of(db, id);
     let mut result = InferenceResult::new_signature(TypeKind::Error.intern(db));
 

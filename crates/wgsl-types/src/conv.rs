@@ -59,6 +59,7 @@ impl Convert for Type {
     ) -> Option<Self> {
         self.is_convertible_to(ty).then_some(ty.clone())
     }
+
     fn convert_inner_to(
         &self,
         ty: &Self,
@@ -78,6 +79,7 @@ impl Convert for Type {
             _ => self.convert_to(ty), // for types that don't have an inner ty
         }
     }
+
     fn concretize(&self) -> Option<Self> {
         Some(self.concretize())
     }
@@ -90,6 +92,7 @@ impl Type {
     ) -> bool {
         conversion_rank(self, ty).is_some()
     }
+
     #[expect(clippy::same_name_method, reason = "inherited from wesl-rs")]
     pub fn concretize(&self) -> Self {
         match self {
@@ -152,6 +155,7 @@ impl LiteralInstance {
             Self::F64(n) => n.is_infinite(),
         }
     }
+
     pub fn is_finite(&self) -> bool {
         !self.is_infinite()
     }
@@ -201,6 +205,7 @@ impl Convert for ArrayInstance {
             None
         }
     }
+
     fn convert_inner_to(
         &self,
         ty: &Type,
@@ -228,6 +233,7 @@ impl Convert for VecInstance {
             None
         }
     }
+
     fn convert_inner_to(
         &self,
         ty: &Type,
@@ -255,6 +261,7 @@ impl Convert for MatInstance {
             None
         }
     }
+
     fn convert_inner_to(
         &self,
         ty: &Type,

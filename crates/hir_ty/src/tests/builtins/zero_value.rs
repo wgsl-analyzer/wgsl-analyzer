@@ -167,8 +167,8 @@ fn foo() {
             420..446 'ptr<fu...ead>()': ptr<function, u32, read>
             537..540 'tex': texture_storage_2d<rgba16float,write>
             543..583 'textur...ite>()': texture_storage_2d<rgba16float,write>
-            594..600 '_array': array<[error]>
-            603..610 'array()': array<[error]>
+            594..600 '_array': array<[error], 1>
+            603..610 'array()': array<[error], 1>
             620..627 '_atomic': atomic<[error]>
             630..638 'atomic()': atomic<[error]>
             648..655 'pointer': [error]
@@ -202,8 +202,8 @@ fn foo() {
 }
 ",
         expect![[r#"
-            19..28 'structure': array<[error]>
-            31..38 'array()': array<[error]>
+            19..28 'structure': array<[error], 1>
+            31..38 'array()': array<[error], 1>
             31..36 'array': no overload of function `array` found that takes no arguments
         "#]],
     );
@@ -219,7 +219,7 @@ fn foo() {
 ",
         expect![[r#"
             21..22 'b': array<u32, 3>
-            40..47 'array()': array<[error]>
+            40..47 'array()': array<[error], 1>
             40..45 'array': no overload of function `array` found that takes no arguments
         "#]],
     );

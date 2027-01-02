@@ -364,7 +364,7 @@ pub(crate) fn inlay_hints(
 fn get_struct_layout_hints(
     hints: &mut Vec<InlayHint>,
     file_id: EditionedFileId,
-    semantics: &Semantics<'_>,
+    semantics: &Semantics<'_, RootDatabase>,
     config: &InlayHintsConfig,
 ) -> Option<()> {
     let display_kind = config.struct_layout_hints?;
@@ -388,11 +388,12 @@ fn get_struct_layout_hints(
                 let source = field.source(semantics.db)?.value;
 
                 // this is only necessary because the field syntax nodes include the whitespace to the next line...
+                let syntax = source.syntax();
                 let actual_last_token =
-                    iter::successors(source.syntax().last_token(), rowan::SyntaxToken::prev_token)
+                    iter::successors(syntax.last_token(), rowan::SyntaxToken::prev_token)
                         .find(|token| !token.kind().is_trivia())?;
                 let range = TextRange::new(
-                    source.syntax().text_range().start(),
+                    syntax.text_range().start(),
                     actual_last_token.text_range().end(),
                 );
 
@@ -418,7 +419,7 @@ fn get_struct_layout_hints(
 fn get_hints(
     hints: &mut Vec<InlayHint>,
     file_id: EditionedFileId,
-    semantics: &Semantics<'_>,
+    semantics: &Semantics<'_, RootDatabase>,
     config: &InlayHintsConfig,
     node: &SyntaxNode,
 ) -> Option<()> {
@@ -482,7 +483,7 @@ fn get_hints(
 fn declaration_type_hints(
     hints: &mut Vec<InlayHint>,
     file_id: EditionedFileId,
-    semantics: &Semantics<'_>,
+    semantics: &Semantics<'_, RootDatabase>,
     config: &InlayHintsConfig,
     node: &SyntaxNode,
     binding: &ast::Name,
@@ -492,10 +493,7 @@ fn declaration_type_hints(
     if r#type.is_some() {
         return None;
     }
-    let container = semantics.find_container(file_id, node)?;
-    let r#type = semantics
-        .analyze(container.as_def_with_body_id()?)
-        .type_of_binding(binding)?;
+    let r#type = semantics.analyze(node, file_id)?.type_of_binding(binding)?;
 
     let mut label = InlayHintLabel::from(pretty_type_with_verbosity(
         semantics.db,
@@ -522,18 +520,18 @@ fn declaration_type_hints(
 fn function_hints(
     hints: &mut Vec<InlayHint>,
     file_id: EditionedFileId,
-    semantics: &Semantics<'_>,
+    semantics: &Semantics<'_, RootDatabase>,
     config: &InlayHintsConfig,
     node: &SyntaxNode,
     expression: &AstIdentExpression,
     parameter_expressions: AstChildren<AstExpression>,
 ) -> Option<()> {
-    let container = semantics.find_container(file_id, expression.syntax())?;
-    let analyzed = semantics.analyze(container.as_def_with_body_id()?);
-    let expression = analyzed.ident_expression_id(expression)?;
-    let resolved = analyzed.infer.call_resolution(expression)?;
+    let node = expression.syntax();
+    let source = InFile::new(file_id, node);
+    let container = semantics.find_container(source)?;
+    let resolved = semantics.resolve_as_callable(expression, file_id)?;
     let function = match resolved {
-        ResolvedCall::Function(function) => function.lookup(analyzed.db),
+        ResolvedCall::Function(function) => function.lookup(semantics.db),
         ResolvedCall::OtherTypeInitializer(_) => return None,
     };
     let param_hints = function
@@ -549,7 +547,7 @@ fn function_hints(
                 label.append_str(":");
             }
             InlayHint {
-                range: expression.syntax().text_range(),
+                range: node.text_range(),
                 position: InlayHintPosition::Before,
                 pad_left: false,
                 pad_right: true,

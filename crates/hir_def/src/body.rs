@@ -1,3 +1,4 @@
+#![warn(unused)]
 mod lower;
 pub mod scope;
 
@@ -9,8 +10,7 @@ use syntax::{ast, pointer::AstPointer};
 use triomphe::Arc;
 
 use crate::{
-    HasSource as _,
-    attributes::Attribute,
+    HasSource as _, InFile,
     db::DefinitionWithBodyId,
     expression::{ExpressionId, Statement, StatementId},
     expression_store::{ExpressionSourceMap, ExpressionStore, SyntheticSyntax},
@@ -57,11 +57,11 @@ impl std::ops::Deref for Body {
 pub struct BodySourceMap {
     expressions: ExpressionSourceMap,
 
-    statement_map: FxHashMap<AstPointer<ast::Statement>, StatementId>,
-    statement_map_back: ArenaMap<StatementId, Result<AstPointer<ast::Statement>, SyntheticSyntax>>,
+    statement_map: FxHashMap<InFile<AstPointer<ast::Statement>>, StatementId>,
+    statement_map_back: ArenaMap<StatementId, InFile<AstPointer<ast::Statement>>>,
 
-    binding_map: FxHashMap<AstPointer<ast::Name>, BindingId>,
-    binding_map_back: ArenaMap<BindingId, Result<AstPointer<ast::Name>, SyntheticSyntax>>,
+    binding_map: FxHashMap<InFile<AstPointer<ast::Name>>, BindingId>,
+    binding_map_back: ArenaMap<BindingId, InFile<AstPointer<ast::Name>>>,
 }
 
 #[salsa::tracked]
@@ -117,60 +117,127 @@ impl Body {
 
         (Arc::new(body), Arc::new(source_map))
     }
+
+    // #[salsa::tracked(lru = 512, returns(ref))]
+    // pub fn with_source_map(
+    //     db: &dyn SourceDatabase,
+    //     definition: DefinitionWithBodyId,
+    // ) -> (Arc<Self>, Arc<BodySourceMap>) {
+    //     let _p = ::tracing::info_span!("body_with_source_map_query").entered();
+    //     let mut parameters = None;
+    //     let mut name = None;
+    //     let file_id = definition.file_id(db);
+    //     let (root, syntax_node) = {
+    //         match definition {
+    //             DefinitionWithBodyId::Function(id) => {
+    //                 let location = id.lookup(db);
+    //                 let source = location.source(db);
+    //                 parameters = source.value.parameter_list();
+    //                 let syntax_node = SyntaxNodePointer::new(&source.file_syntax(db));
+
+    //                 (source.value.body().map(Either::Left), syntax_node)
+    //             },
+    //             DefinitionWithBodyId::GlobalVariable(id) => {
+    //                 let location = id.lookup(db);
+    //                 let source = location.source(db);
+    //                 let syntax_node = SyntaxNodePointer::new(&source.file_syntax(db));
+
+    //                 name = source.value.name();
+    //                 (source.value.init().map(Either::Right), syntax_node)
+    //             },
+    //             DefinitionWithBodyId::GlobalConstant(id) => {
+    //                 let location = id.lookup(db);
+    //                 let source = location.source(db);
+    //                 let syntax_node = SyntaxNodePointer::new(&source.file_syntax(db));
+
+    //                 name = source.value.name();
+    //                 (source.value.init().map(Either::Right), syntax_node)
+    //             },
+    //             DefinitionWithBodyId::Override(id) => {
+    //                 let location = id.lookup(db);
+    //                 let source = location.source(db);
+    //                 let syntax_node = SyntaxNodePointer::new(&source.file_syntax(db));
+
+    //                 name = source.value.name();
+    //                 (source.value.init().map(Either::Right), syntax_node)
+    //             },
+    //             DefinitionWithBodyId::GlobalAssertStatement(id) => {
+    //                 let location = id.lookup(db);
+    //                 let source = location.source(db);
+    //                 let syntax_node = SyntaxNodePointer::new(&source.file_syntax(db));
+
+    //                 (source.value.expression().map(Either::Right), syntax_node)
+    //             },
+    //         }
+    //     };
+    //     let (body, source_map) =
+    //         lower::lower_body(db, definition, syntax_node, file_id, parameters, name, root);
+
+    //     (Arc::new(body), Arc::new(source_map))
+    // }
 }
 
 impl BodySourceMap {
     #[must_use]
-    pub fn lookup_expression(
+    pub fn node_expression(
         &self,
-        source: &AstPointer<ast::Expression>,
+        source: InFile<&ast::Expression>,
     ) -> Option<ExpressionId> {
-        self.expressions.lookup_expression(source)
+        self.expressions.node_expression(source)
     }
 
     #[must_use]
     pub fn lookup_statement(
         &self,
-        source: &AstPointer<ast::Statement>,
+        source: InFile<&ast::Statement>,
     ) -> Option<StatementId> {
+        let source = &source.map(AstPointer::new);
         self.statement_map.get(source).copied()
     }
 
     #[must_use]
-    pub fn lookup_binding(
+    pub fn node_binding(
         &self,
-        source: &AstPointer<ast::Name>,
+        source: InFile<&ast::Name>,
     ) -> Option<BindingId> {
+        let source = &source.map(AstPointer::new);
         self.binding_map.get(source).copied()
     }
 
     #[must_use]
     pub fn lookup_ident_expression(
         &self,
-        source: &AstPointer<ast::IdentExpression>,
+        source: InFile<&ast::IdentExpression>,
     ) -> Option<IdentExpressionId> {
+        let source = &source.map(AstPointer::new);
         self.expressions.lookup_ident_expression(source)
     }
 
     pub fn binding_to_source(
         &self,
         binding: BindingId,
-    ) -> Result<&AstPointer<ast::Name>, &SyntheticSyntax> {
-        self.binding_map_back[binding].as_ref()
+    ) -> Result<InFile<AstPointer<ast::Name>>, SyntheticSyntax> {
+        self.binding_map_back
+            .get(binding)
+            .cloned()
+            .ok_or(SyntheticSyntax)
     }
 
     pub fn expression_to_source(
         &self,
         expression: ExpressionId,
-    ) -> Result<&AstPointer<ast::Expression>, &SyntheticSyntax> {
+    ) -> Result<InFile<AstPointer<ast::Expression>>, SyntheticSyntax> {
         self.expressions.expression_to_source(expression)
     }
 
     pub fn statement_to_source(
         &self,
         statement: StatementId,
-    ) -> Result<&AstPointer<ast::Statement>, &SyntheticSyntax> {
-        self.statement_map_back[statement].as_ref()
+    ) -> Result<InFile<AstPointer<ast::Statement>>, SyntheticSyntax> {
+        self.statement_map_back
+            .get(statement)
+            .cloned()
+            .ok_or(SyntheticSyntax)
     }
 
     #[must_use]

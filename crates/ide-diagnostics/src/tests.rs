@@ -233,6 +233,10 @@ fn precedence_mixed_disallowed() {
         expect![[r#"
             10..15 wgsl-analyzer Error 19: mixing '&' and '^' requires parenthesis `()`
             10..19 wgsl-analyzer Error 19: mixing '^' and '|' requires parenthesis `()`
+            10..15 wgsl-analyzer Error 19: mixing '&' and '^' requires parenthesis `()`
+            10..19 wgsl-analyzer Error 19: mixing '^' and '|' requires parenthesis `()`
+            35..40 wgsl-analyzer Error 19: mixing '+' and '<<' requires parenthesis `()`
+            35..45 wgsl-analyzer Error 19: mixing '<<' and '>=' requires parenthesis `()`
             35..40 wgsl-analyzer Error 19: mixing '+' and '<<' requires parenthesis `()`
             35..45 wgsl-analyzer Error 19: mixing '<<' and '>=' requires parenthesis `()`
         "#]],
@@ -583,7 +587,7 @@ fn invalid_expression_in_alignment_attribute() {
         "
 struct Foo {
   a: f32,
-  @align(16u - 0i) b: f32 
+  @align(16u - 0i) b: f32
 }
 ",
         expect![[r#"
@@ -984,6 +988,7 @@ const a = 0x9999999999999999999999i;
 ",
         expect![[r#"
             10..35 wgsl-analyzer Error 36: number overflowed
+            10..35 wgsl-analyzer Error 36: number overflowed
         "#]],
     );
 }
@@ -996,6 +1001,7 @@ const a = 3h;
 const b: f16 = 4;
 ",
         expect![[r#"
+            10..12 wgsl-analyzer Error 38: missing enable extension: f16
             10..12 wgsl-analyzer Error 38: missing enable extension: f16
             23..26 wgsl-analyzer Error 38: missing enable extension: f16
         "#]],
@@ -1011,7 +1017,9 @@ const b: i64 = 4li;
 ",
         expect![[r#"
             15..18 wgsl-analyzer Error 38: missing enable extension: wgpu_int64
+            15..18 wgsl-analyzer Error 38: missing enable extension: wgpu_int64
             9..12 wgsl-analyzer Error 38: missing enable extension: wgpu_int64
+            35..38 wgsl-analyzer Error 38: missing enable extension: wgpu_int64
             35..38 wgsl-analyzer Error 38: missing enable extension: wgpu_int64
             29..32 wgsl-analyzer Error 38: missing enable extension: wgpu_int64
         "#]],
@@ -1026,6 +1034,7 @@ const a = 3.0lf;
 const b: f64 = 4;
 ",
         expect![[r#"
+            10..15 wgsl-analyzer Error 38: missing enable extension: wgpu_f64
             10..15 wgsl-analyzer Error 38: missing enable extension: wgpu_f64
             26..29 wgsl-analyzer Error 38: missing enable extension: wgpu_f64
             32..33 wgsl-analyzer Error 2: expected f64, found integer
@@ -1055,5 +1064,28 @@ var<storage> c: atomic<f32>;
         expect![[r#"
             42..45 wgsl-analyzer Error 41: expected `i32 or u32`, found `f32`
         "#]],
+    );
+}
+
+#[test]
+fn invalid_override() {
+    check_diagnostics(
+        "
+var<storage> not_override = 5;
+override bad: i32 = i32(not_override);
+",
+        expect![""],
+    );
+}
+
+#[test]
+fn invalid_constant() {
+    check_diagnostics(
+        "
+//const missing_initializer;
+var<storage> not_constant = 5;
+const bad: i32 = i32(not_constant);
+",
+        expect![""],
     );
 }

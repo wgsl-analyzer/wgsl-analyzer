@@ -281,9 +281,10 @@ mod windows_paths {
     }
     #[cfg(test)]
     mod tests {
+        use paths::AbsPathBuf;
+
         use super::*;
         use crate::VfsPath;
-        use paths::AbsPathBuf;
 
         #[test]
         fn paths_encoding() {

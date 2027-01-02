@@ -63,6 +63,7 @@ impl Type {
             _ => Err(E::Unary(UnaryOperator::LogicalNegation, self.clone())),
         }
     }
+
     pub fn op_or(
         &self,
         rhs: &Self,
@@ -76,6 +77,7 @@ impl Type {
             )),
         }
     }
+
     pub fn op_and(
         &self,
         rhs: &Self,
@@ -276,6 +278,7 @@ impl Type {
             _ => Err(error()),
         }
     }
+
     /// Valid operands:
     /// * `T != T`, T: scalar or vec
     pub fn op_ne(
@@ -289,6 +292,7 @@ impl Type {
             _ => Err(error()),
         }
     }
+
     /// Valid operands:
     /// * `T < T`, T: scalar or vec
     pub fn op_lt(
@@ -302,6 +306,7 @@ impl Type {
             _ => Err(error()),
         }
     }
+
     /// Valid operands:
     /// * `T <= T`, T: scalar or vec
     pub fn op_le(
@@ -315,6 +320,7 @@ impl Type {
             _ => Err(error()),
         }
     }
+
     /// Valid operands:
     /// * `T > T`, T: scalar or vec
     pub fn op_gt(
@@ -328,6 +334,7 @@ impl Type {
             _ => Err(error()),
         }
     }
+
     /// Valid operands:
     /// * `T >= T`, T: scalar or vec
     pub fn op_ge(

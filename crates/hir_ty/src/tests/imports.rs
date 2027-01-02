@@ -126,11 +126,11 @@ fn import_statement_cycle_error() {
         ",
         expect![[r#"
             26..45 'output': [error]
-            26..45: cyclic definition for type `output`
+            0..47: cyclic definition for constant `output`
             41..44 'bar': [error]
             ---
             24..43 'bar': [error]
-            24..43: cyclic definition for type `bar`
+            0..44: cyclic definition for constant `bar`
             36..42 'output': [error]
         "#]],
     );
@@ -196,7 +196,7 @@ fn import_statement_multiple_items() {
         //- /package.wesl edition:2026_pre
         import package::{foo, foo::bar, foo::utils::bar as boolBar};
         fn main() {
-            if(boolBar) {
+            if boolBar {
                 let foo = foo::bar + bar;
             }
         }
@@ -209,10 +209,10 @@ fn import_statement_multiple_items() {
         ",
         expect![[r#"
             80..87 'boolBar': bool
-            103..106 'foo': i32
-            109..117 'foo::bar': integer
-            109..123 'foo::bar + bar': integer
-            120..123 'bar': integer
+            102..105 'foo': i32
+            108..116 'foo::bar': integer
+            108..122 'foo::bar + bar': integer
+            119..122 'bar': integer
             ---
             0..14 'bar': integer
             12..13 '3': integer
@@ -282,7 +282,7 @@ fn import_statement_local_shadows() {
         import package::foo::bar;
         fn main() {
             let bar = true;
-            if(false) {
+            if false {
                 let foo = bar;
             }
         }
@@ -294,8 +294,8 @@ fn import_statement_local_shadows() {
             46..49 'bar': bool
             52..56 'true': bool
             65..70 'false': bool
-            86..89 'foo': bool
-            92..95 'bar': bool
+            85..88 'foo': bool
+            91..94 'bar': bool
             ---
             0..14 'bar': integer
             12..13 '3': integer
@@ -386,7 +386,7 @@ fn import_escapes_root() {
     check_infer(
         "
         //- /foo.wesl edition:2026_pre
-        const_assert(super::super::MyType(3) == true);
+        const_assert super::super::MyType(3) == true;
         ",
         expect![[r#"
             13..36 'super:...ype(3)': [error]

@@ -1,24 +1,8 @@
-use std::{iter, ops::Deref, range::Range};
+use std::range::Range;
 
-use base_db::{Lookup as _, SourceDatabase};
-use either::Either;
-use la_arena::{Arena, Idx, IdxRange};
-use std::ops::Index;
-use syntax::{
-    HasAttributes,
-    ast::{self, AttributeKind},
-};
-use triomphe::Arc;
+use la_arena::{Idx, IdxRange};
 
-use crate::{
-    HasSource as _, InFile,
-    db::{FunctionId, GlobalVariableId, StructId},
-    expression::ExpressionId,
-    expression_store::{
-        ExpressionSourceMap, ExpressionStore, ExpressionStoreSource, lower::ExprCollector,
-    },
-    item_tree::Name,
-};
+use crate::{expression::ExpressionId, expression_store::ExpressionStore, item_tree::Name};
 
 // TODO: Properly model the attributes (not all of them have expressions)
 // https://github.com/wgsl-analyzer/wgsl-analyzer/issues/614

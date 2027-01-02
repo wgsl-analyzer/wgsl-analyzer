@@ -1,11 +1,12 @@
 //! [`Instance`]s of WGSL [`Type`]s.
 
-use itertools::Itertools as _;
 use std::{
     cell::{Ref, RefCell, RefMut},
     ops::Index,
     rc::Rc,
 };
+
+use itertools::Itertools as _;
 
 use crate::{
     Error, f16,
@@ -38,6 +39,7 @@ impl MemView {
             Self::Member(_, v) | Self::Index(_, v) => v.append_member(comp),
         }
     }
+
     pub fn append_index(
         &mut self,
         index: usize,
@@ -73,24 +75,28 @@ impl Instance {
             val => panic!("called `Instance::unwrap_literal()` on a `{val}` value"),
         }
     }
+
     pub fn unwrap_literal_ref(&self) -> &LiteralInstance {
         match self {
             Self::Literal(field_0) => field_0,
             val => panic!("called `Instance::unwrap_literal_ref()` on a `{val}` value"),
         }
     }
+
     pub fn unwrap_vec(self) -> VecInstance {
         match self {
             Self::Vec(field_0) => field_0,
             val => panic!("called `Instance::unwrap_vec()` on a `{val}` value"),
         }
     }
+
     pub fn unwrap_vec_ref(&self) -> &VecInstance {
         match self {
             Self::Vec(field_0) => field_0,
             val => panic!("called `Instance::unwrap_vec_ref()` on a `{val}` value"),
         }
     }
+
     pub fn unwrap_vec_mut(&mut self) -> &mut VecInstance {
         match self {
             Self::Vec(field_0) => field_0,
@@ -100,7 +106,7 @@ impl Instance {
 }
 
 macro_rules! from_enum {
-    ($target_enum:ident :: $field:ident ( $from:ident )) => {
+    ($target_enum:ident:: $field:ident($from:ident)) => {
         impl From<$from> for $target_enum {
             fn from(value: $from) -> Self {
                 $target_enum::$field(value)
@@ -309,36 +315,42 @@ impl LiteralInstance {
             val => panic!("called `LiteralInstance::unwrap_abstract_int()` on a `{val}` value"),
         }
     }
+
     pub fn unwrap_abstract_float(self) -> f64 {
         match self {
             Self::AbstractFloat(field_0) => field_0,
             val => panic!("called `LiteralInstance::unwrap_abstract_float()` on a `{val}` value"),
         }
     }
+
     pub fn unwrap_i32(self) -> i32 {
         match self {
             Self::I32(field_0) => field_0,
             val => panic!("called `LiteralInstance::unwrap_i32()` on a `{val}` value"),
         }
     }
+
     pub fn unwrap_u32(self) -> u32 {
         match self {
             Self::U32(field_0) => field_0,
             val => panic!("called `LiteralInstance::unwrap_u32()` on a `{val}` value"),
         }
     }
+
     pub fn unwrap_f32(self) -> f32 {
         match self {
             Self::F32(field_0) => field_0,
             val => panic!("called `LiteralInstance::unwrap_f32()` on a `{val}` value"),
         }
     }
+
     pub fn unwrap_f16(self) -> f16 {
         match self {
             Self::F16(field_0) => field_0,
             val => panic!("called `LiteralInstance::unwrap_f16()` on a `{val}` value"),
         }
     }
+
     #[cfg(feature = "naga-ext")]
     pub fn unwrap_i64(self) -> i64 {
         match self {
@@ -346,6 +358,7 @@ impl LiteralInstance {
             val => panic!("called `LiteralInstance::unwrap_i64()` on a `{val}` value"),
         }
     }
+
     #[cfg(feature = "naga-ext")]
     pub fn unwrap_u64(self) -> u64 {
         match self {
@@ -353,6 +366,7 @@ impl LiteralInstance {
             val => panic!("called `LiteralInstance::unwrap_u64()` on a `{val}` value"),
         }
     }
+
     #[cfg(feature = "naga-ext")]
     pub fn unwrap_f64(self) -> f64 {
         match self {
@@ -388,6 +402,7 @@ impl StructInstance {
 
         Self { ty, members }
     }
+
     /// Get a `struct` member value by name.
     pub fn member(
         &self,
@@ -398,6 +413,7 @@ impl StructInstance {
             .zip(&self.ty.members)
             .find_map(|(inst, m_ty)| (m_ty.name == name).then_some(inst))
     }
+
     /// Get a `struct` member value by name.
     pub fn member_mut(
         &mut self,
@@ -439,10 +455,12 @@ impl ArrayInstance {
             runtime_sized,
         }
     }
+
     /// The element count.
     pub fn n(&self) -> usize {
         self.components.len()
     }
+
     /// Get an element by index.
     pub fn get(
         &self,
@@ -450,6 +468,7 @@ impl ArrayInstance {
     ) -> Option<&Instance> {
         self.components.get(i)
     }
+
     /// Get an element by index.
     pub fn get_mut(
         &mut self,
@@ -457,20 +476,23 @@ impl ArrayInstance {
     ) -> Option<&mut Instance> {
         self.components.get_mut(i)
     }
+
     pub fn iter(&self) -> impl Iterator<Item = &Instance> {
         self.components.iter()
     }
+
     pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut Instance> {
         self.components.iter_mut()
     }
+
     pub fn as_slice(&self) -> &[Instance] {
         self.components.as_slice()
     }
 }
 
 impl IntoIterator for ArrayInstance {
-    type Item = Instance;
     type IntoIter = <Vec<Instance> as IntoIterator>::IntoIter;
+    type Item = Instance;
 
     fn into_iter(self) -> Self::IntoIter {
         self.components.into_iter()
@@ -498,10 +520,12 @@ impl VecInstance {
         assert!(components.inner_ty().is_scalar());
         Self { components }
     }
+
     /// The component count.
     pub fn n(&self) -> usize {
         self.components.n()
     }
+
     /// Get a component by index.
     pub fn get(
         &self,
@@ -509,6 +533,7 @@ impl VecInstance {
     ) -> Option<&Instance> {
         self.components.get(i)
     }
+
     /// Get a component by index.
     pub fn get_mut(
         &mut self,
@@ -516,20 +541,23 @@ impl VecInstance {
     ) -> Option<&mut Instance> {
         self.components.get_mut(i)
     }
+
     pub fn iter(&self) -> impl Iterator<Item = &Instance> {
         self.components.iter()
     }
+
     pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut Instance> {
         self.components.iter_mut()
     }
+
     pub fn as_slice(&self) -> &[Instance] {
         self.components.as_slice()
     }
 }
 
 impl IntoIterator for VecInstance {
-    type Item = Instance;
     type IntoIter = <ArrayInstance as IntoIterator>::IntoIter;
+    type Item = Instance;
 
     fn into_iter(self) -> Self::IntoIter {
         self.components.into_iter()
@@ -601,10 +629,12 @@ impl MatInstance {
     pub fn r(&self) -> usize {
         self.components.first().unwrap().unwrap_vec_ref().n()
     }
+
     /// The column count.
     pub fn c(&self) -> usize {
         self.components.len()
     }
+
     /// Get a column vector.
     pub fn col(
         &self,
@@ -612,6 +642,7 @@ impl MatInstance {
     ) -> Option<&Instance> {
         self.components.get(i)
     }
+
     /// Get a column vector.
     pub fn col_mut(
         &mut self,
@@ -619,6 +650,7 @@ impl MatInstance {
     ) -> Option<&mut Instance> {
         self.components.get_mut(i)
     }
+
     /// Get a component.
     pub fn get(
         &self,
@@ -627,6 +659,7 @@ impl MatInstance {
     ) -> Option<&Instance> {
         self.col(col)?.unwrap_vec_ref().get(row)
     }
+
     /// Get a component.
     pub fn get_mut(
         &mut self,
@@ -635,17 +668,21 @@ impl MatInstance {
     ) -> Option<&mut Instance> {
         self.col_mut(i)?.unwrap_vec_mut().get_mut(j)
     }
+
     pub fn iter_cols(&self) -> impl Iterator<Item = &Instance> {
         self.components.iter()
     }
+
     pub fn iter_cols_mut(&mut self) -> impl Iterator<Item = &mut Instance> {
         self.components.iter_mut()
     }
+
     pub fn iter(&self) -> impl Iterator<Item = &Instance> {
         self.components
             .iter()
             .flat_map(|v| v.unwrap_vec_ref().iter())
     }
+
     pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut Instance> {
         self.components
             .iter_mut()
@@ -653,8 +690,8 @@ impl MatInstance {
     }
 }
 impl IntoIterator for MatInstance {
-    type Item = Instance;
     type IntoIter = <Vec<Instance> as IntoIterator>::IntoIter;
+    type Item = Instance;
 
     fn into_iter(self) -> Self::IntoIter {
         self.components.into_iter()
@@ -731,6 +768,7 @@ impl RefInstance {
             ptr: self.ptr.clone(),
         })
     }
+
     /// Get a reference to an `array`, `vec` or `mat` component.
     pub fn view_index(
         &self,

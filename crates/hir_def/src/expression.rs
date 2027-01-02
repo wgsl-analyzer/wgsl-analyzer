@@ -1,19 +1,19 @@
 use la_arena::Idx;
-use syntax::ast;
 pub use syntax::ast::operators::*;
 use wgsl_types::inst::LiteralInstance;
 
 use crate::{
-    attributes::{AttributeId, AttributeList},
+    attributes::AttributeList,
     body::BindingId,
     item_tree::Name,
-    type_specifier::{IdentExpression, IdentExpressionId, TypeSpecifierId},
+    type_specifier::{IdentExpressionId, TypeSpecifierId},
 };
 
 pub type ExpressionId = Idx<Expression>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Expression {
+    /// This is produced if the syntax tree does not have a required expression piece.
     Missing,
     BinaryOperation {
         left_side: ExpressionId,
@@ -60,7 +60,7 @@ pub enum Statement {
     Const {
         binding_id: BindingId,
         type_ref: Option<TypeSpecifierId>,
-        initializer: Option<ExpressionId>,
+        initializer: ExpressionId,
     },
     Variable {
         binding_id: BindingId,

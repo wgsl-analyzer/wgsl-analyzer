@@ -19,6 +19,7 @@
 use itertools::{Itertools as _, chain, izip};
 use num_traits::{One as _, ToBytes as _, ToPrimitive as _, Zero as _, real::Real as _};
 
+use super::{Compwise as _, atomic_compare_exchange_struct_type, frexp_struct_type};
 use crate::{
     Error, Instance, ShaderStage,
     conv::{Convert as _, convert, convert_all_ty},
@@ -28,8 +29,6 @@ use crate::{
     },
     ty::{Ty as _, Type},
 };
-
-use super::{Compwise as _, atomic_compare_exchange_struct_type, frexp_struct_type};
 
 type E = Error;
 

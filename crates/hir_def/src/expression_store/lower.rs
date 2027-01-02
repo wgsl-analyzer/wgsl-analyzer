@@ -1,3 +1,5 @@
+#![warn(unused)]
+
 use base_db::{EditionedFileId, SourceDatabase};
 use la_arena::Arena;
 use syntax::{
@@ -9,12 +11,11 @@ use wgsl_types::inst::LiteralInstance;
 
 use crate::{
     InFile,
-    attributes::{self, Attribute, AttributeId, AttributeList},
+    attributes::{Attribute, AttributeList},
     expression::{Expression, ExpressionId},
     expression_store::{
         ExpressionSourceMap, ExpressionStoreBuilder, ExpressionStoreDiagnostic,
-        ExpressionStoreSource, SyntheticSyntax, literal, path::Path,
-        precedence::associates_with_parent,
+        ExpressionStoreSource, literal, path::Path, precedence::associates_with_parent,
     },
     item_tree::Name,
     mod_path::ModPath,
@@ -26,23 +27,24 @@ use crate::{
 };
 
 pub struct ExprCollector<'db> {
+    #[expect(unused, reason = "TODO")]
     db: &'db dyn SourceDatabase,
-    file: EditionedFileId,
+    pub(crate) file_id: EditionedFileId,
     extensions: &'db ExtensionsConfig,
-    store: ExpressionStoreBuilder,
+    pub(crate) store: ExpressionStoreBuilder,
 }
 
 impl ExprCollector<'_> {
     pub fn new(
         db: &dyn SourceDatabase,
-        file: EditionedFileId,
+        file_id: EditionedFileId,
         store_source: ExpressionStoreSource,
     ) -> ExprCollector<'_> {
-        let extensions = file.extensions(db);
+        let extensions = file_id.extensions(db);
 
         ExprCollector {
             db,
-            file,
+            file_id,
             extensions,
             store: ExpressionStoreBuilder {
                 store_source,
@@ -70,7 +72,7 @@ impl ExprCollector<'_> {
                     && !associates_with_parent(self_operator, parent_operator)
                 {
                     self.push_diagnostic(ExpressionStoreDiagnostic::PrecedenceParensRequired {
-                        expression: InFile::new(self.file, syntax_pointer.clone()),
+                        expression: InFile::new(self.file_id, syntax_pointer.clone()),
                         operation_a: self_operator,
                         operation_b: parent_operator,
                     });
@@ -102,7 +104,9 @@ impl ExprCollector<'_> {
             ast::Expression::ParenthesisExpression(expression) => {
                 let inner = self.collect_expression_opt(expression.inner());
                 // make the paren expression point to the inner expression as well
-                self.store.expression_map.insert(syntax_pointer, inner);
+                let source = InFile::new(self.file_id, syntax_pointer);
+                self.store.expression_map_back.insert(inner, source);
+
                 return inner;
             },
             ast::Expression::FieldExpression(field) => {
@@ -139,6 +143,7 @@ impl ExprCollector<'_> {
 
         self.alloc_expression(expression, syntax_pointer)
     }
+
     pub fn collect_literal(
         &mut self,
         literal_node: ast::Literal,
@@ -154,16 +159,16 @@ impl ExprCollector<'_> {
         if let Some(error) = error {
             self.push_diagnostic(ExpressionStoreDiagnostic::from_parse_literal_error(
                 error,
-                InFile::new(self.file, AstPointer::new(&literal_node)),
+                InFile::new(self.file_id, AstPointer::new(&literal_node)),
             ));
         }
 
         match literal {
-            LiteralInstance::F16(f16) => {
+            LiteralInstance::F16(_) => {
                 if !self.extensions.f16 {
                     self.push_diagnostic(ExpressionStoreDiagnostic::MissingF16Extension {
                         node: InFile::new(
-                            self.file,
+                            self.file_id,
                             AstPointer::new(&ast::Expression::Literal(literal_node)),
                         ),
                     });
@@ -173,7 +178,7 @@ impl ExprCollector<'_> {
                 if !self.extensions.wgpu_int64 {
                     self.push_diagnostic(ExpressionStoreDiagnostic::MissingInt64Extension {
                         node: InFile::new(
-                            self.file,
+                            self.file_id,
                             AstPointer::new(&ast::Expression::Literal(literal_node)),
                         ),
                     });
@@ -183,7 +188,7 @@ impl ExprCollector<'_> {
                 if !self.extensions.wgpu_f64 {
                     self.push_diagnostic(ExpressionStoreDiagnostic::MissingF64Extension {
                         node: InFile::new(
-                            self.file,
+                            self.file_id,
                             AstPointer::new(&ast::Expression::Literal(literal_node)),
                         ),
                     });
@@ -325,9 +330,16 @@ impl ExprCollector<'_> {
     fn alloc_expression(
         &mut self,
         expression: Expression,
-        source: AstPointer<ast::Expression>,
+        syntax_pointer: AstPointer<ast::Expression>,
     ) -> ExpressionId {
-        let id = self.make_expression(expression, Ok(source.clone()));
+        let source = InFile::new(self.file_id, syntax_pointer);
+        let id = {
+            let this = &mut *self;
+            let source = source.clone();
+            let id = this.store.exprs.alloc(expression);
+            this.store.expression_map_back.insert(id, source);
+            id
+        };
         self.store.expression_map.insert(source, id);
         id
     }
@@ -335,9 +347,11 @@ impl ExprCollector<'_> {
     fn alloc_type_specifier(
         &mut self,
         type_specifier: TypeSpecifier,
-        source: AstPointer<ast::TypeSpecifier>,
+        syntax_pointer: AstPointer<ast::TypeSpecifier>,
     ) -> TypeSpecifierId {
-        let id = self.make_type_specifier(type_specifier, Ok(source.clone()));
+        let source = InFile::new(self.file_id, syntax_pointer);
+        let id = self.store.types.alloc(type_specifier);
+        self.store.type_map_back.insert(id, source.clone());
         self.store.type_map.insert(source, id);
         id
     }
@@ -345,9 +359,11 @@ impl ExprCollector<'_> {
     fn alloc_ident_expression(
         &mut self,
         ident_expression: IdentExpression,
-        source: AstPointer<ast::IdentExpression>,
+        syntax_pointer: AstPointer<ast::IdentExpression>,
     ) -> IdentExpressionId {
-        let id = self.make_ident_expression(ident_expression, Ok(source.clone()));
+        let source = InFile::new(self.file_id, syntax_pointer);
+        let id = self.store.idents.alloc(ident_expression);
+        self.store.ident_map_back.insert(id, source.clone());
         self.store.ident_map.insert(source, id);
         id
     }
@@ -359,58 +375,22 @@ impl ExprCollector<'_> {
         AttributeList::from(self.store.attributes.alloc_many(attributes))
     }
 
-    fn make_expression(
-        &mut self,
-        expression: Expression,
-        source: Result<AstPointer<ast::Expression>, SyntheticSyntax>,
-    ) -> ExpressionId {
-        let id = self.store.exprs.alloc(expression);
-        self.store.expression_map_back.insert(id, source);
-        id
-    }
-
-    fn make_type_specifier(
-        &mut self,
-        type_specifier: TypeSpecifier,
-        source: Result<AstPointer<ast::TypeSpecifier>, SyntheticSyntax>,
-    ) -> TypeSpecifierId {
-        let id = self.store.types.alloc(type_specifier);
-        self.store.type_map_back.insert(id, source);
-        id
-    }
-
-    fn make_ident_expression(
-        &mut self,
-        ident_expression: IdentExpression,
-        source: Result<AstPointer<ast::IdentExpression>, SyntheticSyntax>,
-    ) -> IdentExpressionId {
-        let id = self.store.idents.alloc(ident_expression);
-        self.store.ident_map_back.insert(id, source);
-        id
-    }
-
     fn missing_expression(&mut self) -> ExpressionId {
-        self.make_expression(Expression::Missing, Err(SyntheticSyntax))
+        self.store.exprs.alloc(Expression::Missing)
     }
 
     fn missing_type_specifier(&mut self) -> TypeSpecifierId {
-        self.make_type_specifier(
-            TypeSpecifier {
-                path: Path::missing(),
-                template_parameters: Box::new([]),
-            },
-            Err(SyntheticSyntax),
-        )
+        self.store.types.alloc(TypeSpecifier {
+            path: Path::missing(),
+            template_parameters: Box::new([]),
+        })
     }
 
     fn missing_ident_expression(&mut self) -> IdentExpressionId {
-        self.make_ident_expression(
-            IdentExpression {
-                path: Path::missing(),
-                template_parameters: Box::new([]),
-            },
-            Err(SyntheticSyntax),
-        )
+        self.store.idents.alloc(IdentExpression {
+            path: Path::missing(),
+            template_parameters: Box::new([]),
+        })
     }
 
     fn push_diagnostic(
@@ -498,6 +478,7 @@ pub(crate) fn lower_struct(
         struct_declaration.file_id,
         ExpressionStoreSource::Signature,
     );
+    // TODO: https://github.com/wgsl-analyzer/wgsl-analyzer/issues/1395
     let attributes = collector.collect_attributes_opt(struct_declaration.value.attributes());
     let mut fields = Arena::new();
     if let Some(body) = struct_declaration.value.body() {
@@ -527,7 +508,7 @@ pub(crate) fn lower_type_alias(
     let mut collector =
         ExprCollector::new(db, type_alias.file_id, ExpressionStoreSource::Signature);
     let r#type = collector.collect_type_specifier_opt(type_alias.value.type_declaration());
-
+    // TODO missing body diagnostic here?
     let (store, source_map) = collector.finish();
     let specifier = TypeAliasSignature {
         name,
@@ -563,7 +544,7 @@ pub(crate) fn lower_variable(
         } else {
             Vec::new()
         };
-
+    // TODO missing initializer goes here
     let (store, source_map) = collector.finish();
     let specifier = VariableSignature {
         attributes,
@@ -590,12 +571,14 @@ pub(crate) fn lower_constant(
         .value
         .r#type()
         .map(|r#type| collector.collect_type_specifier(&r#type));
-
+    // TODO: should initializer be part of the signature?
+    let initializer = collector.collect_expression_opt(global_constant.value.init());
     let (store, source_map) = collector.finish();
     let specifier = ConstantSignature {
         name,
         store: Arc::new(store),
         r#type,
+        initializer,
     };
     (specifier, source_map)
 }
@@ -611,6 +594,7 @@ pub(crate) fn lower_global_assert_statement(
     );
 
     let (store, source_map) = collector.finish();
+    // TODO missing body diagnostic here?
     let specifier = AssertStatementSignature {
         store: Arc::new(store),
     };
@@ -633,17 +617,23 @@ pub(crate) fn lower_override(
         .value
         .r#type()
         .map(|r#type| collector.collect_type_specifier(&r#type));
-
+    // TODO: should initializer be part of the signature?
+    let initializer = global_override
+        .value
+        .init()
+        .map(|initializer| collector.collect_expression(initializer));
     let (store, source_map) = collector.finish();
     let specifier = OverrideSignature {
         attributes,
         name,
         store: Arc::new(store),
         r#type,
+        initializer,
     };
     (specifier, source_map)
 }
 
+// TODO: move validate_identifier into here
 fn as_name_opt<Namelike>(name: Option<Namelike>) -> Name
 where
     Name: From<Namelike>,

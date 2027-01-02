@@ -1,7 +1,8 @@
 use std::iter;
 
-use hir_def::signature::StructSignature;
+use hir_def::{InFile, signature::StructSignature};
 use hir_ty::ty::{SwizzleView, TypeKind, VectorType};
+use syntax::AstNode as _;
 
 use super::Completions;
 use crate::{
@@ -17,13 +18,11 @@ pub(crate) fn complete_dot(
     let Some(ImmediateLocation::FieldAccess { expression }) = &context.completion_location else {
         return None;
     };
+    let node = expression.syntax();
+    let source = InFile::new(context.file_id, node);
     match context
         .semantics
-        .analyze(
-            context
-                .container
-                .and_then(hir::ChildContainer::as_def_with_body_id)?,
-        )
+        .analyze(node, context.file_id)?
         .type_of_expression(&expression.expression()?)?
         .kind(context.db)
     {

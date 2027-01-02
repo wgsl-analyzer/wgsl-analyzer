@@ -59,9 +59,9 @@ fn closest_hit_main(@builtin(object_ray_origin) origin: vec3<f32>, @builtin(obje
             402..428 'vec3<f...tions)': vec3<f32>
             412..427 'num_invocations': vec3<u32>
             438..447 'ray_shift': vec3<f32>
+            450..485 '(vec3(...* 2.0)': vec3<f32>
             450..491 '(vec3(... - 1.0': vec3<f32>
             451..478 'vec3(s...ift.y)': vec3<f32>
-            451..484 'vec3(s... * 2.0': vec3<f32>
             456..461 'shift': vec3<f32>
             456..463 'shift.x': f32
             465..468 '0.0': float

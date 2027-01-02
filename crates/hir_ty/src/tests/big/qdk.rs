@@ -3967,10 +3967,10 @@ fn execute(
             19619..19710 'qubitP...lities': ref<workgroup, array<QubitProbabilityPerThread>, read_write>
             19687..19708 'THREAD...KGROUP': expected integer but got [error]
             19895..19896 'a': vec2<f32>
+            19925..19948 '(a.x *...* a.y)': f32
             19926..19927 'a': vec2<f32>
             19926..19929 'a.x': f32
             19926..19935 'a.x * a.x': f32
-            19926..19947 'a.x * ... * a.y': f32
             19932..19933 'a': vec2<f32>
             19932..19935 'a.x': f32
             19938..19939 'a': vec2<f32>
@@ -4190,20 +4190,20 @@ fn execute(
             21808..21818 '747796405u': u32
             21821..21832 '2891336453u': u32
             21842..21846 'word': ref<function, u32, read_write>
+            21849..21891 '((stat...state)': u32
             21849..21904 '((stat...03737u': u32
-            21850..21890 '(state... state': u32
+            21850..21882 '(state...+ 4u))': u32
             21851..21856 'state': ref<function, u32, read_write>
-            21851..21881 'state ... + 4u)': u32
-            21861..21880 '(state...) + 4u': u32
+            21860..21881 '((stat... + 4u)': u32
+            21861..21875 '(state >> 28u)': u32
             21862..21867 'state': ref<function, u32, read_write>
-            21862..21874 'state >> 28u': u32
             21871..21874 '28u': u32
             21878..21880 '4u': u32
             21885..21890 'state': ref<function, u32, read_write>
             21894..21904 '277803737u': u32
+            21917..21930 '(word >> 22u)': u32
             21917..21937 '(word ...^ word': u32
             21918..21922 'word': ref<function, u32, read_write>
-            21918..21929 'word >> 22u': u32
             21926..21929 '22u': u32
             21933..21937 'word': ref<function, u32, read_write>
             22019..22027 'shot_idx': u32
@@ -4255,22 +4255,22 @@ fn execute(
             22465..22467 't2': u32
             22470..22471 't': u32
             22470..22483 't ^ (t >> 2u)': u32
+            22474..22483 '(t >> 2u)': u32
             22475..22476 't': u32
-            22475..22482 't >> 2u': u32
             22480..22482 '2u': u32
             22493..22495 't3': u32
             22498..22500 't2': u32
             22498..22513 't2 ^ (t2 << 1u)': u32
+            22503..22513 '(t2 << 1u)': u32
             22504..22506 't2': u32
-            22504..22512 't2 << 1u': u32
             22510..22512 '1u': u32
             22523..22525 't4': u32
             22528..22530 't3': u32
             22528..22534 't3 ^ s': u32
             22528..22546 't3 ^ s...<< 4u)': u32
             22533..22534 's': u32
+            22537..22546 '(s << 4u)': u32
             22538..22539 's': u32
-            22538..22545 's << 4u': u32
             22543..22545 '4u': u32
             22552..22561 'rng_state': ptr<storage, xorwow_state, read_write>
             22552..22563 'rng_state.x': ref<storage, array<u32, 5>, read_write>
@@ -4292,12 +4292,12 @@ fn execute(
             22729..22752 'next_r...t_idx)': u32
             22743..22751 'shot_idx': u32
             22934..22947 'rand_f32_bits': u32
+            22950..22971 '(rand_...FFFFF)': u32
             22950..22985 '(rand_...<< 23)': u32
             22951..22959 'rand_u32': u32
-            22951..22970 'rand_u...7FFFFF': u32
             22962..22970 '0x7FFFFF': integer
+            22974..22985 '(127 << 23)': integer
             22975..22978 '127': integer
-            22975..22984 '127 << 23': integer
             22982..22984 '23': integer
             23044..23045 'f': f32
             23053..23080 'bitcas..._bits)': f32
@@ -4306,12 +4306,12 @@ fn execute(
             23148..23155 'f - 1.0': f32
             23152..23155 '1.0': float
             23238..23243 'op_id': u32
+            23271..23371 '(op_id...ID_RZ)': bool
             23272..23277 'op_id': u32
             23272..23287 'op_id == OPID_S': bool
             23272..23309 'op_id ...D_SAdj': bool
             23272..23328 'op_id ...OPID_T': bool
             23272..23350 'op_id ...D_TAdj': bool
-            23272..23370 'op_id ...PID_RZ': bool
             23281..23287 'OPID_S': u32
             23291..23296 'op_id': u32
             23291..23309 'op_id ...D_SAdj': bool
@@ -4326,13 +4326,13 @@ fn execute(
             23354..23370 'op_id ...PID_RZ': bool
             23363..23370 'OPID_RZ': u32
             23388..23393 'op_id': u32
+            23421..23575 '((op_i...FF_1Q)': bool
+            23422..23460 '(op_id...ID_RZ)': bool
             23422..23488 '(op_id...PID_MZ': bool
             23422..23513 '(op_id...RESETZ': bool
             23422..23544 '(op_id..._MAT1Q': bool
-            23422..23574 '(op_id...UFF_1Q': bool
             23423..23428 'op_id': u32
             23423..23439 'op_id ...PID_ID': bool
-            23423..23459 'op_id ...PID_RZ': bool
             23432..23439 'OPID_ID': u32
             23443..23448 'op_id': u32
             23443..23459 'op_id ...PID_RZ': bool
@@ -4470,9 +4470,9 @@ fn execute(
             25679..25682 '1.0': float
             25689..25693 'shot': ptr<storage, ShotData, read_write>
             25689..25709 'shot.q...0_mask': ref<storage, u32, read_write>
+            25712..25736 '(1u <<...OUNT))': u32
             25712..25741 '(1u <<...) - 1u': u32
             25713..25715 '1u': u32
-            25713..25735 '1u << ...COUNT)': u32
             25719..25735 'u32(QU...COUNT)': u32
             25723..25734 'QUBIT_COUNT': i32
             25739..25741 '1u': u32
@@ -4533,18 +4533,18 @@ fn execute(
             26786..26788 '1u': u32
             26786..26793 '1u << q': u32
             26792..26793 'q': ref<function, u32, read_write>
-            26807..26860 '(shot.... != 0u': bool
+            26806..26861 '((shot...!= 0u)': bool
+            26807..26854 '(shot...._mask)': u32
             26808..26812 'shot': ptr<storage, ShotData, read_write>
             26808..26840 'shot.q...p_mask': ref<storage, u32, read_write>
-            26808..26853 'shot.q...t_mask': u32
             26843..26853 'qubit_mask': u32
             26858..26860 '0u': u32
             27141..27151 'total_zero': ref<function, f32, read_write>
             27159..27162 '0.0': float
             27180..27189 'total_one': ref<function, f32, read_write>
             27197..27200 '0.0': float
+            27218..27243 '(WORKG...T > 1)': bool
             27219..27238 'WORKGR...R_SHOT': i32
-            27219..27242 'WORKGR...OT > 1': bool
             27241..27242 '1': integer
             27344..27350 'offset': u32
             27353..27361 'shot_idx': u32
@@ -4593,23 +4593,23 @@ fn execute(
             27903..27922 'shot.q...ate[q]': ref<storage, QubitState, read_write>
             27903..27938 'shot.q...bility': ref<storage, f32, read_write>
             27920..27921 'q': ref<function, u32, read_write>
+            28182..28205 '(total...00001)': bool
             28183..28193 'total_zero': ref<function, f32, read_write>
-            28183..28204 'total_...000001': bool
             28196..28204 '0.000001': float
             28208..28218 'total_zero': ref<function, f32, read_write>
             28221..28224 '0.0': float
+            28243..28265 '(total...00001)': bool
             28244..28253 'total_one': ref<function, f32, read_write>
-            28244..28264 'total_...000001': bool
             28256..28264 '0.000001': float
             28268..28277 'total_one': ref<function, f32, read_write>
             28280..28283 '0.0': float
+            28302..28325 '(total...99999)': bool
             28303..28313 'total_zero': ref<function, f32, read_write>
-            28303..28324 'total_...999999': bool
             28316..28324 '0.999999': float
             28328..28338 'total_zero': ref<function, f32, read_write>
             28341..28344 '1.0': float
+            28363..28385 '(total...99999)': bool
             28364..28373 'total_one': ref<function, f32, read_write>
-            28364..28384 'total_...999999': bool
             28376..28384 '0.999999': float
             28388..28397 'total_one': ref<function, f32, read_write>
             28400..28403 '1.0': float
@@ -4630,8 +4630,8 @@ fn execute(
             28784..28836 'abs(1....ESHOLD': bool
             28788..28791 '1.0': float
             28788..28818 '1.0 - ...l_one)': f32
+            28794..28818 '(total...l_one)': f32
             28795..28805 'total_zero': ref<function, f32, read_write>
-            28795..28817 'total_...al_one': f32
             28808..28817 'total_one': ref<function, f32, read_write>
             28822..28836 'PROB_THRESHOLD': f32
             28853..28870 '!withi...eshold': bool
@@ -4665,10 +4665,10 @@ fn execute(
             29611..29615 'shot': ptr<storage, ShotData, read_write>
             29611..29622 'shot.op_idx': ref<storage, u32, read_write>
             29764..29773 'err_index': u32
+            29776..29790 '(shot_idx + 1)': u32
             29776..29805 '(shot_..._COUNT': u32
             29776..29809 '(shot_...NT - 1': u32
             29777..29785 'shot_idx': u32
-            29777..29789 'shot_idx + 1': u32
             29788..29789 '1': integer
             29793..29805 'RESULT_COUNT': u32
             29808..29809 '1': integer
@@ -4722,15 +4722,15 @@ fn execute(
             30653..30664 'QUBIT_COUNT': i32
             30667..30668 'q': ref<function, u32, read_write>
             30686..30692 'is_one': bool
+            30701..30726 '(state... mask)': u32
             30701..30732 '(state... != 0u': bool
             30702..30718 'stateV...rIndex': u32
-            30702..30725 'stateV...& mask': u32
             30721..30725 'mask': ref<function, u32, read_write>
             30730..30732 '0u': u32
             30746..30750 'prob': f32
             30758..30777 'cplxMa...itude)': f32
             30767..30776 'amplitude': vec2<f32>
-            30791..30797 'is_one': bool
+            30790..30798 '(is_one)': bool
             30813..30831 'qubitP...lities': ref<workgroup, array<QubitProbabilityPerThread>, read_write>
             30813..30836 'qubitP...s[tid]': ref<workgroup, QubitProbabilityPerThread, read_write>
             30813..30840 'qubitP...d].one': ref<workgroup, array<f32>, read_write>
@@ -4776,8 +4776,8 @@ fn execute(
             31236..31264 'qubitP...one[q]': ref<workgroup, f32, read_write>
             31255..31256 'j': ref<function, i32, read_write>
             31262..31263 'q': u32
+            31279..31303 '(wkg_c... >= 0)': bool
             31280..31297 'wkg_co...on_idx': i32
-            31280..31302 'wkg_co...x >= 0': bool
             31301..31302 '0': integer
             31405..31424 'workgr...lation': ref<storage, WorkgroupCollationBuffer, read_write>
             31405..31429 'workgr...n.sums': ref<storage, array<WorkgroupSums>, read_write>
@@ -4794,8 +4794,8 @@ fn execute(
             31612..31664 'abs(1....ESHOLD': bool
             31616..31619 '1.0': float
             31616..31646 '1.0 - ...l_one)': f32
+            31622..31646 '(total...l_one)': f32
             31623..31633 'total_zero': ref<function, f32, read_write>
-            31623..31645 'total_...al_one': f32
             31636..31645 'total_one': ref<function, f32, read_write>
             31650..31664 'PROB_THRESHOLD': f32
             31677..31694 '!withi...eshold': bool
@@ -4834,10 +4834,10 @@ fn execute(
             32429..32433 'shot': ptr<storage, ShotData, read_write>
             32429..32440 'shot.op_idx': ref<storage, u32, read_write>
             32507..32516 'err_index': i32
+            32519..32533 '(shot_idx + 1)': i32
             32519..32553 '(shot_...COUNT)': i32
             32519..32557 '(shot_...T) - 1': i32
             32520..32528 'shot_idx': i32
-            32520..32532 'shot_idx + 1': i32
             32531..32532 '1': integer
             32536..32553 'i32(RE...COUNT)': i32
             32540..32552 'RESULT_COUNT': u32
@@ -4979,8 +4979,8 @@ fn execute(
             34790..34810 'shot.q...1_mask': ref<storage, u32, read_write>
             34790..34827 'shot.q...qubit)': u32
             34813..34827 '~(1u << qubit)': u32
+            34814..34827 '(1u << qubit)': u32
             34815..34817 '1u': u32
-            34815..34826 '1u << qubit': u32
             34821..34826 'qubit': u32
             34833..34837 'shot': ptr<storage, ShotData, read_write>
             34833..34853 'shot.q...0_mask': ref<storage, u32, read_write>
@@ -4988,22 +4988,22 @@ fn execute(
             34856..34876 'shot.q...0_mask': ref<storage, u32, read_write>
             34856..34893 'shot.q...qubit)': u32
             34879..34893 '~(1u << qubit)': u32
+            34880..34893 '(1u << qubit)': u32
             34881..34883 '1u': u32
-            34881..34892 '1u << qubit': u32
             34887..34892 'qubit': u32
             35180..35184 'shot': ptr<storage, ShotData, read_write>
             35180..35212 'shot.q...p_mask': ref<storage, u32, read_write>
+            35261..35292 '((1u <... - 1u)': u32
             35261..35406 '((1u <..._mask)': u32
-            35262..35291 '(1u <<...) - 1u': u32
+            35262..35286 '(1u <<...OUNT))': u32
             35263..35265 '1u': u32
-            35263..35285 '1u << ...COUNT)': u32
             35269..35285 'u32(QU...COUNT)': u32
             35273..35284 'QUBIT_COUNT': i32
             35289..35291 '1u': u32
             35360..35406 '~(shot..._mask)': u32
+            35361..35406 '(shot...._mask)': u32
             35362..35366 'shot': ptr<storage, ShotData, read_write>
             35362..35382 'shot.q...0_mask': ref<storage, u32, read_write>
-            35362..35405 'shot.q...1_mask': u32
             35385..35389 'shot': ptr<storage, ShotData, read_write>
             35385..35405 'shot.q...1_mask': ref<storage, u32, read_write>
             35659..35667 'shot_idx': u32
@@ -5044,9 +5044,9 @@ fn execute(
             36485..36532 '&resul...lt_id]': ptr<storage, atomic<u32>, read_write>
             36486..36493 'results': ref<storage, array<atomic<u32>>, read_write>
             36486..36532 'result...lt_id]': ref<storage, atomic<u32>, read_write>
+            36494..36519 '(shot_...COUNT)': u32
             36494..36531 '(shot_...ult_id': u32
             36495..36503 'shot_idx': u32
-            36495..36518 'shot_i..._COUNT': u32
             36506..36518 'RESULT_COUNT': u32
             36522..36531 'result_id': u32
             36534..36536 '2u': u32
@@ -5065,9 +5065,9 @@ fn execute(
             36829..36876 '&resul...lt_id]': ptr<storage, atomic<u32>, read_write>
             36830..36837 'results': ref<storage, array<atomic<u32>>, read_write>
             36830..36876 'result...lt_id]': ref<storage, atomic<u32>, read_write>
+            36838..36863 '(shot_...COUNT)': u32
             36838..36875 '(shot_...ult_id': u32
             36839..36847 'shot_idx': u32
-            36839..36862 'shot_i..._COUNT': u32
             36850..36862 'RESULT_COUNT': u32
             36866..36875 'result_id': u32
             36878..36884 'result': u32
@@ -5260,12 +5260,12 @@ fn execute(
             39720..39737 'OPID_S...UFF_2Q': u32
             39743..39747 'shot': ptr<storage, ShotData, read_write>
             39743..39775 'shot.q...p_mask': ref<storage, u32, read_write>
+            39778..39788 '(1u << q1)': u32
             39778..39801 '(1u <<...<< q2)': u32
             39779..39781 '1u': u32
-            39779..39787 '1u << q1': u32
             39785..39787 'q1': u32
+            39791..39801 '(1u << q2)': u32
             39792..39794 '1u': u32
-            39792..39800 '1u << q2': u32
             39798..39800 'q2': u32
             40003..40011 'shot_idx': u32
             40018..40024 'op_idx': u32
@@ -5281,11 +5281,11 @@ fn execute(
             40106..40109 'ops': ref<storage, array<Op>, read>
             40106..40117 'ops[op_idx]': ref<storage, Op, read>
             40110..40116 'op_idx': u32
+            40126..40161 '(shot.... -1.0)': bool
             40127..40131 'shot': ptr<storage, ShotData, read_write>
             40127..40143 'shot.q..._state': ref<storage, array<QubitState>, read_write>
             40127..40147 'shot.q...te[q1]': ref<storage, QubitState, read_write>
             40127..40152 'shot.q...].heat': ref<storage, f32, read_write>
-            40127..40160 'shot.q...= -1.0': bool
             40144..40146 'q1': u32
             40156..40160 '-1.0': float
             40157..40160 '1.0': float
@@ -5297,11 +5297,11 @@ fn execute(
             40217..40222 'op.id': ref<storage, u32, read>
             40236..40241 'is_2q': bool
             40236..40280 'is_2q ... -1.0)': bool
+            40245..40280 '(shot.... -1.0)': bool
             40246..40250 'shot': ptr<storage, ShotData, read_write>
             40246..40262 'shot.q..._state': ref<storage, array<QubitState>, read_write>
             40246..40266 'shot.q...te[q2]': ref<storage, QubitState, read_write>
             40246..40271 'shot.q...].heat': ref<storage, f32, read_write>
-            40246..40279 'shot.q...= -1.0': bool
             40263..40265 'q2': u32
             40275..40279 '-1.0': float
             40276..40279 '1.0': float
@@ -5358,8 +5358,8 @@ fn execute(
             41286..41289 '0.0': float
             41291..41294 '0.0': float
             41306..41318 'target_is_q2': bool
+            41321..41334 '(qubit == q2)': bool
             41322..41327 'qubit': u32
-            41322..41333 'qubit == q2': bool
             41331..41333 'q2': u32
             41363..41371 'shot_idx': u32
             41373..41385 'target_is_q2': bool
@@ -5402,8 +5402,8 @@ fn execute(
             41817..41837 'shot.q...0_mask': ref<storage, u32, read_write>
             41817..41854 'shot.q...qubit)': u32
             41840..41854 '~(1u << qubit)': u32
+            41841..41854 '(1u << qubit)': u32
             41842..41844 '1u': u32
-            41842..41853 '1u << qubit': u32
             41848..41853 'qubit': u32
             41860..41864 'shot': ptr<storage, ShotData, read_write>
             41860..41880 'shot.q...1_mask': ref<storage, u32, read_write>
@@ -5411,8 +5411,8 @@ fn execute(
             41883..41903 'shot.q...1_mask': ref<storage, u32, read_write>
             41883..41920 'shot.q...qubit)': u32
             41906..41920 '~(1u << qubit)': u32
+            41907..41920 '(1u << qubit)': u32
             41908..41910 '1u': u32
-            41908..41919 '1u << qubit': u32
             41914..41919 'qubit': u32
             41949..41957 'shot_idx': u32
             41959..41965 'op_idx': u32
@@ -5442,7 +5442,7 @@ fn execute(
             42628..42634 'policy': u32
             42637..42639 'op': ptr<storage, Op, read>
             42637..42646 'op.policy': ref<storage, u32, read>
-            42774..42779 'is_1q': bool
+            42773..42780 '(is_1q)': bool
             42791..42795 'shot': ptr<storage, ShotData, read_write>
             42791..42803 'shot.op_type': ref<storage, u32, read_write>
             42806..42813 'OPID_ID': u32
@@ -5461,11 +5461,11 @@ fn execute(
             42929..42936 'q2_lost': bool
             42939..42944 'is_2q': bool
             42939..42983 'is_2q ... -1.0)': bool
+            42948..42983 '(shot.... -1.0)': bool
             42949..42953 'shot': ptr<storage, ShotData, read_write>
             42949..42965 'shot.q..._state': ref<storage, array<QubitState>, read_write>
             42949..42969 'shot.q...te[q2]': ref<storage, QubitState, read_write>
             42949..42974 'shot.q...].heat': ref<storage, f32, read_write>
-            42949..42982 'shot.q...= -1.0': bool
             42966..42968 'q2': u32
             42978..42982 '-1.0': float
             42979..42982 '1.0': float
@@ -5473,8 +5473,8 @@ fn execute(
             43008..43013 'is_2q': bool
             43008..43038 'is_2q ..._lost)': bool
             43017..43038 '!(q1_l..._lost)': bool
+            43018..43038 '(q1_lo..._lost)': bool
             43019..43026 'q1_lost': bool
-            43019..43037 'q1_los...2_lost': bool
             43030..43037 'q2_lost': bool
             43122..43130 'survivor': u32
             43133..43156 'select..._lost)': u32
@@ -5483,9 +5483,9 @@ fn execute(
             43148..43155 'q1_lost': bool
             43166..43180 'survivor_is_q2': bool
             43183..43190 'q1_lost': bool
+            43422..43442 '(op.id..._SWAP)': bool
             43423..43425 'op': ptr<storage, Op, read>
             43423..43428 'op.id': ref<storage, u32, read>
-            43423..43441 'op.id ...D_SWAP': bool
             43432..43441 'OPID_SWAP': u32
             43460..43466 'policy': u32
             43486..43507 'LOSS_P...PAGATE': u32
@@ -5532,12 +5532,12 @@ fn execute(
             45105..45125 'shot.q...0_mask': ref<storage, u32, read_write>
             45105..45154 'shot.q...< q2))': u32
             45128..45154 '~((1u ...< q2))': u32
-            45130..45153 '(1u <<...<< q2)': u32
+            45129..45154 '((1u <...< q2))': u32
+            45130..45140 '(1u << q1)': u32
             45131..45133 '1u': u32
-            45131..45139 '1u << q1': u32
             45137..45139 'q1': u32
+            45143..45153 '(1u << q2)': u32
             45144..45146 '1u': u32
-            45144..45152 '1u << q2': u32
             45150..45152 'q2': u32
             45172..45176 'shot': ptr<storage, ShotData, read_write>
             45172..45192 'shot.q...1_mask': ref<storage, u32, read_write>
@@ -5545,12 +5545,12 @@ fn execute(
             45195..45215 'shot.q...1_mask': ref<storage, u32, read_write>
             45195..45244 'shot.q...< q2))': u32
             45218..45244 '~((1u ...< q2))': u32
-            45220..45243 '(1u <<...<< q2)': u32
+            45219..45244 '((1u <...< q2))': u32
+            45220..45230 '(1u << q1)': u32
             45221..45223 '1u': u32
-            45221..45229 '1u << q1': u32
             45227..45229 'q1': u32
+            45233..45243 '(1u << q2)': u32
             45234..45236 '1u': u32
-            45234..45242 '1u << q2': u32
             45240..45242 'q2': u32
             45353..45361 'shot_idx': u32
             45363..45369 'op_idx': u32
@@ -5585,12 +5585,12 @@ fn execute(
             46021..46041 'shot.q...0_mask': ref<storage, u32, read_write>
             46021..46070 'shot.q...< q2))': u32
             46044..46070 '~((1u ...< q2))': u32
-            46046..46069 '(1u <<...<< q2)': u32
+            46045..46070 '((1u <...< q2))': u32
+            46046..46056 '(1u << q1)': u32
             46047..46049 '1u': u32
-            46047..46055 '1u << q1': u32
             46053..46055 'q1': u32
+            46059..46069 '(1u << q2)': u32
             46060..46062 '1u': u32
-            46060..46068 '1u << q2': u32
             46066..46068 'q2': u32
             46088..46092 'shot': ptr<storage, ShotData, read_write>
             46088..46108 'shot.q...1_mask': ref<storage, u32, read_write>
@@ -5598,12 +5598,12 @@ fn execute(
             46111..46131 'shot.q...1_mask': ref<storage, u32, read_write>
             46111..46160 'shot.q...< q2))': u32
             46134..46160 '~((1u ...< q2))': u32
-            46136..46159 '(1u <<...<< q2)': u32
+            46135..46160 '((1u <...< q2))': u32
+            46136..46146 '(1u << q1)': u32
             46137..46139 '1u': u32
-            46137..46145 '1u << q1': u32
             46143..46145 'q1': u32
+            46149..46159 '(1u << q2)': u32
             46150..46152 '1u': u32
-            46150..46158 '1u << q2': u32
             46156..46158 'q2': u32
             46283..46291 'shot_idx': u32
             46293..46299 'op_idx': u32
@@ -5624,8 +5624,8 @@ fn execute(
             46881..46885 'shot': ptr<storage, ShotData, read_write>
             46881..46892 'shot.op_idx': ref<storage, u32, read_write>
             46895..46901 'op_idx': u32
+            47128..47164 '(polic...NYWAY)': bool
             47129..47135 'policy': u32
-            47129..47163 'policy...ANYWAY': bool
             47139..47163 'LOSS_P...ANYWAY': u32
             47193..47201 'shot_idx': u32
             47203..47230 'ERR_UN...POLICY': u32
@@ -5635,9 +5635,9 @@ fn execute(
             47273..47277 'shot': ptr<storage, ShotData, read_write>
             47273..47284 'shot.op_idx': ref<storage, u32, read_write>
             47287..47293 'op_idx': u32
+            47325..47374 '(polic...vivor)': bool
             47326..47332 'policy': u32
             47326..47357 'policy...PAGATE': bool
-            47326..47373 'policy...rvivor': bool
             47336..47357 'LOSS_P...PAGATE': u32
             47361..47373 'has_survivor': bool
             47409..47417 'shot_idx': u32
@@ -5645,9 +5645,9 @@ fn execute(
             47427..47429 'q1': u32
             47431..47433 'q2': u32
             47435..47443 'survivor': u32
+            47476..47533 '(polic...vivor)': bool
             47477..47483 'policy': u32
             47477..47516 'policy...DAGGER': bool
-            47477..47532 'policy...rvivor': bool
             47487..47516 'LOSS_P...DAGGER': u32
             47520..47532 'has_survivor': bool
             47633..47641 'shot_idx': u32
@@ -5669,9 +5669,9 @@ fn execute(
             47793..47799 'op_idx': u32
             47801..47803 'q1': u32
             47805..47807 'q2': u32
+            47985..48032 '(polic...vivor)': bool
             47986..47992 'policy': u32
             47986..48015 'policy...EGRADE': bool
-            47986..48031 'policy...rvivor': bool
             47996..48015 'LOSS_P...EGRADE': u32
             48019..48031 'has_survivor': bool
             48264..48272 'cos_half': f32
@@ -5680,9 +5680,9 @@ fn execute(
             48275..48288 'op.unitary[0]': ref<storage, vec2<f32>, read>
             48275..48290 'op.unitary[0].x': ref<storage, f32, read>
             48286..48287 '0': integer
+            48303..48322 '(op.id...D_RXX)': bool
             48304..48306 'op': ptr<storage, Op, read>
             48304..48309 'op.id': ref<storage, u32, read>
-            48304..48321 'op.id ...ID_RXX': bool
             48313..48321 'OPID_RXX': u32
             48410..48411 's': f32
             48414..48416 'op': ptr<storage, Op, read>
@@ -5709,9 +5709,9 @@ fn execute(
             48617..48637 'vec2f(..., 0.0)': vec2<f32>
             48623..48631 'cos_half': f32
             48633..48636 '0.0': float
+            48658..48677 '(op.id...D_RYY)': bool
             48659..48661 'op': ptr<storage, Op, read>
             48659..48664 'op.id': ref<storage, u32, read>
-            48659..48676 'op.id ...ID_RYY': bool
             48668..48676 'OPID_RYY': u32
             48760..48761 's': f32
             48764..48766 'op': ptr<storage, Op, read>
@@ -5770,10 +5770,10 @@ fn execute(
             50031..50033 '0u': u32
             50035..50039 'code': u32
             50050..50059 'err_index': u32
+            50062..50077 '(shot_idx + 1u)': u32
             50062..50092 '(shot_..._COUNT': u32
             50062..50097 '(shot_...T - 1u': u32
             50063..50071 'shot_idx': u32
-            50063..50076 'shot_idx + 1u': u32
             50074..50076 '1u': u32
             50080..50092 'RESULT_COUNT': u32
             50095..50097 '1u': u32
@@ -5785,12 +5785,12 @@ fn execute(
             50150..50152 '0u': u32
             50154..50158 'code': u32
             50315..50321 'op_idx': u32
+            50344..50378 '(array... + 1))': bool
             50345..50362 'arrayL...(&ops)': u32
-            50345..50377 'arrayL...x + 1)': bool
             50357..50361 '&ops': ptr<storage, array<Op>, read>
             50358..50361 'ops': ref<storage, array<Op>, read>
+            50365..50377 '(op_idx + 1)': u32
             50366..50372 'op_idx': u32
-            50366..50376 'op_idx + 1': u32
             50375..50376 '1': integer
             50393..50395 'op': ptr<storage, Op, read>
             50398..50414 '&ops[o...x + 1]': ptr<storage, Op, read>
@@ -5799,10 +5799,10 @@ fn execute(
             50403..50409 'op_idx': u32
             50403..50413 'op_idx + 1': u32
             50412..50413 '1': integer
+            50427..50489 '(op.id...SE_2Q)': bool
             50428..50430 'op': ptr<storage, Op, read>
             50428..50433 'op.id': ref<storage, u32, read>
             50428..50456 'op.id ...ISE_1Q': bool
-            50428..50488 'op.id ...ISE_2Q': bool
             50437..50456 'OPID_P...ISE_1Q': u32
             50460..50462 'op': ptr<storage, Op, read>
             50460..50465 'op.id': ref<storage, u32, read>
@@ -5861,8 +5861,8 @@ fn execute(
             51429..51433 'rand': f32
             51436..51440 'shot': ptr<storage, ShotData, read_write>
             51436..51451 'shot.rand_pauli': ref<storage, f32, read_write>
+            51460..51472 '(rand < p_x)': bool
             51461..51465 'rand': f32
-            51461..51471 'rand < p_x': bool
             51468..51471 'p_x': f32
             51544..51548 'shot': ptr<storage, ShotData, read_write>
             51544..51556 'shot.unitary': ref<storage, array<vec2<f32>, 16>, read_write>
@@ -5896,10 +5896,10 @@ fn execute(
             51685..51695 'op.unitary': ref<storage, array<vec2<f32>, 16>, read>
             51685..51698 'op.unitary[1]': ref<storage, vec2<f32>, read>
             51696..51697 '1': integer
+            51714..51734 '(rand ... p_y))': bool
             51715..51719 'rand': f32
-            51715..51733 'rand <...+ p_y)': bool
+            51722..51733 '(p_x + p_y)': f32
             51723..51726 'p_x': f32
-            51723..51732 'p_x + p_y': f32
             51729..51732 'p_y': f32
             51815..51819 'shot': ptr<storage, ShotData, read_write>
             51815..51827 'shot.unitary': ref<storage, array<vec2<f32>, 16>, read_write>
@@ -5935,11 +5935,11 @@ fn execute(
             51974..51984 'op.unitary': ref<storage, array<vec2<f32>, 16>, read>
             51974..51987 'op.unitary[1]': ref<storage, vec2<f32>, read>
             51985..51986 '1': integer
+            52003..52029 '(rand ... p_z))': bool
             52004..52008 'rand': f32
-            52004..52028 'rand <...+ p_z)': bool
+            52011..52028 '(p_x +...+ p_z)': f32
             52012..52015 'p_x': f32
             52012..52021 'p_x + p_y': f32
-            52012..52027 'p_x + p_y + p_z': f32
             52018..52021 'p_y': f32
             52024..52027 'p_z': f32
             52084..52088 'shot': ptr<storage, ShotData, read_write>
@@ -5976,26 +5976,26 @@ fn execute(
             52242..52252 'op.unitary': ref<storage, array<vec2<f32>, 16>, read>
             52242..52255 'op.unitary[5]': ref<storage, vec2<f32>, read>
             52253..52254 '5': integer
+            52487..52522 '(rand ...loss))': bool
             52488..52492 'rand': f32
-            52488..52521 'rand <..._loss)': bool
+            52495..52521 '(p_x +..._loss)': f32
             52496..52499 'p_x': f32
             52496..52505 'p_x + p_z': f32
             52496..52511 'p_x + p_z + p_y': f32
-            52496..52520 'p_x + ...p_loss': f32
             52502..52505 'p_z': f32
             52508..52511 'p_y': f32
             52514..52520 'p_loss': f32
             52537..52541 'shot': ptr<storage, ShotData, read_write>
             52537..52559 'shot.p...s_mask': ref<storage, u32, read_write>
+            52563..52573 '(1u << q1)': u32
             52564..52566 '1u': u32
-            52564..52572 '1u << q1': u32
             52570..52572 'q1': u32
+            52737..52824 '(op.id...ESETZ)': bool
             52738..52740 'op': ptr<storage, Op, read>
             52738..52743 'op.id': ref<storage, u32, read>
             52738..52754 'op.id ...PID_ID': bool
             52738..52779 'op.id ...RESETZ': bool
             52738..52799 'op.id ...PID_MZ': bool
-            52738..52823 'op.id ...RESETZ': bool
             52747..52754 'OPID_ID': u32
             52758..52760 'op': ptr<storage, Op, read>
             52758..52763 'op.id': ref<storage, u32, read>
@@ -6013,7 +6013,7 @@ fn execute(
             52839..52851 'shot.op_type': ref<storage, u32, read_write>
             52854..52856 'op': ptr<storage, Op, read>
             52854..52859 'op.id': ref<storage, u32, read>
-            52883..52906 'is_1q_...op.id)': bool
+            52882..52907 '(is_1q...p.id))': bool
             52900..52902 'op': ptr<storage, Op, read>
             52900..52905 'op.id': ref<storage, u32, read>
             53000..53004 'shot': ptr<storage, ShotData, read_write>
@@ -6022,10 +6022,10 @@ fn execute(
             53045..53049 'shot': ptr<storage, ShotData, read_write>
             53045..53056 'shot.op_idx': ref<storage, u32, read_write>
             53059..53065 'op_idx': u32
+            53074..53126 '(shot....ID_RZ)': bool
             53075..53079 'shot': ptr<storage, ShotData, read_write>
             53075..53087 'shot.op_type': ref<storage, u32, read_write>
             53075..53098 'shot.o...PID_ID': bool
-            53075..53125 'shot.o...PID_RZ': bool
             53091..53098 'OPID_ID': u32
             53102..53106 'shot': ptr<storage, ShotData, read_write>
             53102..53114 'shot.op_type': ref<storage, u32, read_write>
@@ -6090,8 +6090,8 @@ fn execute(
             53992..54001 'a * 5 + b': i32
             53996..53997 '5': integer
             54000..54001 'b': ref<function, i32, read_write>
+            54018..54026 '(k == 0)': bool
             54019..54020 'k': i32
-            54019..54025 'k == 0': bool
             54024..54025 '0': integer
             54093..54097 'slot': vec2<f32>
             54100..54108 'noise_op': ptr<storage, Op, read>
@@ -6106,13 +6106,13 @@ fn execute(
             54155..54161 'slot.x': f32
             54163..54167 'slot': vec2<f32>
             54163..54169 'slot.y': f32
+            54171..54178 '(k & 1)': i32
             54171..54183 '(k & 1) == 1': bool
             54172..54173 'k': i32
-            54172..54177 'k & 1': i32
             54176..54177 '1': integer
             54182..54183 '1': integer
+            54201..54214 '(rand < p_ab)': bool
             54202..54206 'rand': ref<function, f32, read_write>
-            54202..54213 'rand < p_ab': bool
             54209..54213 'p_ab': f32
             54233..54240 'q1_term': ref<function, i32, read_write>
             54243..54244 'a': ref<function, i32, read_write>
@@ -6126,21 +6126,21 @@ fn execute(
             54408..54412 'rand': ref<function, f32, read_write>
             54408..54419 'rand - p_ab': f32
             54415..54419 'p_ab': f32
+            54602..54616 '(q1_term == 4)': bool
             54603..54610 'q1_term': ref<function, i32, read_write>
-            54603..54615 'q1_term == 4': bool
             54614..54615 '4': integer
             54619..54623 'shot': ptr<storage, ShotData, read_write>
             54619..54641 'shot.p...s_mask': ref<storage, u32, read_write>
+            54645..54655 '(1u << q1)': u32
             54646..54648 '1u': u32
-            54646..54654 '1u << q1': u32
             54652..54654 'q1': u32
+            54666..54680 '(q2_term == 4)': bool
             54667..54674 'q2_term': ref<function, i32, read_write>
-            54667..54679 'q2_term == 4': bool
             54678..54679 '4': integer
             54683..54687 'shot': ptr<storage, ShotData, read_write>
             54683..54705 'shot.p...s_mask': ref<storage, u32, read_write>
+            54709..54719 '(1u << q2)': u32
             54710..54712 '1u': u32
-            54710..54718 '1u << q2': u32
             54716..54718 'q2': u32
             54894..54902 'q1_pauli': bool
             54905..54912 'q1_term': ref<function, i32, read_write>
@@ -6158,8 +6158,8 @@ fn execute(
             54970..54977 'q2_term': ref<function, i32, read_write>
             54970..54982 'q2_term <= 3': bool
             54981..54982 '3': integer
+            54992..55014 '(q1_pa...pauli)': bool
             54993..55001 'q1_pauli': bool
-            54993..55013 'q1_pau..._pauli': bool
             55005..55013 'q2_pauli': bool
             55076..55084 'op_row_0': ref<function, array<vec2<f32>, 4>, read_write>
             55087..55106 'getOpR...dx, 0)': array<vec2<f32>, 4>
@@ -6177,8 +6177,8 @@ fn execute(
             55219..55238 'getOpR...dx, 3)': array<vec2<f32>, 4>
             55228..55234 'op_idx': u32
             55236..55237 '3': integer
+            55715..55729 '(q1_term == 1)': bool
             55716..55723 'q1_term': ref<function, i32, read_write>
-            55716..55728 'q1_term == 1': bool
             55727..55728 '1': integer
             55787..55796 'old_row_0': array<vec2<f32>, 4>
             55799..55807 'op_row_0': ref<function, array<vec2<f32>, 4>, read_write>
@@ -6192,8 +6192,8 @@ fn execute(
             55936..55945 'old_row_0': array<vec2<f32>, 4>
             55959..55967 'op_row_3': ref<function, array<vec2<f32>, 4>, read_write>
             55970..55979 'old_row_1': array<vec2<f32>, 4>
+            55999..56013 '(q1_term == 3)': bool
             56000..56007 'q1_term': ref<function, i32, read_write>
-            56000..56012 'q1_term == 3': bool
             56011..56012 '3': integer
             56071..56080 'old_row_0': array<vec2<f32>, 4>
             56083..56091 'op_row_0': ref<function, array<vec2<f32>, 4>, read_write>
@@ -6209,8 +6209,8 @@ fn execute(
             56236..56245 'old_row_0': array<vec2<f32>, 4>
             56259..56267 'op_row_3': ref<function, array<vec2<f32>, 4>, read_write>
             56270..56279 'old_row_1': array<vec2<f32>, 4>
+            56299..56313 '(q1_term == 2)': bool
             56300..56307 'q1_term': ref<function, i32, read_write>
-            56300..56312 'q1_term == 2': bool
             56311..56312 '2': integer
             56363..56371 'op_row_2': ref<function, array<vec2<f32>, 4>, read_write>
             56374..56390 'rowNeg...row_2)': array<vec2<f32>, 4>
@@ -6218,8 +6218,8 @@ fn execute(
             56404..56412 'op_row_3': ref<function, array<vec2<f32>, 4>, read_write>
             56415..56431 'rowNeg...row_3)': array<vec2<f32>, 4>
             56422..56430 'op_row_3': ref<function, array<vec2<f32>, 4>, read_write>
+            56501..56515 '(q2_term == 1)': bool
             56502..56509 'q2_term': ref<function, i32, read_write>
-            56502..56514 'q2_term == 1': bool
             56513..56514 '1': integer
             56573..56582 'old_row_0': array<vec2<f32>, 4>
             56585..56593 'op_row_0': ref<function, array<vec2<f32>, 4>, read_write>
@@ -6233,8 +6233,8 @@ fn execute(
             56722..56731 'old_row_0': array<vec2<f32>, 4>
             56745..56753 'op_row_3': ref<function, array<vec2<f32>, 4>, read_write>
             56756..56765 'old_row_2': array<vec2<f32>, 4>
+            56785..56799 '(q2_term == 3)': bool
             56786..56793 'q2_term': ref<function, i32, read_write>
-            56786..56798 'q2_term == 3': bool
             56797..56798 '3': integer
             56857..56866 'old_row_0': array<vec2<f32>, 4>
             56869..56877 'op_row_0': ref<function, array<vec2<f32>, 4>, read_write>
@@ -6250,8 +6250,8 @@ fn execute(
             57022..57031 'old_row_0': array<vec2<f32>, 4>
             57045..57053 'op_row_3': ref<function, array<vec2<f32>, 4>, read_write>
             57056..57065 'old_row_2': array<vec2<f32>, 4>
+            57085..57099 '(q2_term == 2)': bool
             57086..57093 'q2_term': ref<function, i32, read_write>
-            57086..57098 'q2_term == 2': bool
             57097..57098 '2': integer
             57149..57157 'op_row_1': ref<function, array<vec2<f32>, 4>, read_write>
             57160..57176 'rowNeg...row_1)': array<vec2<f32>, 4>
@@ -6274,12 +6274,12 @@ fn execute(
             57483..57487 'shot': ptr<storage, ShotData, read_write>
             57483..57495 'shot.op_type': ref<storage, u32, read_write>
             57498..57515 'OPID_S...UFF_2Q': u32
+            57672..57751 '(op.id...D_RZZ)': bool
             57673..57675 'op': ptr<storage, Op, read>
             57673..57678 'op.id': ref<storage, u32, read>
             57673..57689 'op.id ...PID_CX': bool
             57673..57709 'op.id ...PID_CY': bool
             57673..57729 'op.id ...PID_CZ': bool
-            57673..57750 'op.id ...ID_RZZ': bool
             57682..57689 'OPID_CX': u32
             57693..57695 'op': ptr<storage, Op, read>
             57693..57698 'op.id': ref<storage, u32, read>
@@ -6303,10 +6303,10 @@ fn execute(
             57871..57875 'shot': ptr<storage, ShotData, read_write>
             57871..57882 'shot.op_idx': ref<storage, u32, read_write>
             57885..57891 'op_idx': u32
+            57900..57953 '(shot....D_RZZ)': bool
             57901..57905 'shot': ptr<storage, ShotData, read_write>
             57901..57913 'shot.op_type': ref<storage, u32, read_write>
             57901..57924 'shot.o...PID_CZ': bool
-            57901..57952 'shot.o...ID_RZZ': bool
             57917..57924 'OPID_CZ': u32
             57928..57932 'shot': ptr<storage, ShotData, read_write>
             57928..57940 'shot.op_type': ref<storage, u32, read_write>
@@ -6317,12 +6317,12 @@ fn execute(
             57999..58001 '0u': u32
             58025..58029 'shot': ptr<storage, ShotData, read_write>
             58025..58057 'shot.q...p_mask': ref<storage, u32, read_write>
+            58060..58071 '(1u << q1 )': u32
             58060..58084 '(1u <<...<< q2)': u32
             58061..58063 '1u': u32
-            58061..58069 '1u << q1': u32
             58067..58069 'q1': u32
+            58074..58084 '(1u << q2)': u32
             58075..58077 '1u': u32
-            58075..58083 '1u << q2': u32
             58081..58083 'q2': u32
             58595..58603 'shot_idx': u32
             58610..58622 'target_is_q2': bool
@@ -6346,10 +6346,10 @@ fn execute(
             58804..58825 'getUni...i, 3u)': array<vec2<f32>, 4>
             58818..58820 'si': i32
             58822..58824 '3u': u32
-            58836..58849 '!target_is_q2': bool
+            58835..58850 '(!target_is_q2)': bool
             58837..58849 'target_is_q2': bool
+            58922..58934 '(term == 1u)': bool
             58923..58927 'term': u32
-            58923..58933 'term == 1u': bool
             58931..58933 '1u': u32
             58969..58971 'o0': array<vec2<f32>, 4>
             58974..58979 'row_0': ref<function, array<vec2<f32>, 4>, read_write>
@@ -6363,8 +6363,8 @@ fn execute(
             59059..59061 'o0': array<vec2<f32>, 4>
             59066..59071 'row_3': ref<function, array<vec2<f32>, 4>, read_write>
             59074..59076 'o1': array<vec2<f32>, 4>
+            59096..59108 '(term == 3u)': bool
             59097..59101 'term': u32
-            59097..59107 'term == 3u': bool
             59105..59107 '3u': u32
             59136..59138 'o0': array<vec2<f32>, 4>
             59141..59146 'row_0': ref<function, array<vec2<f32>, 4>, read_write>
@@ -6386,8 +6386,8 @@ fn execute(
             59346..59351 'row_3': ref<function, array<vec2<f32>, 4>, read_write>
             59354..59367 'rowNeg(row_3)': array<vec2<f32>, 4>
             59361..59366 'row_3': ref<function, array<vec2<f32>, 4>, read_write>
+            59460..59472 '(term == 1u)': bool
             59461..59465 'term': u32
-            59461..59471 'term == 1u': bool
             59469..59471 '1u': u32
             59507..59509 'o0': array<vec2<f32>, 4>
             59512..59517 'row_0': ref<function, array<vec2<f32>, 4>, read_write>
@@ -6401,8 +6401,8 @@ fn execute(
             59597..59599 'o0': array<vec2<f32>, 4>
             59604..59609 'row_3': ref<function, array<vec2<f32>, 4>, read_write>
             59612..59614 'o2': array<vec2<f32>, 4>
+            59634..59646 '(term == 3u)': bool
             59635..59639 'term': u32
-            59635..59645 'term == 3u': bool
             59643..59645 '3u': u32
             59674..59676 'o0': array<vec2<f32>, 4>
             59679..59684 'row_0': ref<function, array<vec2<f32>, 4>, read_write>
@@ -6469,8 +6469,8 @@ fn execute(
             61027..61029 'q2': u32
             61039..61043 '-1.0': float
             61040..61043 '1.0': float
+            61136..61160 '(!q1_a...alive)': bool
             61137..61146 '!q1_alive': bool
-            61137..61159 '!q1_al..._alive': bool
             61138..61146 'q1_alive': bool
             61150..61159 '!q2_alive': bool
             61151..61159 'q2_alive': bool
@@ -6505,8 +6505,8 @@ fn execute(
             61495..61504 'a * 5 + b': i32
             61499..61500 '5': integer
             61503..61504 'b': ref<function, i32, read_write>
+            61521..61529 '(k == 0)': bool
             61522..61523 'k': i32
-            61522..61528 'k == 0': bool
             61527..61528 '0': integer
             61560..61564 'slot': vec2<f32>
             61567..61575 'noise_op': ptr<storage, Op, read>
@@ -6521,13 +6521,13 @@ fn execute(
             61622..61628 'slot.x': f32
             61630..61634 'slot': vec2<f32>
             61630..61636 'slot.y': f32
+            61638..61645 '(k & 1)': i32
             61638..61650 '(k & 1) == 1': bool
             61639..61640 'k': i32
-            61639..61644 'k & 1': i32
             61643..61644 '1': integer
             61649..61650 '1': integer
+            61668..61681 '(rand < p_ab)': bool
             61669..61673 'rand': ref<function, f32, read_write>
-            61669..61680 'rand < p_ab': bool
             61676..61680 'p_ab': f32
             61700..61707 'q1_term': ref<function, i32, read_write>
             61710..61711 'a': ref<function, i32, read_write>
@@ -6554,27 +6554,27 @@ fn execute(
             62054..62061 'q1_term': ref<function, i32, read_write>
             62063..62070 'q2_term': ref<function, i32, read_write>
             62072..62086 'survivor_is_q2': bool
+            62257..62268 '(term == 4)': bool
             62258..62262 'term': i32
-            62258..62267 'term == 4': bool
             62266..62267 '4': integer
             62279..62283 'shot': ptr<storage, ShotData, read_write>
             62279..62301 'shot.p...s_mask': ref<storage, u32, read_write>
+            62305..62321 '(1u <<...vivor)': u32
             62306..62308 '1u': u32
-            62306..62320 '1u << survivor': u32
             62312..62320 'survivor': u32
+            62427..62438 '(term == 0)': bool
             62428..62432 'term': i32
-            62428..62437 'term == 0': bool
             62436..62437 '0': integer
+            62525..62560 '(shot....FF_2Q)': bool
             62526..62530 'shot': ptr<storage, ShotData, read_write>
             62526..62538 'shot.op_type': ref<storage, u32, read_write>
-            62526..62559 'shot.o...UFF_2Q': bool
             62542..62559 'OPID_S...UFF_2Q': u32
             62711..62719 'shot_idx': u32
             62721..62735 'survivor_is_q2': bool
             62737..62746 'u32(term)': u32
             62741..62745 'term': i32
+            63007..63018 '(term == 1)': bool
             63008..63012 'term': i32
-            63008..63017 'term == 1': bool
             63016..63017 '1': integer
             63068..63076 'shot_idx': u32
             63078..63092 'survivor_is_q2': bool
@@ -6590,8 +6590,8 @@ fn execute(
             63177..63192 'vec2f(0.0, 0.0)': vec2<f32>
             63183..63186 '0.0': float
             63188..63191 '0.0': float
+            63213..63224 '(term == 3)': bool
             63214..63218 'term': i32
-            63214..63223 'term == 3': bool
             63222..63223 '3': integer
             63303..63311 'shot_idx': u32
             63313..63327 'survivor_is_q2': bool
@@ -6633,8 +6633,8 @@ fn execute(
             63975..63995 'shot.q...0_mask': ref<storage, u32, read_write>
             63975..64015 'shot.q...vivor)': u32
             63998..64015 '~(1u <...vivor)': u32
+            63999..64015 '(1u <<...vivor)': u32
             64000..64002 '1u': u32
-            64000..64014 '1u << survivor': u32
             64006..64014 'survivor': u32
             64021..64025 'shot': ptr<storage, ShotData, read_write>
             64021..64041 'shot.q...1_mask': ref<storage, u32, read_write>
@@ -6642,8 +6642,8 @@ fn execute(
             64044..64064 'shot.q...1_mask': ref<storage, u32, read_write>
             64044..64084 'shot.q...vivor)': u32
             64067..64084 '~(1u <...vivor)': u32
+            64068..64084 '(1u <<...vivor)': u32
             64069..64071 '1u': u32
-            64069..64083 '1u << survivor': u32
             64075..64083 'survivor': u32
             64165..64176 'workgroupId': u32
             64191..64194 'tid': u32
@@ -6656,8 +6656,8 @@ fn execute(
             64420..64443 'shot_s..._start': i32
             64451..64459 'shot_idx': i32
             64451..64486 'shot_i...OUNT))': i32
+            64462..64486 '(1i <<...OUNT))': i32
             64463..64465 '1i': i32
-            64463..64485 '1i << ...COUNT)': i32
             64469..64485 'u32(QU...COUNT)': u32
             64473..64484 'QUBIT_COUNT': i32
             64496..64517 'workgr...n_shot': i32
@@ -6686,9 +6686,9 @@ fn execute(
             65138..65161 'WORKGR...OT > 1': bool
             65160..65161 '1': integer
             65173..65189 'zero_e..._count': i32
+            65197..65221 '(1i <<...OUNT))': i32
             65197..65244 '(1i <<...count)': i32
             65198..65200 '1i': i32
-            65198..65220 '1i << ...COUNT)': i32
             65204..65220 'u32(QU...COUNT)': u32
             65208..65219 'QUBIT_COUNT': i32
             65225..65244 'u32(op...count)': u32
@@ -6724,16 +6724,16 @@ fn execute(
             65818..65822 'shot': ptr<storage, ShotData, read_write>
             65818..65834 'shot.r...malize': ref<storage, f32, read_write>
             65844..65851 'lowMask': i32
+            65854..65863 '(1 << q1)': integer
             65854..65867 '(1 << q1) - 1': integer
             65855..65856 '1': integer
-            65855..65862 '1 << q1': integer
             65860..65862 'q1': u32
             65866..65867 '1': integer
             65877..65885 'highMask': i32
+            65888..65911 '(1 << ...OUNT))': integer
             65888..65915 '(1 << ...)) - 1': integer
             65888..65925 '(1 << ...owMask': i32
             65889..65890 '1': integer
-            65889..65910 '1 << u...COUNT)': integer
             65894..65910 'u32(QU...COUNT)': u32
             65898..65909 'QUBIT_COUNT': i32
             65914..65915 '1': integer
@@ -6765,35 +6765,35 @@ fn execute(
             66707..66727 'params...ations': i32
             66729..66730 'i': ref<function, i32, read_write>
             66748..66755 'offset0': i32
+            66763..66786 '(entry...wMask)': i32
             66763..66820 '(entry... << 1)': i32
             66764..66775 'entry_index': ref<function, i32, read_write>
-            66764..66785 'entry_...owMask': i32
             66778..66785 'lowMask': i32
-            66790..66819 '(entry...) << 1': i32
+            66789..66820 '((entr... << 1)': i32
+            66790..66814 '(entry...hMask)': i32
             66791..66802 'entry_index': ref<function, i32, read_write>
-            66791..66813 'entry_...ghMask': i32
             66805..66813 'highMask': i32
             66818..66819 '1': integer
             66834..66841 'offset1': i32
             66849..66856 'offset0': i32
             66849..66868 'offset...<< q1)': i32
+            66859..66868 '(1 << q1)': integer
             66860..66861 '1': integer
-            66860..66867 '1 << q1': integer
             66865..66867 'q1': u32
             67106..67121 'skip_processing': bool
+            67124..67158 '((offs... != 0)': bool
             67124..67197 '((offs... != 0)': bool
-            67125..67157 '(offse...) != 0': bool
+            67125..67152 '(offse..._mask)': i32
             67126..67133 'offset0': i32
-            67126..67151 'offset...0_mask': i32
             67136..67151 'qubit_is_0_mask': i32
             67156..67157 '0': integer
-            67163..67196 '(~offs...) != 0': bool
+            67162..67197 '((~off... != 0)': bool
+            67163..67191 '(~offs..._mask)': i32
             67164..67172 '~offset1': i32
-            67164..67190 '~offse...1_mask': i32
             67165..67172 'offset1': i32
             67175..67190 'qubit_is_1_mask': i32
             67195..67196 '0': integer
-            67212..67228 '!skip_...essing': bool
+            67211..67229 '(!skip...ssing)': bool
             67213..67228 'skip_processing': bool
             67247..67251 'shot': ptr<storage, ShotData, read_write>
             67247..67259 'shot.op_type': ref<storage, u32, read_write>
@@ -6837,8 +6837,8 @@ fn execute(
             67908..67912 'new0': vec2<f32>
             67915..67920 'scale': f32
             67915..67988 'scale ...y[1]))': vec2<f32>
+            67923..67988 '(cplxM...y[1]))': vec2<f32>
             67924..67954 'cplxMu...ry[0])': vec2<f32>
-            67924..67987 'cplxMu...ry[1])': vec2<f32>
             67932..67936 'amp0': vec2<f32>
             67938..67942 'shot': ptr<storage, ShotData, read_write>
             67938..67950 'shot.unitary': ref<storage, array<vec2<f32>, 16>, read_write>
@@ -6853,8 +6853,8 @@ fn execute(
             68010..68014 'new1': vec2<f32>
             68017..68022 'scale': f32
             68017..68090 'scale ...y[5]))': vec2<f32>
+            68025..68090 '(cplxM...y[5]))': vec2<f32>
             68026..68056 'cplxMu...ry[4])': vec2<f32>
-            68026..68089 'cplxMu...ry[5])': vec2<f32>
             68034..68038 'amp0': vec2<f32>
             68040..68044 'shot': ptr<storage, ShotData, read_write>
             68040..68052 'shot.unitary': ref<storage, array<vec2<f32>, 16>, read_write>
@@ -7005,27 +7005,27 @@ fn execute(
             69875..69882 'hiQubit': u32
             69885..69886 '1': integer
             70017..70024 'lowMask': i32
+            70027..70045 '(1 << ...Count)': integer
             70027..70049 '(1 << ...t) - 1': integer
             70028..70029 '1': integer
-            70028..70044 '1 << l...tCount': integer
             70033..70044 'lowBitCount': u32
             70048..70049 '1': integer
             70059..70066 'midMask': i32
+            70069..70103 '(1 << ...ount))': integer
             70069..70107 '(1 << ...)) - 1': integer
             70069..70117 '(1 << ...owMask': i32
             70070..70071 '1': integer
-            70070..70102 '1 << (...Count)': integer
+            70075..70102 '(lowBi...Count)': u32
             70076..70087 'lowBitCount': u32
-            70076..70101 'lowBit...tCount': u32
             70090..70101 'midBitCount': u32
             70106..70107 '1': integer
             70110..70117 'lowMask': i32
             70127..70133 'hiMask': i32
+            70136..70159 '(1 << ...OUNT))': integer
             70136..70163 '(1 << ...)) - 1': integer
             70136..70173 '(1 << ...idMask': i32
             70136..70183 '(1 << ...owMask': i32
             70137..70138 '1': integer
-            70137..70158 '1 << u...COUNT)': integer
             70142..70158 'u32(QU...COUNT)': u32
             70146..70157 'QUBIT_COUNT': i32
             70162..70163 '1': integer
@@ -7044,52 +7044,52 @@ fn execute(
             70429..70449 'params...ations': i32
             70451..70452 'i': ref<function, i32, read_write>
             70517..70525 'offset00': i32
+            70533..70556 '(entry...wMask)': i32
             70533..70589 '(entry... << 1)': i32
             70533..70621 '(entry... << 2)': i32
             70534..70545 'entry_index': ref<function, i32, read_write>
-            70534..70555 'entry_...owMask': i32
             70548..70555 'lowMask': i32
-            70560..70588 '(entry...) << 1': i32
+            70559..70589 '((entr... << 1)': i32
+            70560..70583 '(entry...dMask)': i32
             70561..70572 'entry_index': ref<function, i32, read_write>
-            70561..70582 'entry_...idMask': i32
             70575..70582 'midMask': i32
             70587..70588 '1': integer
-            70593..70620 '(entry...) << 2': i32
+            70592..70621 '((entr... << 2)': i32
+            70593..70615 '(entry...iMask)': i32
             70594..70605 'entry_index': ref<function, i32, read_write>
-            70594..70614 'entry_...hiMask': i32
             70608..70614 'hiMask': i32
             70619..70620 '2': integer
             70635..70643 'offset01': i32
             70651..70659 'offset00': i32
             70651..70671 'offset...<< q2)': i32
+            70662..70671 '(1 << q2)': integer
             70663..70664 '1': integer
-            70663..70670 '1 << q2': integer
             70668..70670 'q2': u32
             70685..70693 'offset10': i32
             70701..70709 'offset00': i32
             70701..70721 'offset...<< q1)': i32
+            70712..70721 '(1 << q1)': integer
             70713..70714 '1': integer
-            70713..70720 '1 << q1': integer
             70718..70720 'q1': u32
             70735..70743 'offset11': i32
             70751..70759 'offset10': i32
             70751..70771 'offset...<< q2)': i32
+            70762..70771 '(1 << q2)': integer
             70763..70764 '1': integer
-            70763..70770 '1 << q2': integer
             70768..70770 'q2': u32
             70786..70805 'can_sk...essing': bool
-            70821..70930 '((u32(... != 0)': bool
-            70822..70865 '(u32(o...) != 0': bool
+            70820..70931 '(((u32...!= 0))': bool
+            70821..70866 '((u32(... != 0)': bool
+            70822..70860 '(u32(o..._mask)': u32
             70823..70836 'u32(offset00)': u32
-            70823..70859 'u32(of...0_mask': u32
             70827..70835 'offset00': i32
             70839..70843 'shot': ptr<storage, ShotData, read_write>
             70839..70859 'shot.q...0_mask': ref<storage, u32, read_write>
             70864..70865 '0': integer
-            70883..70929 '(~(u32...) != 0': bool
+            70882..70930 '((~(u3... != 0)': bool
+            70883..70924 '(~(u32..._mask)': u32
             70884..70900 '~(u32(...et11))': u32
-            70884..70923 '~(u32(...1_mask': u32
-            70886..70899 'u32(offset11)': u32
+            70885..70900 '(u32(offset11))': u32
             70890..70898 'offset11': i32
             70903..70907 'shot': ptr<storage, ShotData, read_write>
             70903..70923 'shot.q...1_mask': ref<storage, u32, read_write>
@@ -7199,32 +7199,32 @@ fn execute(
             72630..72642 'summed_probs': ref<function, vec4<f32>, read_write>
             72630..72645 'summed_probs[0]': ref<function, f32, read_write>
             72643..72644 '0': integer
+            72649..72684 '(cplxM...mp01))': f32
             72650..72665 'cplxMag2(amp00)': f32
-            72650..72683 'cplxMa...amp01)': f32
             72659..72664 'amp00': vec2<f32>
             72668..72683 'cplxMag2(amp01)': f32
             72677..72682 'amp01': vec2<f32>
             72702..72714 'summed_probs': ref<function, vec4<f32>, read_write>
             72702..72717 'summed_probs[1]': ref<function, f32, read_write>
             72715..72716 '1': integer
+            72721..72756 '(cplxM...mp10))': f32
             72722..72737 'cplxMag2(amp11)': f32
-            72722..72755 'cplxMa...amp10)': f32
             72731..72736 'amp11': vec2<f32>
             72740..72755 'cplxMag2(amp10)': f32
             72749..72754 'amp10': vec2<f32>
             72774..72786 'summed_probs': ref<function, vec4<f32>, read_write>
             72774..72789 'summed_probs[2]': ref<function, f32, read_write>
             72787..72788 '2': integer
+            72793..72828 '(cplxM...mp11))': f32
             72794..72809 'cplxMag2(amp00)': f32
-            72794..72827 'cplxMa...amp11)': f32
             72803..72808 'amp00': vec2<f32>
             72812..72827 'cplxMag2(amp11)': f32
             72821..72826 'amp11': vec2<f32>
             72846..72858 'summed_probs': ref<function, vec4<f32>, read_write>
             72846..72861 'summed_probs[3]': ref<function, f32, read_write>
             72859..72860 '3': integer
+            72865..72900 '(cplxM...mp10))': f32
             72866..72881 'cplxMag2(amp01)': f32
-            72866..72899 'cplxMa...amp10)': f32
             72875..72880 'amp01': vec2<f32>
             72884..72899 'cplxMag2(amp10)': f32
             72893..72898 'amp10': vec2<f32>
@@ -7284,32 +7284,32 @@ fn execute(
             73616..73628 'summed_probs': ref<function, vec4<f32>, read_write>
             73616..73631 'summed_probs[0]': ref<function, f32, read_write>
             73629..73630 '0': integer
+            73635..73670 '(cplxM...mp01))': f32
             73636..73651 'cplxMag2(amp00)': f32
-            73636..73669 'cplxMa...amp01)': f32
             73645..73650 'amp00': vec2<f32>
             73654..73669 'cplxMag2(amp01)': f32
             73663..73668 'amp01': vec2<f32>
             73688..73700 'summed_probs': ref<function, vec4<f32>, read_write>
             73688..73703 'summed_probs[1]': ref<function, f32, read_write>
             73701..73702 '1': integer
+            73707..73742 '(cplxM...mp10))': f32
             73708..73723 'cplxMag2(amp11)': f32
-            73708..73741 'cplxMa...amp10)': f32
             73717..73722 'amp11': vec2<f32>
             73726..73741 'cplxMag2(amp10)': f32
             73735..73740 'amp10': vec2<f32>
             73760..73772 'summed_probs': ref<function, vec4<f32>, read_write>
             73760..73775 'summed_probs[2]': ref<function, f32, read_write>
             73773..73774 '2': integer
+            73779..73814 '(cplxM...mp11))': f32
             73780..73795 'cplxMag2(amp00)': f32
-            73780..73813 'cplxMa...amp11)': f32
             73789..73794 'amp00': vec2<f32>
             73798..73813 'cplxMag2(amp11)': f32
             73807..73812 'amp11': vec2<f32>
             73832..73844 'summed_probs': ref<function, vec4<f32>, read_write>
             73832..73847 'summed_probs[3]': ref<function, f32, read_write>
             73845..73846 '3': integer
+            73851..73886 '(cplxM...mp10))': f32
             73852..73867 'cplxMag2(amp01)': f32
-            73852..73885 'cplxMa...amp10)': f32
             73861..73866 'amp01': vec2<f32>
             73870..73885 'cplxMag2(amp10)': f32
             73879..73884 'amp10': vec2<f32>
@@ -7398,39 +7398,39 @@ fn execute(
             75251..75263 'summed_probs': ref<function, vec4<f32>, read_write>
             75251..75266 'summed_probs[0]': ref<function, f32, read_write>
             75264..75265 '0': integer
+            75270..75311 '(cplxM...lt01))': f32
             75271..75289 'cplxMa...ult00)': f32
-            75271..75310 'cplxMa...ult01)': f32
             75280..75288 'result00': vec2<f32>
             75292..75310 'cplxMa...ult01)': f32
             75301..75309 'result01': vec2<f32>
             75329..75341 'summed_probs': ref<function, vec4<f32>, read_write>
             75329..75344 'summed_probs[1]': ref<function, f32, read_write>
             75342..75343 '1': integer
+            75348..75389 '(cplxM...lt11))': f32
             75349..75367 'cplxMa...ult10)': f32
-            75349..75388 'cplxMa...ult11)': f32
             75358..75366 'result10': vec2<f32>
             75370..75388 'cplxMa...ult11)': f32
             75379..75387 'result11': vec2<f32>
             75407..75419 'summed_probs': ref<function, vec4<f32>, read_write>
             75407..75422 'summed_probs[2]': ref<function, f32, read_write>
             75420..75421 '2': integer
+            75426..75467 '(cplxM...lt10))': f32
             75427..75445 'cplxMa...ult00)': f32
-            75427..75466 'cplxMa...ult10)': f32
             75436..75444 'result00': vec2<f32>
             75448..75466 'cplxMa...ult10)': f32
             75457..75465 'result10': vec2<f32>
             75485..75497 'summed_probs': ref<function, vec4<f32>, read_write>
             75485..75500 'summed_probs[3]': ref<function, f32, read_write>
             75498..75499 '3': integer
+            75504..75545 '(cplxM...lt11))': f32
             75505..75523 'cplxMa...ult01)': f32
-            75505..75544 'cplxMa...ult11)': f32
             75514..75522 'result01': vec2<f32>
             75526..75544 'cplxMa...ult11)': f32
             75535..75543 'result11': vec2<f32>
             75594..75605 'entry_index': ref<function, i32, read_write>
             75609..75615 'params': ShotParams
             75609..75638 'params...r_shot': i32
-            75734..75746 'update_probs': bool
+            75733..75747 '(update_probs)': bool
             75804..75822 'qubitP...lities': ref<workgroup, array<QubitProbabilityPerThread>, read_write>
             75804..75827 'qubitP...s[tid]': ref<workgroup, QubitProbabilityPerThread, read_write>
             75804..75832 'qubitP...].zero': ref<workgroup, array<f32>, read_write>
@@ -7494,9 +7494,9 @@ fn execute(
             76585..76600 'shot.unitary[0]': ref<storage, vec2<f32>, read_write>
             76585..76602 'shot.u...y[0].y': ref<storage, f32, read_write>
             76598..76599 '0': integer
+            76653..76699 '(bit_f...== 0u)': bool
             76654..76667 'bit_flip_mask': u32
             76654..76673 'bit_fl... == 0u': bool
-            76654..76698 'bit_fl... == 0u': bool
             76671..76673 '0u': u32
             76677..76692 'phase_flip_mask': u32
             76677..76698 'phase_... == 0u': bool
@@ -7521,18 +7521,18 @@ fn execute(
             77139..77142 '1.0': float
             77144..77148 '-1.0': float
             77145..77148 '1.0': float
+            77150..77204 '(count...) & 1)': i32
             77150..77209 '(count...) != 0': bool
             77151..77199 'countO...mask))': i32
-            77151..77203 'countO...)) & 1': i32
             77164..77175 'entry_index': ref<function, i32, read_write>
             77164..77198 'entry_..._mask)': i32
             77178..77198 'i32(ph..._mask)': i32
             77182..77197 'phase_flip_mask': u32
             77202..77203 '1': integer
             77208..77209 '0': integer
+            77224..77269 '(bit_f... -1.0)': bool
             77225..77238 'bit_flip_mask': u32
             77225..77244 'bit_fl... == 0u': bool
-            77225..77268 'bit_fl...= -1.0': bool
             77242..77244 '0u': u32
             77248..77260 'negate_index': f32
             77248..77268 'negate...= -1.0': bool
@@ -7551,8 +7551,8 @@ fn execute(
             77452..77482 'params..._start': i32
             77452..77496 'params..._index': i32
             77485..77496 'entry_index': ref<function, i32, read_write>
+            77518..77546 '(entry...index)': bool
             77519..77530 'entry_index': ref<function, i32, read_write>
-            77519..77545 'entry_..._index': bool
             77533..77545 'target_index': i32
             77821..77830 'amp_entry': vec2<f32>
             77840..77851 'stateVector': ref<storage, array<vec2<f32>>, read_write>
@@ -7573,9 +7573,9 @@ fn execute(
             78150..78153 '1.0': float
             78155..78159 '-1.0': float
             78156..78159 '1.0': float
+            78161..78216 '(count...) & 1)': i32
             78161..78221 '(count...) != 0': bool
             78162..78211 'countO...mask))': i32
-            78162..78215 'countO...)) & 1': i32
             78175..78187 'target_index': i32
             78175..78210 'target..._mask)': i32
             78190..78210 'i32(ph..._mask)': i32
@@ -7635,13 +7635,13 @@ fn execute(
             79698..79711 'noise_prob_hi': u32
             79714..79719 'table': ptr<storage, NoiseTableMetadata, read>
             79714..79740 'table....ity_hi': ref<storage, u32, read>
+            79926..80009 '(rand_...b_lo))': bool
             79927..79934 'rand_hi': u32
             79927..79950 'rand_h...rob_hi': bool
-            79927..80008 'rand_h...ob_lo)': bool
             79937..79950 'noise_prob_hi': u32
+            79954..80008 '(rand_...ob_lo)': bool
             79955..79962 'rand_hi': u32
             79955..79979 'rand_h...rob_hi': bool
-            79955..80007 'rand_h...rob_lo': bool
             79966..79979 'noise_prob_hi': u32
             79983..79990 'rand_lo': u32
             79983..80007 'rand_l...rob_lo': bool
@@ -7692,31 +7692,31 @@ fn execute(
             81064..81075 'qubit_count': u32
             81082..81083 'i': u32
             81107..81119 'bit_position': u32
+            81122..81144 '(qubit...u - i)': u32
             81122..81149 '(qubit...) * 3u': u32
             81123..81134 'qubit_count': u32
             81123..81139 'qubit_...t - 1u': u32
-            81123..81143 'qubit_...1u - i': u32
             81137..81139 '1u': u32
             81142..81143 'i': u32
             81147..81149 '3u': u32
+            81158..81184 '(bit_p...= 32u)': bool
             81159..81171 'bit_position': u32
             81159..81176 'bit_po...n + 3u': u32
-            81159..81183 'bit_po...<= 32u': bool
             81174..81176 '3u': u32
             81180..81183 '32u': u32
+            81202..81229 '(pauli...ition)': u32
             81202..81236 '(pauli...& 0x7u': u32
             81203..81212 'paulis_lo': u32
-            81203..81228 'paulis...sition': u32
             81216..81228 'bit_position': u32
             81232..81236 '0x7u': u32
+            81252..81273 '(bit_p...= 32u)': bool
             81253..81265 'bit_position': u32
-            81253..81272 'bit_po...>= 32u': bool
             81269..81272 '32u': u32
+            81291..81326 '(pauli... 32u))': u32
             81291..81333 '(pauli...& 0x7u': u32
             81292..81301 'paulis_hi': u32
-            81292..81325 'paulis...- 32u)': u32
+            81305..81325 '(bit_p...- 32u)': u32
             81306..81318 'bit_position': u32
-            81306..81324 'bit_po... - 32u': u32
             81321..81324 '32u': u32
             81329..81333 '0x7u': u32
             81438..81446 'low_part': u32
@@ -7726,12 +7726,12 @@ fn execute(
             81488..81497 'high_part': u32
             81500..81509 'paulis_hi': u32
             81500..81533 'paulis...ition)': u32
+            81513..81533 '(32u -...ition)': u32
             81514..81517 '32u': u32
-            81514..81532 '32u - ...sition': u32
             81520..81532 'bit_position': u32
+            81550..81572 '(low_p..._part)': u32
             81550..81579 '(low_p...& 0x7u': u32
             81551..81559 'low_part': u32
-            81551..81571 'low_pa...h_part': u32
             81562..81571 'high_part': u32
             81575..81579 '0x7u': u32
             81941..81949 'shot_idx': u32
@@ -7767,9 +7767,9 @@ fn execute(
             82759..82761 '1u': u32
             82759..82766 '1u << q': u32
             82765..82766 'q': ref<function, u32, read_write>
-            82780..82814 '(bit_f... != 0u': bool
+            82779..82815 '((bit_...!= 0u)': bool
+            82780..82808 '(bit_f..._mask)': u32
             82781..82794 'bit_flip_mask': u32
-            82781..82807 'bit_fl...t_mask': u32
             82797..82807 'qubit_mask': u32
             82812..82814 '0u': u32
             82872..82876 'temp': f32
@@ -7795,20 +7795,20 @@ fn execute(
             83034..83035 'q': ref<function, u32, read_write>
             83055..83059 'temp': f32
             83146..83151 'was_0': bool
+            83154..83189 '(shot...._mask)': u32
             83154..83195 '(shot.... != 0u': bool
             83155..83159 'shot': ptr<storage, ShotData, read_write>
             83155..83175 'shot.q...0_mask': ref<storage, u32, read_write>
-            83155..83188 'shot.q...t_mask': u32
             83178..83188 'qubit_mask': u32
             83193..83195 '0u': u32
             83213..83218 'was_1': bool
+            83221..83256 '(shot...._mask)': u32
             83221..83262 '(shot.... != 0u': bool
             83222..83226 'shot': ptr<storage, ShotData, read_write>
             83222..83242 'shot.q...1_mask': ref<storage, u32, read_write>
-            83222..83255 'shot.q...t_mask': u32
             83245..83255 'qubit_mask': u32
             83260..83262 '0u': u32
-            83280..83285 'was_0': bool
+            83279..83286 '(was_0)': bool
             83305..83309 'shot': ptr<storage, ShotData, read_write>
             83305..83325 'shot.q...0_mask': ref<storage, u32, read_write>
             83329..83340 '~qubit_mask': u32
@@ -7816,7 +7816,7 @@ fn execute(
             83358..83362 'shot': ptr<storage, ShotData, read_write>
             83358..83378 'shot.q...1_mask': ref<storage, u32, read_write>
             83382..83392 'qubit_mask': u32
-            83417..83422 'was_1': bool
+            83416..83423 '(was_1)': bool
             83442..83446 'shot': ptr<storage, ShotData, read_write>
             83442..83462 'shot.q...1_mask': ref<storage, u32, read_write>
             83466..83477 '~qubit_mask': u32
@@ -7841,15 +7841,15 @@ fn execute(
             84689..84690 '0': integer
             84700..84704 'high': ref<function, i32, read_write>
             84712..84717 'count': i32
+            84730..84742 '(low < high)': bool
             84731..84734 'low': ref<function, i32, read_write>
-            84731..84741 'low < high': bool
             84737..84741 'high': ref<function, i32, read_write>
             84757..84760 'mid': i32
             84768..84771 'low': ref<function, i32, read_write>
             84768..84790 'low + ...w) / 2': i32
+            84774..84786 '(high - low)': i32
             84774..84790 '(high ...w) / 2': i32
             84775..84779 'high': ref<function, i32, read_write>
-            84775..84785 'high - low': i32
             84782..84785 'low': ref<function, i32, read_write>
             84789..84790 '2': integer
             84804..84808 'p_lo': u32
@@ -7868,13 +7868,13 @@ fn execute(
             84931..84936 'start': i32
             84931..84942 'start + mid': i32
             84939..84942 'mid': i32
+            84972..85027 '(rand_...p_lo))': bool
             84973..84980 'rand_hi': u32
             84973..84987 'rand_hi < p_hi': bool
-            84973..85026 'rand_h... p_lo)': bool
             84983..84987 'p_hi': u32
+            84991..85026 '(rand_... p_lo)': bool
             84992..84999 'rand_hi': u32
             84992..85007 'rand_hi == p_hi': bool
-            84992..85025 'rand_h...< p_lo': bool
             85003..85007 'p_hi': u32
             85011..85018 'rand_lo': u32
             85011..85025 'rand_lo < p_lo': bool
@@ -7896,8 +7896,8 @@ fn execute(
             85501..85506 'index': u32
             85501..85511 'index % 2u': u32
             85509..85511 '2u': u32
+            85520..85537 '(compo...== 0u)': bool
             85521..85530 'component': u32
-            85521..85536 'component == 0u': bool
             85534..85536 '0u': u32
             85555..85590 'u32(op...dx].x)': u32
             85559..85562 'ops': ref<storage, array<Op>, read>
@@ -7933,9 +7933,9 @@ fn execute(
             86026..86034 'shot_idx': u32
             86036..86042 'op_idx': u32
             86044..86059 'noise_table_idx': u32
+            86069..86096 '(sampl...== 0u)': bool
             86070..86076 'sample': CorrelatedNoiseSample
             86070..86089 'sample..._apply': u32
-            86070..86095 'sample... == 0u': bool
             86093..86095 '0u': u32
             86213..86226 'bit_flip_mask': ref<function, u32, read_write>
             86234..86236 '0u': u32
@@ -7963,23 +7963,23 @@ fn execute(
             86476..86513 'get_co...dx, i)': u32
             86503..86509 'op_idx': u32
             86511..86512 'i': ref<function, u32, read_write>
-            86527..86552 '(pauli... != 0u': bool
+            86526..86553 '((paul...!= 0u)': bool
+            86527..86546 '(pauli... 0x4u)': u32
             86528..86538 'pauli_bits': u32
-            86528..86545 'pauli_...& 0x4u': u32
             86541..86545 '0x4u': u32
             86550..86552 '0u': u32
             86648..86657 'loss_mask': ref<function, u32, read_write>
             86661..86671 'qubit_mask': u32
-            86706..86731 '(pauli... != 0u': bool
+            86705..86732 '((paul...!= 0u)': bool
+            86706..86725 '(pauli... 0x1u)': u32
             86707..86717 'pauli_bits': u32
-            86707..86724 'pauli_...& 0x1u': u32
             86720..86724 '0x1u': u32
             86729..86731 '0u': u32
             86735..86748 'bit_flip_mask': ref<function, u32, read_write>
             86752..86762 'qubit_mask': u32
-            86782..86807 '(pauli... != 0u': bool
+            86781..86808 '((paul...!= 0u)': bool
+            86782..86801 '(pauli... 0x2u)': u32
             86783..86793 'pauli_bits': u32
-            86783..86800 'pauli_...& 0x2u': u32
             86796..86800 '0x2u': u32
             86805..86807 '0u': u32
             86811..86826 'phase_flip_mask': ref<function, u32, read_write>
@@ -8046,26 +8046,26 @@ fn execute(
             88209..88223 'packed & 0xFFu': u32
             88218..88223 '0xFFu': u32
             88242..88248 'packed': u32
+            88272..88286 '(packed >> 8u)': u32
             88272..88294 '(packe... 0xFFu': u32
             88273..88279 'packed': u32
-            88273..88285 'packed >> 8u': u32
             88283..88285 '8u': u32
             88289..88294 '0xFFu': u32
             88311..88317 'packed': u32
+            88343..88358 '(packed >> 16u)': u32
             88343..88366 '(packe... 0xFFu': u32
             88344..88350 'packed': u32
-            88344..88357 'packed >> 16u': u32
             88354..88357 '16u': u32
             88361..88366 '0xFFu': u32
             88386..88394 'shot_idx': u32
             88401..88408 'operand': u32
             88415..88420 'flags': u32
             88427..88438 'operand_idx': u32
+            88461..88490 '(flags..._idx))': u32
             88461..88496 '(flags... != 0u': bool
             88462..88467 'flags': u32
-            88462..88489 'flags ...d_idx)': u32
+            88470..88489 '(1u <<...d_idx)': u32
             88471..88473 '1u': u32
-            88471..88488 '1u << ...nd_idx': u32
             88477..88488 'operand_idx': u32
             88494..88496 '0u': u32
             88514..88535 'bitcas...erand)': i32
@@ -8077,11 +8077,11 @@ fn execute(
             88647..88654 'operand': u32
             88661..88666 'flags': u32
             88673..88684 'operand_idx': u32
+            88707..88736 '(flags..._idx))': u32
             88707..88742 '(flags... != 0u': bool
             88708..88713 'flags': u32
-            88708..88735 'flags ...d_idx)': u32
+            88716..88735 '(1u <<...d_idx)': u32
             88717..88719 '1u': u32
-            88717..88734 '1u << ...nd_idx': u32
             88723..88734 'operand_idx': u32
             88740..88742 '0u': u32
             88760..88767 'operand': u32
@@ -8092,11 +8092,11 @@ fn execute(
             88848..88855 'operand': u32
             88862..88867 'flags': u32
             88874..88885 'operand_idx': u32
+            88908..88937 '(flags..._idx))': u32
             88908..88943 '(flags... != 0u': bool
             88909..88914 'flags': u32
-            88909..88936 'flags ...d_idx)': u32
+            88917..88936 '(1u <<...d_idx)': u32
             88918..88920 '1u': u32
-            88918..88935 '1u << ...nd_idx': u32
             88924..88935 'operand_idx': u32
             88941..88943 '0u': u32
             88961..88982 'bitcas...erand)': f32
@@ -8116,10 +8116,10 @@ fn execute(
             89232..89240 'state.pc': u32
             89232..89244 'state.pc - 1': u32
             89243..89244 '1': integer
+            89254..89284 '(instr...1_IMM)': u32
             89254..89289 '(instr...) != 0': bool
             89255..89260 'instr': Instruction
             89255..89267 'instr.opcode': u32
-            89255..89283 'instr....X1_IMM': u32
             89270..89283 'FLAG_AUX1_IMM': u32
             89288..89289 '0': integer
             89307..89312 'instr': Instruction
@@ -8140,10 +8140,10 @@ fn execute(
             89529..89537 'state.pc': u32
             89529..89541 'state.pc - 1': u32
             89540..89541 '1': integer
+            89551..89581 '(instr...2_IMM)': u32
             89551..89586 '(instr...) != 0': bool
             89552..89557 'instr': Instruction
             89552..89564 'instr.opcode': u32
-            89552..89580 'instr....X2_IMM': u32
             89567..89580 'FLAG_AUX2_IMM': u32
             89585..89586 '0': integer
             89604..89609 'instr': Instruction
@@ -8188,17 +8188,17 @@ fn execute(
             90311..90320 'result_id': u32
             90326..90328 '1u': u32
             90410..90412 'id': u32
+            90440..90462 '(12 <=...<= 14)': bool
             90440..90488 '(12 <=...<= 19)': bool
             90441..90443 '12': integer
             90441..90449 '12 <= id': bool
-            90441..90461 '12 <= ... <= 14': bool
             90447..90449 'id': u32
             90453..90455 'id': u32
             90453..90461 'id <= 14': bool
             90459..90461 '14': integer
+            90466..90488 '(17 <=...<= 19)': bool
             90467..90469 '17': integer
             90467..90475 '17 <= id': bool
-            90467..90487 '17 <= ... <= 19': bool
             90473..90475 'id': u32
             90479..90481 'id': u32
             90479..90487 'id <= 19': bool
@@ -8215,10 +8215,10 @@ fn execute(
             90676..90684 'state.pc': u32
             90676..90688 'state.pc - 1': u32
             90687..90688 '1': integer
+            90702..90732 '(instr...0_IMM)': u32
             90702..90737 '(instr...) != 0': bool
             90703..90708 'instr': Instruction
             90703..90715 'instr.opcode': u32
-            90703..90731 'instr....C0_IMM': u32
             90718..90731 'FLAG_SRC0_IMM': u32
             90736..90737 '0': integer
             91041..91049 'shot_idx': u32
@@ -8271,9 +8271,9 @@ fn execute(
             91789..91797 'shot_idx': u32
             91799..91805 'op_idx': u32
             91807..91822 'noise_table_idx': u32
+            91832..91859 '(sampl...== 0u)': bool
             91833..91839 'sample': CorrelatedNoiseSample
             91833..91852 'sample..._apply': u32
-            91833..91858 'sample... == 0u': bool
             91856..91858 '0u': u32
             91981..91994 'bit_flip_mask': ref<function, u32, read_write>
             92002..92004 '0u': u32
@@ -8309,23 +8309,23 @@ fn execute(
             92317..92344 'read_r...g_reg)': u32
             92326..92334 'shot_idx': u32
             92336..92343 'arg_reg': u32
-            92358..92383 '(pauli... != 0u': bool
+            92357..92384 '((paul...!= 0u)': bool
+            92358..92377 '(pauli... 0x4u)': u32
             92359..92369 'pauli_bits': u32
-            92359..92376 'pauli_...& 0x4u': u32
             92372..92376 '0x4u': u32
             92381..92383 '0u': u32
             92479..92488 'loss_mask': ref<function, u32, read_write>
             92492..92502 'qubit_mask': u32
-            92537..92562 '(pauli... != 0u': bool
+            92536..92563 '((paul...!= 0u)': bool
+            92537..92556 '(pauli... 0x1u)': u32
             92538..92548 'pauli_bits': u32
-            92538..92555 'pauli_...& 0x1u': u32
             92551..92555 '0x1u': u32
             92560..92562 '0u': u32
             92566..92579 'bit_flip_mask': ref<function, u32, read_write>
             92583..92593 'qubit_mask': u32
-            92613..92638 '(pauli... != 0u': bool
+            92612..92639 '((paul...!= 0u)': bool
+            92613..92632 '(pauli... 0x2u)': u32
             92614..92624 'pauli_bits': u32
-            92614..92631 'pauli_...& 0x2u': u32
             92627..92631 '0x2u': u32
             92636..92638 '0u': u32
             92642..92657 'phase_flip_mask': ref<function, u32, read_write>
@@ -8360,9 +8360,9 @@ fn execute(
             93534..93549 'vec2f(0.0, 0.0)': vec2<f32>
             93540..93543 '0.0': float
             93545..93548 '0.0': float
+            93653..93685 '(param... == 0)': bool
             93654..93660 'params': ShotParams
             93654..93679 'params...n_shot': i32
-            93654..93684 'params...t == 0': bool
             93683..93684 '0': integer
             93787..93798 'stateVector': ref<storage, array<vec2<f32>>, read_write>
             93787..93830 'stateV...start]': ref<storage, vec2<f32>, read_write>
@@ -8394,12 +8394,12 @@ fn execute(
             94437..94449 'shot.op_type': ref<storage, u32, read_write>
             94452..94454 'op': ptr<storage, Op, read>
             94452..94457 'op.id': ref<storage, u32, read>
+            94595..94680 '(op.id..._SWAP)': bool
             94596..94598 'op': ptr<storage, Op, read>
             94596..94601 'op.id': ref<storage, u32, read>
             94596..94613 'op.id ...ID_RXX': bool
             94596..94634 'op.id ...ID_RYY': bool
             94596..94657 'op.id ..._MAT2Q': bool
-            94596..94679 'op.id ...D_SWAP': bool
             94605..94613 'OPID_RXX': u32
             94617..94619 'op': ptr<storage, Op, read>
             94617..94622 'op.id': ref<storage, u32, read>
@@ -8416,10 +8416,10 @@ fn execute(
             94691..94695 'shot': ptr<storage, ShotData, read_write>
             94691..94703 'shot.op_type': ref<storage, u32, read_write>
             94706..94723 'OPID_S...UFF_2Q': u32
+            94788..94824 '(op.id...ID_CX)': bool
             94789..94791 'op': ptr<storage, Op, read>
             94789..94794 'op.id': ref<storage, u32, read>
             94789..94804 'op.id >= OPID_X': bool
-            94789..94823 'op.id ...PID_CX': bool
             94798..94804 'OPID_X': u32
             94808..94810 'op': ptr<storage, Op, read>
             94808..94813 'op.id': ref<storage, u32, read>
@@ -8428,7 +8428,7 @@ fn execute(
             94835..94839 'shot': ptr<storage, ShotData, read_write>
             94835..94847 'shot.op_type': ref<storage, u32, read_write>
             94850..94867 'OPID_S...UFF_1Q': u32
-            94933..94956 'is_1q_...op.id)': bool
+            94932..94957 '(is_1q...p.id))': bool
             94950..94952 'op': ptr<storage, Op, read>
             94950..94955 'op.id': ref<storage, u32, read>
             95042..95046 'shot': ptr<storage, ShotData, read_write>
@@ -8454,12 +8454,12 @@ fn execute(
             95416..95433 'OPID_S...UFF_2Q': u32
             95444..95448 'shot': ptr<storage, ShotData, read_write>
             95444..95476 'shot.q...p_mask': ref<storage, u32, read_write>
+            95479..95489 '(1u << q1)': u32
             95479..95502 '(1u <<...<< q2)': u32
             95480..95482 '1u': u32
-            95480..95488 '1u << q1': u32
             95486..95488 'q1': u32
+            95492..95502 '(1u << q2)': u32
             95493..95495 '1u': u32
-            95493..95501 '1u << q2': u32
             95499..95501 'q2': u32
             96824..96832 'shot_idx': u32
             96961..96965 'shot': ptr<storage, ShotData, read_write>
@@ -8470,8 +8470,8 @@ fn execute(
             97112..97118 'op_idx': u32
             97121..97125 'shot': ptr<storage, ShotData, read_write>
             97121..97137 'shot.n...op_idx': ref<storage, u32, read_write>
+            97246..97280 '(op_id...ops)))': bool
             97247..97253 'op_idx': u32
-            97247..97279 'op_idx...&ops))': bool
             97257..97279 'u32(ar...&ops))': u32
             97261..97278 'arrayL...(&ops)': u32
             97273..97277 '&ops': ptr<storage, array<Op>, read>
@@ -8490,9 +8490,9 @@ fn execute(
             97479..97482 'ops': ref<storage, array<Op>, read>
             97479..97490 'ops[op_idx]': ref<storage, Op, read>
             97483..97489 'op_idx': u32
+            97586..97625 '(shot.... != 0)': bool
             97587..97591 'shot': ptr<storage, ShotData, read_write>
             97587..97619 'shot.q...p_mask': ref<storage, u32, read_write>
-            97587..97624 'shot.q...k != 0': bool
             97623..97624 '0': integer
             97655..97663 'shot_idx': u32
             97694..97702 'shot_idx': u32
@@ -8500,9 +8500,9 @@ fn execute(
             97709..97721 'shot.unitary': ref<storage, array<vec2<f32>, 16>, read_write>
             97724..97726 'op': ptr<storage, Op, read>
             97724..97734 'op.unitary': ref<storage, array<vec2<f32>, 16>, read>
+            97867..97890 '(op.id...ESETZ)': bool
             97868..97870 'op': ptr<storage, Op, read>
             97868..97873 'op.id': ref<storage, u32, read>
-            97868..97889 'op.id ...RESETZ': bool
             97877..97889 'OPID_MRESETZ': u32
             97920..97928 'shot_idx': u32
             97930..97936 'op_idx': u32
@@ -8518,9 +8518,9 @@ fn execute(
             98054..98060 'op_idx': u32
             98054..98065 'op_idx + 1u': u32
             98063..98065 '1u': u32
+            98145..98163 '(op.id...ID_MZ)': bool
             98146..98148 'op': ptr<storage, Op, read>
             98146..98151 'op.id': ref<storage, u32, read>
-            98146..98162 'op.id ...PID_MZ': bool
             98155..98162 'OPID_MZ': u32
             98193..98201 'shot_idx': u32
             98203..98209 'op_idx': u32
@@ -8536,9 +8536,9 @@ fn execute(
             98328..98334 'op_idx': u32
             98328..98339 'op_idx + 1u': u32
             98337..98339 '1u': u32
+            98370..98392 '(op.id...ESETZ)': bool
             98371..98373 'op': ptr<storage, Op, read>
             98371..98376 'op.id': ref<storage, u32, read>
-            98371..98391 'op.id ...RESETZ': bool
             98380..98391 'OPID_RESETZ': u32
             98422..98430 'shot_idx': u32
             98432..98438 'op_idx': u32
@@ -8554,9 +8554,9 @@ fn execute(
             98557..98563 'op_idx': u32
             98557..98568 'op_idx + 1u': u32
             98566..98568 '1u': u32
+            98750..98776 '(op.id...NOISE)': bool
             98751..98753 'op': ptr<storage, Op, read>
             98751..98756 'op.id': ref<storage, u32, read>
-            98751..98775 'op.id ..._NOISE': bool
             98760..98775 'OPID_LOSS_NOISE': u32
             98787..98791 'shot': ptr<storage, ShotData, read_write>
             98787..98803 'shot.n...op_idx': ref<storage, u32, read_write>
@@ -8568,10 +8568,10 @@ fn execute(
             98842..98853 '1u << op.q1': u32
             98848..98850 'op': ptr<storage, Op, read>
             98848..98853 'op.q1': ref<storage, u32, read>
-            98867..98908 '(shot.... != 0u': bool
+            98866..98909 '((shot...!= 0u)': bool
+            98867..98902 '(shot....s_bit)': u32
             98868..98872 'shot': ptr<storage, ShotData, read_write>
             98868..98890 'shot.p...s_mask': ref<storage, u32, read_write>
-            98868..98901 'shot.p...ss_bit': u32
             98893..98901 'loss_bit': u32
             98906..98908 '0u': u32
             98924..98928 'shot': ptr<storage, ShotData, read_write>
@@ -8606,9 +8606,9 @@ fn execute(
             99969..99975 'op_idx': u32
             99977..99989 'pauli_op_idx': u32
             99993..99995 '1u': u32
+            100047..100079 '(op.id...NOISE)': bool
             100048..100050 'op': ptr<storage, Op, read>
             100048..100053 'op.id': ref<storage, u32, read>
-            100048..100078 'op.id ..._NOISE': bool
             100057..100078 'OPID_C..._NOISE': u32
             100112..100120 'shot_idx': u32
             100122..100128 'op_idx': u32
@@ -8620,7 +8620,7 @@ fn execute(
             100364..100369 'op.q1': ref<storage, u32, read>
             100371..100373 'op': ptr<storage, Op, read>
             100371..100376 'op.q2': ref<storage, u32, read>
-            100387..100403 'has_lo...perand': bool
+            100386..100404 '(has_l...erand)': bool
             100442..100450 'shot_idx': u32
             100452..100458 'op_idx': u32
             100460..100462 'op': ptr<storage, Op, read>
@@ -8636,14 +8636,14 @@ fn execute(
             100520..100563 'ops[pa...ISE_1Q': bool
             100524..100536 'pauli_op_idx': u32
             100544..100563 'OPID_P...ISE_1Q': u32
-            100734..100751 '!has_l...perand': bool
+            100733..100752 '(!has_...erand)': bool
             100735..100751 'has_lo...perand': bool
             100792..100800 'shot_idx': u32
             100802..100808 'op_idx': u32
             100810..100822 'pauli_op_idx': u32
             100824..100826 'op': ptr<storage, Op, read>
             100824..100829 'op.q1': ref<storage, u32, read>
-            100899..100915 'has_lo...perand': bool
+            100898..100916 '(has_l...erand)': bool
             101130..101138 'shot_idx': u32
             101140..101146 'op_idx': u32
             101148..101160 'pauli_op_idx': u32
@@ -8658,7 +8658,7 @@ fn execute(
             101267..101272 'op.q1': ref<storage, u32, read>
             101274..101276 'op': ptr<storage, Op, read>
             101274..101279 'op.q2': ref<storage, u32, read>
-            101489..101505 'has_lo...perand': bool
+            101488..101506 '(has_l...erand)': bool
             101624..101632 'shot_idx': u32
             101634..101640 'op_idx': u32
             101642..101644 'op': ptr<storage, Op, read>
@@ -8675,8 +8675,8 @@ fn execute(
             101944..101947 'tid': u32
             101949..101950 '0': integer
             102077..102083 'params': ShotParams
+            102171..102218 '(IS_AD... == 0)': bool
             102172..102183 'IS_ADAPTIVE': bool
-            102172..102217 'IS_ADA...t == 0': bool
             102187..102193 'params': ShotParams
             102187..102212 'params...n_shot': i32
             102187..102217 'params...t == 0': bool
@@ -8771,8 +8771,8 @@ fn execute(
             106459..106492 'shots[...s_mask': ref<storage, u32, read_write>
             106465..106473 'shot_idx': u32
             106496..106506 '~(1u << q)': u32
+            106497..106506 '(1u << q)': u32
             106498..106500 '1u': u32
-            106498..106505 '1u << q': u32
             106504..106505 'q': u32
             106516..106521 'shots': ref<storage, array<ShotData>, read_write>
             106516..106531 'shots[shot_idx]': ref<storage, ShotData, read_write>
@@ -8860,10 +8860,10 @@ fn execute(
             110892..110900 'shot_idx': u32
             110921..110930 'exit_code': u32
             111107..111116 'err_index': u32
+            111119..111133 '(shot_idx + 1)': u32
             111119..111148 '(shot_..._COUNT': u32
             111119..111152 '(shot_...NT - 1': u32
             111120..111128 'shot_idx': u32
-            111120..111132 'shot_idx + 1': u32
             111131..111132 '1': integer
             111136..111148 'RESULT_COUNT': u32
             111151..111152 '1': integer
@@ -9019,10 +9019,10 @@ fn execute(
             115490..115498 'shot_idx': u32
             115519..115542 'ERR_CA...ERFLOW': u32
             115568..115575 'err_idx': u32
+            115578..115592 '(shot_idx + 1)': u32
             115578..115607 '(shot_..._COUNT': u32
             115578..115611 '(shot_...NT - 1': u32
             115579..115587 'shot_idx': u32
-            115579..115591 'shot_idx + 1': u32
             115590..115591 '1': integer
             115595..115607 'RESULT_COUNT': u32
             115610..115611 '1': integer
@@ -9133,10 +9133,10 @@ fn execute(
             117469..117477 'shot_idx': u32
             117498..117522 'ERR_CA...ERFLOW': u32
             117548..117555 'err_idx': u32
+            117558..117572 '(shot_idx + 1)': u32
             117558..117587 '(shot_..._COUNT': u32
             117558..117591 '(shot_...NT - 1': u32
             117559..117567 'shot_idx': u32
-            117559..117571 'shot_idx + 1': u32
             117570..117571 '1': integer
             117575..117587 'RESULT_COUNT': u32
             117590..117591 '1': integer
@@ -9475,8 +9475,8 @@ fn execute(
             126787..126802 'a - b * (a / b)': i32
             126791..126792 'b': i32
             126791..126802 'b * (a / b)': i32
+            126795..126802 '(a / b)': i32
             126796..126797 'a': i32
-            126796..126801 'a / b': i32
             126800..126801 'b': i32
             126821..126823 'pc': ref<function, u32, read_write>
             127182..127188 'OP_AND': u32
@@ -9611,59 +9611,59 @@ fn execute(
             129793..129800 'subcond': u32
             129828..129835 'ICMP_EQ': u32
             129839..129845 'result': ref<function, bool, read_write>
+            129848..129856 '(a == b)': bool
             129849..129850 'a': i32
-            129849..129855 'a == b': bool
             129854..129855 'b': i32
             129885..129892 'ICMP_NE': u32
             129896..129902 'result': ref<function, bool, read_write>
+            129905..129913 '(a != b)': bool
             129906..129907 'a': i32
-            129906..129912 'a != b': bool
             129911..129912 'b': i32
             129942..129950 'ICMP_SLT': u32
             129953..129959 'result': ref<function, bool, read_write>
+            129962..129969 '(a < b)': bool
             129963..129964 'a': i32
-            129963..129968 'a < b': bool
             129967..129968 'b': i32
             129998..130006 'ICMP_SLE': u32
             130009..130015 'result': ref<function, bool, read_write>
+            130018..130026 '(a <= b)': bool
             130019..130020 'a': i32
-            130019..130025 'a <= b': bool
             130024..130025 'b': i32
             130055..130063 'ICMP_SGT': u32
             130066..130072 'result': ref<function, bool, read_write>
+            130075..130082 '(a > b)': bool
             130076..130077 'a': i32
-            130076..130081 'a > b': bool
             130080..130081 'b': i32
             130111..130119 'ICMP_SGE': u32
             130122..130128 'result': ref<function, bool, read_write>
+            130131..130139 '(a >= b)': bool
             130132..130133 'a': i32
-            130132..130138 'a >= b': bool
             130137..130138 'b': i32
             130168..130176 'ICMP_ULT': u32
             130179..130185 'result': ref<function, bool, read_write>
+            130188..130223 '(bitca...2>(b))': bool
             130189..130204 'bitcast<u32>(a)': u32
-            130189..130222 'bitcas...32>(b)': bool
             130202..130203 'a': i32
             130207..130222 'bitcast<u32>(b)': u32
             130220..130221 'b': i32
             130252..130260 'ICMP_ULE': u32
             130263..130269 'result': ref<function, bool, read_write>
+            130272..130308 '(bitca...2>(b))': bool
             130273..130288 'bitcast<u32>(a)': u32
-            130273..130307 'bitcas...32>(b)': bool
             130286..130287 'a': i32
             130292..130307 'bitcast<u32>(b)': u32
             130305..130306 'b': i32
             130337..130345 'ICMP_UGT': u32
             130348..130354 'result': ref<function, bool, read_write>
+            130357..130392 '(bitca...2>(b))': bool
             130358..130373 'bitcast<u32>(a)': u32
-            130358..130391 'bitcas...32>(b)': bool
             130371..130372 'a': i32
             130376..130391 'bitcast<u32>(b)': u32
             130389..130390 'b': i32
             130421..130429 'ICMP_UGE': u32
             130432..130438 'result': ref<function, bool, read_write>
+            130441..130477 '(bitca...2>(b))': bool
             130442..130457 'bitcast<u32>(a)': u32
-            130442..130476 'bitcas...32>(b)': bool
             130455..130456 'a': i32
             130461..130476 'bitcast<u32>(b)': u32
             130474..130475 'b': i32
@@ -9680,10 +9680,10 @@ fn execute(
             130622..130630 'shot_idx': u32
             130651..130674 'ERR_IN...UCTION': u32
             130704..130711 'err_idx': u32
+            130714..130728 '(shot_idx + 1)': u32
             130714..130743 '(shot_..._COUNT': u32
             130714..130747 '(shot_...NT - 1': u32
             130715..130723 'shot_idx': u32
-            130715..130727 'shot_idx + 1': u32
             130726..130727 '1': integer
             130731..130743 'RESULT_COUNT': u32
             130746..130747 '1': integer
@@ -9735,33 +9735,33 @@ fn execute(
             131829..131836 'subcond': u32
             131864..131872 'FCMP_OEQ': u32
             131875..131881 'result': ref<function, bool, read_write>
+            131884..131892 '(a == b)': bool
             131885..131886 'a': f32
-            131885..131891 'a == b': bool
             131890..131891 'b': f32
             131921..131929 'FCMP_ONE': u32
             131932..131938 'result': ref<function, bool, read_write>
+            131941..131949 '(a != b)': bool
             131942..131943 'a': f32
-            131942..131948 'a != b': bool
             131947..131948 'b': f32
             131978..131986 'FCMP_OLT': u32
             131989..131995 'result': ref<function, bool, read_write>
+            131998..132005 '(a < b)': bool
             131999..132000 'a': f32
-            131999..132004 'a < b': bool
             132003..132004 'b': f32
             132034..132042 'FCMP_OLE': u32
             132045..132051 'result': ref<function, bool, read_write>
+            132054..132062 '(a <= b)': bool
             132055..132056 'a': f32
-            132055..132061 'a <= b': bool
             132060..132061 'b': f32
             132091..132099 'FCMP_OGT': u32
             132102..132108 'result': ref<function, bool, read_write>
+            132111..132118 '(a > b)': bool
             132112..132113 'a': f32
-            132112..132117 'a > b': bool
             132116..132117 'b': f32
             132147..132155 'FCMP_OGE': u32
             132158..132164 'result': ref<function, bool, read_write>
+            132167..132175 '(a >= b)': bool
             132168..132169 'a': f32
-            132168..132174 'a >= b': bool
             132173..132174 'b': f32
             132233..132238 'shots': ref<storage, array<ShotData>, read_write>
             132233..132248 'shots[shot_idx]': ref<storage, ShotData, read_write>
@@ -9770,10 +9770,10 @@ fn execute(
             132239..132247 'shot_idx': u32
             132268..132291 'ERR_IN...UCTION': u32
             132321..132328 'err_idx': u32
+            132331..132345 '(shot_idx + 1)': u32
             132331..132360 '(shot_..._COUNT': u32
             132331..132364 '(shot_...NT - 1': u32
             132332..132340 'shot_idx': u32
-            132332..132344 'shot_idx + 1': u32
             132343..132344 '1': integer
             132348..132360 'RESULT_COUNT': u32
             132363..132364 '1': integer
@@ -9940,9 +9940,9 @@ fn execute(
             136109..136117 'shot_idx': u32
             136119..136124 'instr': Instruction
             136119..136128 'instr.dst': u32
+            136130..136144 '(val << shift)': i32
             136130..136153 '(val <... shift': i32
             136131..136134 'val': i32
-            136131..136143 'val << shift': i32
             136138..136143 'shift': u32
             136148..136153 'shift': u32
             136215..136223 'shot_idx': u32
@@ -10152,10 +10152,10 @@ fn execute(
             141758..141766 'shot_idx': u32
             141787..141811 'ERR_AL...BOUNDS': u32
             141837..141844 'err_idx': u32
+            141847..141861 '(shot_idx + 1)': u32
             141847..141876 '(shot_..._COUNT': u32
             141847..141880 '(shot_...NT - 1': u32
             141848..141856 'shot_idx': u32
-            141848..141860 'shot_idx + 1': u32
             141859..141860 '1': integer
             141864..141876 'RESULT_COUNT': u32
             141879..141880 '1': integer
@@ -10202,10 +10202,10 @@ fn execute(
             142598..142606 'shot_idx': u32
             142627..142651 'ERR_ME...BOUNDS': u32
             142677..142684 'err_idx': u32
+            142687..142701 '(shot_idx + 1)': u32
             142687..142716 '(shot_..._COUNT': u32
             142687..142720 '(shot_...NT - 1': u32
             142688..142696 'shot_idx': u32
-            142688..142700 'shot_idx + 1': u32
             142699..142700 '1': integer
             142704..142716 'RESULT_COUNT': u32
             142719..142720 '1': integer
@@ -10267,10 +10267,10 @@ fn execute(
             143568..143576 'shot_idx': u32
             143597..143621 'ERR_ME...BOUNDS': u32
             143647..143654 'err_idx': u32
+            143657..143671 '(shot_idx + 1)': u32
             143657..143686 '(shot_..._COUNT': u32
             143657..143690 '(shot_...NT - 1': u32
             143658..143666 'shot_idx': u32
-            143658..143670 'shot_idx + 1': u32
             143669..143670 '1': integer
             143674..143686 'RESULT_COUNT': u32
             143689..143690 '1': integer
@@ -10796,7 +10796,7 @@ fn execute(
             151271..151277 'op_idx': u32
             151279..151281 'q1': u32
             151283..151285 'q2': u32
-            151304..151320 'has_lo...perand': bool
+            151303..151321 '(has_l...erand)': bool
             151367..151375 'shot_idx': u32
             151377..151383 'op_idx': u32
             151385..151387 'q1': u32
@@ -10813,13 +10813,13 @@ fn execute(
             151679..151722 'ops[pa...ISE_1Q': bool
             151683..151695 'pauli_op_idx': u32
             151703..151722 'OPID_P...ISE_1Q': u32
-            151898..151915 '!has_l...perand': bool
+            151897..151916 '(!has_...erand)': bool
             151899..151915 'has_lo...perand': bool
             151964..151972 'shot_idx': u32
             151974..151980 'op_idx': u32
             151982..151994 'pauli_op_idx': u32
             151996..151998 'q1': u32
-            152072..152088 'has_lo...perand': bool
+            152071..152089 '(has_l...erand)': bool
             152306..152314 'shot_idx': u32
             152316..152322 'op_idx': u32
             152324..152336 'pauli_op_idx': u32
@@ -10836,7 +10836,7 @@ fn execute(
             152518..152547 'shots[...status': ref<storage, u32, read_write>
             152524..152532 'shot_idx': u32
             152550..152564 'STATUS_RUNNING': u32
-            152785..152801 'has_lo...perand': bool
+            152784..152802 '(has_l...erand)': bool
             152821..152826 'shots': ref<storage, array<ShotData>, read_write>
             152821..152836 'shots[shot_idx]': ref<storage, ShotData, read_write>
             152821..152843 'shots[...interp': ref<storage, InterpreterState, read_write>
@@ -10906,7 +10906,7 @@ fn execute(
             154414..154428 'STATUS_RUNNING': u32
             154705..154706 '1': integer
             154753..154761 'globalId': vec3<u32>
-            154784..154795 'IS_ADAPTIVE': bool
+            154783..154796 '(IS_ADAPTIVE)': bool
             154832..154840 'globalId': vec3<u32>
             154832..154842 'globalId.x': u32
             154887..154895 'globalId': vec3<u32>
@@ -10950,19 +10950,19 @@ fn execute(
             155530..155542 'shot.op_type': ref<storage, u32, read_write>
             155530..155554 'shot.o...ID_RZZ': bool
             155546..155554 'OPID_RZZ': u32
+            155564..155589 '(shot....ID_ID)': bool
             155565..155569 'shot': ptr<storage, ShotData, read_write>
             155565..155577 'shot.op_type': ref<storage, u32, read_write>
-            155565..155588 'shot.o...PID_ID': bool
             155581..155588 'OPID_ID': u32
+            155624..155663 '(shot....NOISE)': bool
             155625..155629 'shot': ptr<storage, ShotData, read_write>
             155625..155637 'shot.op_type': ref<storage, u32, read_write>
-            155625..155662 'shot.o..._NOISE': bool
             155641..155662 'OPID_C..._NOISE': u32
             155697..155708 'workgroupId': vec3<u32>
             155697..155710 'workgroupId.x': u32
             155712..155715 'tid': u32
+            155732..155780 '(IS_AD...NOISE)': bool
             155733..155744 'IS_ADAPTIVE': bool
-            155733..155779 'IS_ADA..._NOISE': bool
             155748..155752 'shot': ptr<storage, ShotData, read_write>
             155748..155760 'shot.op_type': ref<storage, u32, read_write>
             155748..155779 'shot.o..._NOISE': bool
@@ -10972,11 +10972,11 @@ fn execute(
             155905..155908 'tid': u32
             155910..155914 'shot': ptr<storage, ShotData, read_write>
             155910..155921 'shot.op_idx': ref<storage, u32, read_write>
-            155939..155961 'is_1q_..._type)': bool
+            155938..155962 '(is_1q...type))': bool
             155948..155952 'shot': ptr<storage, ShotData, read_write>
             155948..155960 'shot.op_type': ref<storage, u32, read_write>
             155977..155979 'q1': ref<function, u32, read_write>
-            155998..156009 'IS_ADAPTIVE': bool
+            155997..156010 '(IS_ADAPTIVE)': bool
             156025..156027 'q1': ref<function, u32, read_write>
             156030..156055 'resolv..._idx))': u32
             156041..156054 'u32(shot_idx)': u32
@@ -10993,7 +10993,7 @@ fn execute(
             156162..156164 'q1': ref<function, u32, read_write>
             156209..156211 'q1': ref<function, u32, read_write>
             156230..156232 'q2': ref<function, u32, read_write>
-            156251..156262 'IS_ADAPTIVE': bool
+            156250..156263 '(IS_ADAPTIVE)': bool
             156278..156280 'q1': ref<function, u32, read_write>
             156283..156308 'resolv..._idx))': u32
             156294..156307 'u32(shot_idx)': u32
@@ -11019,9 +11019,9 @@ fn execute(
             156492..156495 'tid': u32
             156497..156499 'q1': ref<function, u32, read_write>
             156501..156503 'q2': ref<function, u32, read_write>
+            157013..157039 '(tid =...probs)': bool
             157014..157017 'tid': u32
             157014..157022 'tid == 0': bool
-            157014..157038 'tid ==..._probs': bool
             157021..157022 '0': integer
             157026..157038 'update_probs': bool
             157054..157077 'workgr...on_idx': i32
@@ -11041,12 +11041,12 @@ fn execute(
             157176..157192 'u32(QU...COUNT)': u32
             157180..157191 'QUBIT_COUNT': i32
             157194..157195 'q': ref<function, u32, read_write>
+            157216..157262 '(shot....<< q))': u32
             157216..157268 '(shot.... != 0u': bool
             157217..157221 'shot': ptr<storage, ShotData, read_write>
             157217..157249 'shot.q...p_mask': ref<storage, u32, read_write>
-            157217..157261 'shot.q... << q)': u32
+            157252..157261 '(1u << q)': u32
             157253..157255 '1u': u32
-            157253..157260 '1u << q': u32
             157259..157260 'q': ref<function, u32, read_write>
             157266..157268 '0u': u32
             157313..157314 'q': ref<function, u32, read_write>

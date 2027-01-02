@@ -4,7 +4,7 @@ use triomphe::Arc;
 
 use crate::{
     HasSource as _,
-    attributes::{Attribute, AttributeId, AttributeList},
+    attributes::AttributeList,
     db::{
         FunctionId, GlobalAssertStatementId, GlobalConstantId, GlobalVariableId, OverrideId,
         StructId, TypeAliasId,
@@ -203,6 +203,7 @@ pub struct ConstantSignature {
     pub name: Name,
     pub store: Arc<ExpressionStore>,
     pub r#type: Option<TypeSpecifierId>,
+    pub initializer: ExpressionId,
 }
 
 #[salsa::tracked]
@@ -232,6 +233,7 @@ pub struct OverrideSignature {
     pub name: Name,
     pub store: Arc<ExpressionStore>,
     pub r#type: Option<TypeSpecifierId>,
+    pub initializer: Option<ExpressionId>,
 }
 
 #[salsa::tracked]

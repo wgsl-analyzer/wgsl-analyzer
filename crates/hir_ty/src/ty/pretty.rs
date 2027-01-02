@@ -1,6 +1,7 @@
 use std::fmt::{self, Write as _};
 
 use base_db::{TextRange, TextSize};
+use either::Either;
 use hir_def::signature::StructSignature;
 use itertools::Itertools as _;
 use wgsl_types::{Instance, tplt::AccelerationStructureTags, ty::SamplerType};
@@ -278,17 +279,50 @@ fn write_type(
     verbosity: TypeVerbosity,
 ) -> fmt::Result {
     match r#type.kind(db) {
-        TypeKind::Error => write!(formatter, "[error]"),
-        TypeKind::Scalar(ScalarType::Bool) => write!(formatter, "bool"),
-        TypeKind::Scalar(ScalarType::AbstractInt) => write!(formatter, "integer"),
-        TypeKind::Scalar(ScalarType::AbstractFloat) => write!(formatter, "float"),
-        TypeKind::Scalar(ScalarType::I32) => write!(formatter, "i32"),
-        TypeKind::Scalar(ScalarType::U32) => write!(formatter, "u32"),
-        TypeKind::Scalar(ScalarType::I64) => write!(formatter, "i64"),
-        TypeKind::Scalar(ScalarType::U64) => write!(formatter, "u64"),
-        TypeKind::Scalar(ScalarType::F32) => write!(formatter, "f32"),
-        TypeKind::Scalar(ScalarType::F16) => write!(formatter, "f16"),
-        TypeKind::Scalar(ScalarType::F64) => write!(formatter, "f64"),
+        TypeKind::Error => {
+            write!(formatter, "[error]")?;
+            Ok(())
+        },
+        TypeKind::Scalar(ScalarType::Bool) => {
+            write!(formatter, "bool")?;
+            Ok(())
+        },
+        TypeKind::Scalar(ScalarType::AbstractInt) => {
+            write!(formatter, "integer")?;
+            Ok(())
+        },
+        TypeKind::Scalar(ScalarType::AbstractFloat) => {
+            write!(formatter, "float")?;
+            Ok(())
+        },
+        TypeKind::Scalar(ScalarType::I32) => {
+            write!(formatter, "i32")?;
+            Ok(())
+        },
+        TypeKind::Scalar(ScalarType::U32) => {
+            write!(formatter, "u32")?;
+            Ok(())
+        },
+        TypeKind::Scalar(ScalarType::I64) => {
+            write!(formatter, "i64")?;
+            Ok(())
+        },
+        TypeKind::Scalar(ScalarType::U64) => {
+            write!(formatter, "u64")?;
+            Ok(())
+        },
+        TypeKind::Scalar(ScalarType::F32) => {
+            write!(formatter, "f32")?;
+            Ok(())
+        },
+        TypeKind::Scalar(ScalarType::F16) => {
+            write!(formatter, "f16")?;
+            Ok(())
+        },
+        TypeKind::Scalar(ScalarType::F64) => {
+            write!(formatter, "f64")?;
+            Ok(())
+        },
         TypeKind::Atomic(atomic) => {
             write!(formatter, "atomic<")?;
             write_type(db, atomic.inner, formatter, verbosity)?;
@@ -345,10 +379,12 @@ fn write_type(
         },
         TypeKind::Struct(r#struct) => {
             let data = StructSignature::of(db, r#struct);
-            write!(formatter, "{}", data.name.as_str())
+            write!(formatter, "{}", data.name.as_str())?;
+            Ok(())
         },
         TypeKind::BuiltinStruct(builtin_struct) => {
-            write!(formatter, "{}", builtin_struct.name)
+            write!(formatter, "{}", builtin_struct.name)?;
+            Ok(())
         },
         TypeKind::Array(array_type) => {
             if array_type.binding_array {
@@ -358,10 +394,16 @@ fn write_type(
             }
             write_type(db, array_type.inner, formatter, verbosity)?;
             match array_type.size {
-                ArraySize::Constant(value) => write!(formatter, ", {value}")?,
+                ArraySize::Fixed(Either::Left(value)) => {
+                    write!(formatter, ", {value}")?;
+                },
+                ArraySize::Fixed(Either::Right(value)) => {
+                    write!(formatter, ", {}", value.into_raw())?;
+                },
                 ArraySize::Dynamic => {},
             }
-            write!(formatter, ">")
+            write!(formatter, ">")?;
+            Ok(())
         },
         TypeKind::Texture(texture_type) => {
             let value = match texture_type.kind {
@@ -419,20 +461,26 @@ fn write_type(
             TypeVerbosity::Compact => {
                 write!(formatter, "ref<")?;
                 write_type(db, reference.inner, formatter, verbosity)?;
-                write!(formatter, ">")
+                write!(formatter, ">")?;
+                Ok(())
             },
-            TypeVerbosity::Inner => write_type(db, reference.inner, formatter, verbosity),
+            TypeVerbosity::Inner => {
+                write_type(db, reference.inner, formatter, verbosity)?;
+                Ok(())
+            },
         },
         TypeKind::Pointer(pointer) => match verbosity {
             TypeVerbosity::Full => {
                 write!(formatter, "ptr<{}, ", pointer.address_space)?;
                 write_type(db, pointer.inner, formatter, verbosity)?;
-                write!(formatter, ", {}>", pointer.access_mode)
+                write!(formatter, ", {}>", pointer.access_mode)?;
+                Ok(())
             },
             TypeVerbosity::Compact | TypeVerbosity::Inner => {
                 write!(formatter, "ptr<")?;
                 write_type(db, pointer.inner, formatter, verbosity)?;
-                write!(formatter, ">")
+                write!(formatter, ">")?;
+                Ok(())
             },
         },
         TypeKind::AccelerationStructure(tags) => {

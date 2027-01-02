@@ -41,7 +41,7 @@ impl TemplateParameters {
 
     pub(crate) fn expect_no_template(
         &self,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'_>,
     ) {
         if self.len() == 0 {
             return;
@@ -58,7 +58,7 @@ impl TemplateParameters {
         &self,
         expression: IdentOrTypeId,
         expected: RangeInclusive<usize>,
-        result: &mut InferenceResult,
+        result: &mut InferenceResult<'_>,
     ) {
         if self.len() < expected.start {
             result.push_diagnostic(InferenceDiagnostic::TemplateCountMismatch {

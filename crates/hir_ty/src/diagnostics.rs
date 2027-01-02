@@ -1,8 +1,8 @@
 use std::range::RangeInclusive;
 
 use hir_def::{
-    db::GlobalVariableId,
-    expression::ExpressionId,
+    db::{GlobalConstantId, GlobalVariableId, ModuleDefinitionId, OverrideId},
+    expression::{ExpressionId, StatementId},
     item_tree::Name,
     resolver::ResolutionDiagnostic,
     type_specifier::{IdentExpressionId, IdentOrTypeId, TypeSpecifierId},
@@ -83,9 +83,8 @@ pub enum InferenceDiagnostic {
         name: Name,
         parameters: Vec<Type>,
     },
-    CyclicType {
-        name: Name,
-        range: base_db::TextRange,
+    CyclicDefinition {
+        definition: ModuleDefinitionId,
     },
     WgslError {
         expression: ExpressionId,
@@ -117,5 +116,14 @@ pub enum InferenceDiagnostic {
     MissingEnableExtension {
         expression: IdentOrTypeId,
         extension: EnableExtension,
+    },
+    MissingInitializer {
+        statement: StatementId,
+    },
+    NotAConstantExpression {
+        expression: ExpressionId,
+    },
+    NotAnOverrideExpression {
+        expression: ExpressionId,
     },
 }
