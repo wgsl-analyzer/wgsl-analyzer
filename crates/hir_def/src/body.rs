@@ -187,7 +187,7 @@ impl BodySourceMap {
     }
 
     #[must_use]
-    pub fn lookup_statement(
+    pub fn node_statement(
         &self,
         source: InFile<&ast::Statement>,
     ) -> Option<StatementId> {

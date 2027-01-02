@@ -1,5 +1,5 @@
 use base_db::{EditionedFileId, FilePosition, TextRange};
-use hir::{ChildContainer, Semantics, SemanticsScope, nearest_scope};
+use hir::{ChildContainer, Semantics, SemanticsScope};
 use hir_def::{InFile, item_scope::ItemScope, resolver::Resolver};
 use ide_db::RootDatabase;
 use syntax::{AstNode as _, SyntaxKind, SyntaxToken, ast};

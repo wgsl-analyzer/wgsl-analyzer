@@ -9,13 +9,13 @@ use hir_def::{
     db::{DefinitionWithBodyId, ModuleDefinitionId},
     expression::{ExpressionId, StatementId},
     expression_store::{ExpressionSourceMap, ExpressionStore, ExpressionStoreOwnerId},
+    resolver::resolver_for_scope,
     type_specifier::IdentExpressionId,
 };
 pub use hir_ty::{AddressSpace, db::HirDatabase};
 use hir_ty::{infer::InferenceResult, lower::ResolvedCall, ty::Type};
 use syntax::{AstNode as _, SyntaxNode, ast};
 
-use crate::ExprOrStatement;
 pub use crate::{
     diagnostics::*,
     semantics::{Semantics, SemanticsScope},
@@ -63,9 +63,9 @@ impl<'db> SourceAnalyzer<'db> {
     ) -> Self {
         let (body, source_map) = Body::with_source_map(db, definition);
         let scopes = ExprScopes::of(db, definition.into());
-        let scope = scope_for(db, scopes, source_map, node);
-        let (_scope, _expr) = scope.unzip();
-        let resolver = definition.resolver(db);
+        let scope = scope_for(scopes, source_map, node);
+        let (scope, _expr) = scope.unzip();
+        let resolver = resolver_for_scope(db, definition, scope);
         SourceAnalyzer {
             file_id,
             resolver,
@@ -234,7 +234,7 @@ impl<'db> SourceAnalyzer<'db> {
     ) -> Option<StatementId> {
         self.store_source_map()?
             .unwrap_left()
-            .lookup_statement(InFile::new(self.file_id, source))
+            .node_statement(InFile::new(self.file_id, source))
     }
 
     pub(crate) fn resolve_callable(
@@ -246,64 +246,38 @@ impl<'db> SourceAnalyzer<'db> {
         let resolved = self.infer()?.call_resolution(expression_id)?;
         Some(resolved)
     }
-
-    #[must_use]
-    pub fn resolver_for_scope(
-        &self,
-        db: &'db dyn SourceDatabase,
-        scope: ExprOrStatement,
-    ) -> Resolver<'db> {
-        let store_owner = self.owner().unwrap();
-        let mut resolver = match store_owner {
-            ExpressionStoreOwnerId::Signature(module_definition_id) => {
-                module_definition_id.resolver(db)
-            },
-            ExpressionStoreOwnerId::Body(definition_with_body_id) => {
-                definition_with_body_id.resolver(db)
-            },
-        };
-        let scopes = ExprScopes::of(db, store_owner);
-
-        let scope_id = scope
-            .map_left(|expression| {
-                let id = self.expression_id(&expression)?;
-                scopes.scope_for_expression(id)
-            })
-            .map_right(|statement| {
-                let id = self.statement_id(&statement)?;
-                scopes.scope_for_statement(id)
-            })
-            .into_inner();
-        let Some(scope_id) = scope_id else {
-            return resolver;
-        };
-
-        if let ExpressionStoreOwnerId::Body(DefinitionWithBodyId::Function(function)) = store_owner
-        {
-            resolver = resolver.push_expression_scope(function, scopes, scope_id);
-        }
-
-        resolver
-    }
 }
 
 // Note: the `ExpressionId` here does not need to be accurate. What is important is that it points at the same inference root.
-fn scope_for(
-    db: &dyn SourceDatabase,
+#[must_use]
+pub fn scope_for(
     scopes: &ExprScopes,
     source_map: &BodySourceMap,
     node: InFile<&SyntaxNode>,
-) -> Option<(ScopeId, ExpressionId)> {
-    node.ancestors(db)
+) -> Option<(ScopeId, ExpressionOrStatementId)> {
+    let expression_or_statement = node
+        .value
+        .siblings(syntax::Direction::Prev)
         .take_while(|node| {
             let kind = node.kind();
             !ast::Item::can_cast(kind) || ast::ImportStatement::can_cast(kind)
         })
-        .filter_map(|node| node.map(ast::Expression::cast).transpose())
-        .filter_map(|expression| source_map.node_expression(expression.as_ref()))
-        .find_map(|expression| {
-            scopes
-                .scope_for_expression(expression)
-                .map(|scope| (scope, expression))
+        .find_map(|sibling| {
+            if ExpressionOrStatement::can_cast(sibling.kind()) {
+                ExpressionOrStatement::cast(sibling)
+            } else {
+                None
+            }
         })
+        .or_else(|| node.value.ancestors().find_map(ExpressionOrStatement::cast))?;
+    match expression_or_statement {
+        Either::Left(expression) => {
+            let id = source_map.node_expression(InFile::new(node.file_id, &expression))?;
+            Some((scopes.scope_for_expression(id)?, Either::Left(id)))
+        },
+        Either::Right(statement) => {
+            let id = source_map.node_statement(InFile::new(node.file_id, &statement))?;
+            Some((scopes.scope_for_statement(id)?, Either::Right(id)))
+        },
+    }
 }

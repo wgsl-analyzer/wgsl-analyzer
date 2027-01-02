@@ -5,6 +5,7 @@ use triomphe::Arc;
 use wgsl_types::syntax::{AccessMode, AddressSpace};
 
 use crate::{
+    DefinitionWithBodyId,
     body::{
         BindingId,
         scope::{ExprScopes, ScopeId},
@@ -14,7 +15,7 @@ use crate::{
         TypeAliasId,
     },
     expression::ExpressionId,
-    expression_store::path::Path,
+    expression_store::{ExpressionStoreOwnerId, path::Path},
     item_scope::ItemScope,
     item_tree::Name,
     mod_path::{AbsoluteModPath, PathKind},
@@ -108,48 +109,41 @@ pub enum BuiltInKind {
     Type(Name),
 }
 
-// pub fn resolver_for_scope(
-//     db: &dyn SourceDatabase,
-//     owner: impl Into<ExpressionStoreOwnerId>,
-//     scope_id: Option<ScopeId>,
-// ) -> Resolver<'_> {
-//     let store_owner = owner.into();
-//     let resolver = match store_owner {
-//         ExpressionStoreOwnerId::Signature(module_definition_id) => module_definition_id.resolver(db),
-//         ExpressionStoreOwnerId::Body(definition_with_body_id) => definition_with_body_id.resolver(db),
-//     }
-//     let scopes = match store_owner {
-//         ExpressionStoreOwnerId::Signature(module_definition_id) => todo!(),
-//         ExpressionStoreOwnerId::Body(definition_with_body_id) => ExprScopes::of(db, definition_with_body_id),
-//     };
-//     resolver_for_scope_(db, scopes, scope_id, resolver, store_owner)
-// }
+pub fn resolver_for_scope<Owner: Into<ExpressionStoreOwnerId>>(
+    db: &dyn SourceDatabase,
+    owner: Owner,
+    scope_id: Option<ScopeId>,
+) -> Resolver<'_> {
+    let store_owner = owner.into();
+    let resolver = match store_owner {
+        ExpressionStoreOwnerId::Signature(module_definition_id) => {
+            module_definition_id.resolver(db)
+        },
+        ExpressionStoreOwnerId::Body(definition_with_body_id) => {
+            definition_with_body_id.resolver(db)
+        },
+    };
+    let scopes = ExprScopes::of(db, store_owner);
+    resolver_for_scope_(db, scopes, scope_id, resolver, store_owner)
+}
 
-// fn resolver_for_scope_<'db>(
-//     db: &'db dyn SourceDatabase,
-//     scopes: &'db ExprScopes,
-//     scope_id: Option<ScopeId>,
-//     mut r: Resolver<'db>,
-//     owner: ExpressionStoreOwnerId,
-// ) -> Resolver<'db> {
-//     let scope_chain = scopes.scope_chain(scope_id).collect::<Vec<_>>();
-//     r.scopes.reserve(scope_chain.len());
+fn resolver_for_scope_<'db>(
+    db: &'db dyn SourceDatabase,
+    scopes: &'db ExprScopes,
+    scope_id: Option<ScopeId>,
+    mut resolver: Resolver<'db>,
+    owner: ExpressionStoreOwnerId,
+) -> Resolver<'db> {
+    let Some(scope_id) = scope_id else {
+        return resolver;
+    };
 
-//     for scope in scope_chain.into_iter().rev() {
-//         if let Some(block) = scopes.block(scope) {
-//             let def_map = block_def_map(db, block);
-//             let local_def_map = block.module(db).only_local_def_map(db);
-//             // Using `DefMap::ROOT` is okay here since inside modules other than the root,
-//             // there can't directly be expressions.
-//             r = r.push_block_scope(def_map, local_def_map, def_map.root);
-//             // FIXME: This adds as many module scopes as there are blocks, but resolving in each
-//             // already traverses all parents, so this is O(n²). I think we could only store the
-//             // innermost module scope instead?
-//         }
-//         r = r.push_expr_scope(owner, scopes, scope);
-//     }
-//     r
-// }
+    if let ExpressionStoreOwnerId::Body(DefinitionWithBodyId::Function(function)) = owner {
+        resolver = resolver.push_expression_scope(function, scopes, scope_id);
+    }
+
+    resolver
+}
 
 #[derive(Clone, Debug)]
 pub struct Resolver<'db> {

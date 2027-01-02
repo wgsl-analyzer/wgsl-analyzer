@@ -15,6 +15,7 @@ use hir_def::{
     GlobalVariableId, HasSource as _, ImportId, InFile, ModuleDefinitionId, OverrideId, StructId,
     TypeAliasId,
     body::{BindingId, Body},
+    expression::{ExpressionId, StatementId},
     expression_store::{ExpressionStore, ExpressionStoreOwnerId},
     item_scope::ItemScope,
     item_tree::{ItemTree, ModuleItemId},
@@ -51,20 +52,8 @@ pub trait HasSource {
     ) -> Option<InFile<Self::Ast>>;
 }
 
-type ExprOrStatement = Either<ast::Expression, ast::Statement>;
-
-#[must_use]
-pub fn nearest_scope(node: &SyntaxNode) -> Option<ExprOrStatement> {
-    node.siblings(syntax::Direction::Prev)
-        .find_map(|sib| {
-            if ExprOrStatement::can_cast(sib.kind()) {
-                ExprOrStatement::cast(sib)
-            } else {
-                None
-            }
-        })
-        .or_else(|| node.ancestors().find_map(ExprOrStatement::cast))
-}
+type ExpressionOrStatement = Either<ast::Expression, ast::Statement>;
+type ExpressionOrStatementId = Either<ExpressionId, StatementId>;
 
 fn is_node_in_body(
     node: &SyntaxNode,

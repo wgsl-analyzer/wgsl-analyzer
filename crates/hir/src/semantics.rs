@@ -3,18 +3,20 @@ use std::{fmt, ops};
 use base_db::{EditionedFileId, Intern as _};
 use hir_def::{
     AstIdMap, InFile,
+    body::{Body, scope::ExprScopes},
     db::{
         DefinitionWithBodyId, FunctionId, GlobalAssertStatementId, GlobalConstantId,
         GlobalVariableId, ImportId, Location, OverrideId, StructId, TypeAliasId,
     },
-    resolver::Resolver,
+    resolver::{Resolver, resolver_for_scope},
 };
 use hir_ty::lower::ResolvedCall;
 pub use hir_ty::{AddressSpace, db::HirDatabase};
 use syntax::{AstNode as _, SyntaxNode, ast};
 
 use crate::{
-    ChildContainer, Field, Module, is_node_in_body, nearest_scope, source_analyzer::SourceAnalyzer,
+    ChildContainer, Field, Module, is_node_in_body,
+    source_analyzer::{SourceAnalyzer, scope_for},
 };
 
 /// Primary API to get semantic information, like types, from syntax trees.
@@ -72,6 +74,7 @@ impl<'db> SemanticsImpl<'db> {
         tree
     }
 
+    // TODO: move resolver function into here to match rust-analyzer when adding support for signature inference
     fn analyze_impl(
         &self,
         node: InFile<&SyntaxNode>,
@@ -123,16 +126,15 @@ impl<'db> SemanticsImpl<'db> {
         file_id: EditionedFileId,
         source: &SyntaxNode,
     ) -> Resolver<'db> {
-        let in_file = InFile::new(file_id, source);
-        if let Some(definition) = self.find_container(in_file) {
+        let source = InFile::new(file_id, source);
+        if let Some(definition) = self.find_container(source) {
             match definition {
                 ChildContainer::DefinitionWithBodyId(id @ DefinitionWithBodyId::Function(_)) => {
-                    if let Some(nearest_scope) = nearest_scope(source) {
-                        SourceAnalyzer::new_for_body(self.db, id, self.find_file(source, file_id))
-                            .resolver_for_scope(self.db, nearest_scope)
-                    } else {
-                        id.resolver(self.db)
-                    }
+                    let (_, source_map) = Body::with_source_map(self.db, id);
+                    let scopes = ExprScopes::of(self.db, id.into());
+                    let scope = scope_for(scopes, source_map, source);
+                    let (scope, _expr) = scope.unzip();
+                    resolver_for_scope(self.db, id, scope)
                 },
                 ChildContainer::DefinitionWithBodyId(id) => id.resolver(self.db),
                 ChildContainer::ImportId(_)
@@ -384,7 +386,7 @@ impl<'db> SemanticsImpl<'db> {
     // }
 }
 
-#[expect(clippy::partial_pub_fields, reason = "matches rust-analyzer")]
+#[expect(clippy::partial_pub_fields, unused, reason = "matches rust-analyzer")]
 #[derive(Debug)]
 pub struct SemanticsScope<'db> {
     pub db: &'db dyn HirDatabase,
